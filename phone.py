@@ -38,8 +38,10 @@ import re
 import sys
 import os
 import shlex
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import traceback
 import sqlite3
@@ -105,6 +107,9 @@ class Vbmeta():
 class BootloaderMetadata:
     def __init__(self):
         self.avb_props = {}
+        self.avb_verifications = {}
+        self.partition_sha1 = {}
+        self.partition_db_matches = {}
         self.bootloader_image_ar = {}
         self.bootloader_versions = {}
         self.slot_comparison: dict[str, str | None] = {
@@ -123,12 +128,60 @@ class BootloaderMetadata:
             return None
         return 'Match' if slot_a == slot_b else 'Different'
 
+    def _partition_slot_signature(self, slot_partition: str):
+        props = self.avb_props.get(slot_partition)
+        sha1 = self.partition_sha1.get(slot_partition)
+        verif = self.avb_verifications.get(slot_partition)
+        if not props and not sha1 and not verif:
+            return None
+        if sha1:
+            return (props or {}, sha1)
+        return (props or {}, verif)
+
+    def get_slot_stock_state(self, slot_partition: str) -> str | None:
+        verif = (self.avb_verifications.get(slot_partition) or '').strip().lower()
+        db_match = self.partition_db_matches.get(slot_partition) or {}
+        if 'digest mismatch' in verif:
+            return 'Patched'
+        if 'target verified' in verif:
+            if db_match.get('is_patched') or db_match.get('patch_method') == 'downgrade':
+                return 'Patched'
+            return 'Stock'
+        if db_match:
+            return 'Patched' if db_match.get('is_patched') else 'Stock'
+        return None
+
+    def _format_slot_state(self, slot_partition: str, state: str | None) -> str | None:
+        if not state:
+            return None
+        if state == 'Patched':
+            sha1 = (self.partition_sha1.get(slot_partition) or '').strip()
+            if sha1:
+                return f'Patched ({sha1[:8]})'
+        return state
+
+    def _compare_avb_partition_slots(self, partition: str) -> str | None:
+        slot_a_name = f'{partition}_a'
+        slot_b_name = f'{partition}_b'
+        sig_a = self._partition_slot_signature(slot_a_name)
+        sig_b = self._partition_slot_signature(slot_b_name)
+        if not sig_a or not sig_b:
+            return None
+        state_a = self.get_slot_stock_state(slot_a_name)
+        state_b = self.get_slot_stock_state(slot_b_name)
+        label_a = self._format_slot_state(slot_a_name, state_a)
+        label_b = self._format_slot_state(slot_b_name, state_b)
+        if sig_a == sig_b:
+            if label_a:
+                return f'Match - {label_a}'
+            return 'Match'
+        if label_a and label_b:
+            return f'Different - A {label_a}, B {label_b}'
+        return 'Different'
+
     def update_slot_comparison(self):
         self.slot_comparison.update({
-            partition: self._compare_slots(
-                self.avb_props.get(f'{partition}_a'),
-                self.avb_props.get(f'{partition}_b'),
-            )
+            partition: self._compare_avb_partition_slots(partition)
             for partition in ('boot', 'init_boot', 'vendor_boot', 'vendor_kernel_boot')
         })
         self.slot_comparison['bootloader_version'] = self._compare_slots(
@@ -146,6 +199,85 @@ class BootloaderMetadata:
             if sec_ar_a is not None and sec_ar_b is not None:
                 self.slot_comparison['sec_ar'] = self._compare_slots(sec_ar_a, sec_ar_b)
                 break
+
+    def _infer_source_sha1(self, partition: str) -> str:
+        db_match = self.partition_db_matches.get(partition) or {}
+        if db_match.get('patch_source_sha1'):
+            return str(db_match['patch_source_sha1'])
+        # If the sibling slot has identical AVB properties and is verified stock, its SHA1 is the stock source SHA1
+        if partition.endswith('_a'):
+            sibling = f'{partition[:-2]}_b'
+        elif partition.endswith('_b'):
+            sibling = f'{partition[:-2]}_a'
+        else:
+            sibling = ''
+        if (
+            sibling
+            and self.avb_props.get(partition)
+            and self.avb_props.get(partition) == self.avb_props.get(sibling)
+            and self.get_slot_stock_state(sibling) == 'Stock'
+            and self.partition_sha1.get(sibling)
+        ):
+            return self.partition_sha1[sibling]
+        return ''
+
+    def get_partition_status_summary(self, partition: str) -> str:
+        verif = (self.avb_verifications.get(partition) or '').strip()
+        sha1 = (self.partition_sha1.get(partition) or '').strip()
+        db_match = self.partition_db_matches.get(partition) or {}
+
+        verif_low = verif.lower()
+        is_patched = False
+        if 'target verified' in verif_low:
+            if db_match.get('is_patched') or db_match.get('patch_method') == 'downgrade':
+                base_status = 'Patched (AVB re-signed)'
+                is_patched = True
+            else:
+                base_status = 'Stock (AVB verified)'
+        elif 'digest mismatch' in verif_low:
+            base_status = 'Patched (AVB digest mismatch)'
+            is_patched = True
+        elif db_match:
+            is_patched = bool(db_match.get('is_patched'))
+            base_status = 'Patched' if is_patched else 'Stock'
+        elif verif:
+            base_status = f'Unknown ({verif})'
+        else:
+            base_status = ''
+
+        source_sha1 = self._infer_source_sha1(partition) if is_patched else ''
+
+        details = []
+        if db_match:
+            if db_match.get('is_patched'):
+                method = db_match.get('patch_method') or 'Root'
+                version = db_match.get('magisk_version') or ''
+                method_label = f"{method} {version}".strip()
+                details.append(f"DB: Patched with {method_label}")
+                if db_match.get('file_name'):
+                    details.append(f"file={db_match['file_name']}")
+            else:
+                if db_match.get('match_type') == 'patch_source_sha1':
+                    details.append("DB: Stock (patch source)")
+                else:
+                    details.append("DB: Stock")
+                if db_match.get('file_name'):
+                    details.append(f"file={db_match['file_name']}")
+            pkg_sigs = db_match.get('package_sigs') or []
+            if pkg_sigs:
+                details.append(f"package={', '.join(pkg_sigs)}")
+        if source_sha1:
+            details.append(f"source_sha1={source_sha1[:8]}")
+        if sha1:
+            details.append(f"sha1={sha1[:8]}")
+
+        if base_status and details:
+            return f"{base_status} [{', '.join(details)}]"
+        if base_status:
+            return base_status
+        if details:
+            return ', '.join(details)
+        return ''
 
 
 # ============================================================================
@@ -209,13 +341,412 @@ class RootingAppsInfo(dict):
 
 
 # ============================================================================
+#                            Class DeviceMonitor
+# ============================================================================
+class DeviceMonitor:
+    """Background cross-platform monitor for attached ADB & Fastboot devices.
+
+    Uses Approach 1 (Hybrid):
+    - Event-driven ADB server `host:track-devices-l` TCP stream (0% CPU idle,
+      no subprocess spawns, respects `adb kill-server` without respawning adbd).
+    - Lightweight idle-only `fastboot devices -l` polling every `fastboot_interval`s.
+    - Completely paused while `is_operation_busy()` is True so flashing, patching,
+      and reboot operations are never interrupted or raced.
+    """
+
+    def __init__(self, on_change=None, fastboot_interval: float = 3.0):
+        self.on_change = on_change
+        self.fastboot_interval = max(1.0, float(fastboot_interval))
+        self._stop_event = threading.Event()
+        self._reconcile_lock = threading.Lock()
+        self._sock_lock = threading.Lock()
+        self._active_sock = None
+        self._adb_thread: threading.Thread | None = None
+        self._fb_thread: threading.Thread | None = None
+        self._running = False
+        self._last_adb_entries: list[dict] = []
+        self._last_fb_entries: list[dict] = []
+        self._pending_adb_entries: list[dict] | None = None
+
+    @property
+    def is_running(self) -> bool:
+        return self._running and not self._stop_event.is_set()
+
+    @staticmethod
+    def _get_adb_server_port() -> int:
+        env = get_env_variables() or os.environ
+        raw = env.get('ANDROID_ADB_SERVER_PORT') or os.environ.get('ANDROID_ADB_SERVER_PORT') or '5037'
+        try:
+            port = int(str(raw).strip())
+            return port if 1 <= port <= 65535 else 5037
+        except Exception:
+            return 5037
+
+    def start(self) -> None:
+        if self.is_running:
+            return
+        self._stop_event.clear()
+        self._running = True
+        self.sync_baseline_from_phones()
+        register_busy_state_listener(self._on_busy_state_changed)
+
+        self._adb_thread = threading.Thread(
+            target=self._adb_track_loop,
+            name="pf-adb-monitor",
+            daemon=True,
+        )
+        self._fb_thread = threading.Thread(
+            target=self._fastboot_poll_loop,
+            name="pf-fastboot-monitor",
+            daemon=True,
+        )
+        self._adb_thread.start()
+        self._fb_thread.start()
+        debug("DeviceMonitor started (ADB track-devices-l + idle fastboot poll)")
+
+    def stop(self) -> None:
+        if not self._running and self._stop_event.is_set():
+            return
+        self._running = False
+        self._stop_event.set()
+        unregister_busy_state_listener(self._on_busy_state_changed)
+        self._close_active_socket()
+        for t in (self._adb_thread, self._fb_thread):
+            if t is not None and t.is_alive() and t is not threading.current_thread():
+                with contextlib.suppress(Exception):
+                    t.join(timeout=1.5)
+        self._adb_thread = None
+        self._fb_thread = None
+        debug("DeviceMonitor stopped")
+
+    def _close_active_socket(self) -> None:
+        with self._sock_lock:
+            sock = self._active_sock
+            self._active_sock = None
+        if sock is not None:
+            with contextlib.suppress(Exception):
+                sock.shutdown(socket.SHUT_RDWR)
+            with contextlib.suppress(Exception):
+                sock.close()
+
+    def pause_for_adb_kill(self) -> None:
+        """Close the active ADB tracking socket cleanly before `adb kill-server`."""
+        self._close_active_socket()
+        with self._reconcile_lock:
+            self._last_adb_entries = []
+            self._pending_adb_entries = None
+
+    def sync_baseline_from_phones(self) -> None:
+        """Align cached snapshots with current `get_phones()` state."""
+        with self._reconcile_lock:
+            phones = list(get_phones() or [])
+            self._last_adb_entries = [
+                {
+                    'id': p.id,
+                    'state': 'device' if p.true_mode == 'adb' else p.true_mode,
+                    'true_mode': None if p.true_mode == 'adb' else p.true_mode,
+                    'product': getattr(p, '_adb_product', '') or '',
+                    'model': getattr(p, '_adb_model', '') or '',
+                    'device': getattr(p, '_adb_device', '') or '',
+                    'transport_id': getattr(p, 'transport_id', '') or '',
+                }
+                for p in phones if p and p.mode == 'adb'
+            ]
+            self._last_fb_entries = [
+                {
+                    'id': p.id,
+                    'transport_id': getattr(p, 'transport_id', '') or '',
+                }
+                for p in phones if p and p.mode == 'f.b'
+            ]
+
+    def _on_busy_state_changed(self, busy: bool) -> None:
+        if busy or not self.is_running:
+            return
+        # An operation just completed: sync baseline first, then reconcile any pending ADB frame
+        pending = None
+        with self._reconcile_lock:
+            pending = self._pending_adb_entries
+            self._pending_adb_entries = None
+        self.sync_baseline_from_phones()
+        if pending is not None and not is_operation_busy():
+            threading.Thread(
+                target=self._drain_pending_adb,
+                args=(pending,),
+                name="pf-monitor-drain",
+                daemon=True,
+            ).start()
+
+    def _drain_pending_adb(self, entries: list[dict]) -> None:
+        # Short settle delay so foreground UI refresh finishes before applying deferred events
+        if self._stop_event.wait(0.35):
+            return
+        if not is_operation_busy():
+            self.reconcile_source('adb', entries)
+
+    def _recv_exact(self, sock: socket.socket, n: int) -> bytes | None:
+        chunks = bytearray()
+        while len(chunks) < n:
+            if self._stop_event.is_set():
+                return None
+            try:
+                chunk = sock.recv(n - len(chunks))
+            except socket.timeout:
+                continue
+            except OSError:
+                return None
+            if not chunk:
+                return None
+            chunks.extend(chunk)
+        return bytes(chunks)
+
+    def _open_adb_track_socket(self) -> socket.socket | None:
+        port = self._get_adb_server_port()
+        for cmd in ('host:track-devices-l', 'host:track-devices'):
+            if self._stop_event.is_set():
+                return None
+            sock = None
+            try:
+                sock = socket.create_connection(('127.0.0.1', port), timeout=2.0)
+                sock.settimeout(1.0)
+                wire = f"{len(cmd):04x}{cmd}".encode('ascii')
+                sock.sendall(wire)
+                status = self._recv_exact(sock, 4)
+                if status == b'OKAY':
+                    with self._sock_lock:
+                        self._active_sock = sock
+                    return sock
+                sock.close()
+            except OSError:
+                if sock is not None:
+                    with contextlib.suppress(Exception):
+                        sock.close()
+                return None
+        return None
+
+    def _adb_track_loop(self) -> None:
+        while not self._stop_event.is_set():
+            if not get_adb() or not get_sdk_state():
+                self._stop_event.wait(2.0)
+                continue
+            sock = self._open_adb_track_socket()
+            if sock is None:
+                # ADB server not running (or was killed) — wait quietly without spawning adb
+                self._stop_event.wait(3.0)
+                continue
+            try:
+                while not self._stop_event.is_set():
+                    len_hdr = self._recv_exact(sock, 4)
+                    if len_hdr is None:
+                        break
+                    try:
+                        payload_len = int(len_hdr.decode('ascii'), 16)
+                    except ValueError:
+                        break
+                    payload_bytes = b''
+                    if payload_len > 0:
+                        data = self._recv_exact(sock, payload_len)
+                        if data is None:
+                            break
+                        payload_bytes = data
+                    payload = payload_bytes.decode('utf-8', errors='replace')
+                    entries, _unknown = parse_adb_devices_l_output(payload)
+                    if is_operation_busy():
+                        with self._reconcile_lock:
+                            self._pending_adb_entries = entries
+                        continue
+                    self.reconcile_source('adb', entries)
+            except Exception as e:
+                debug(f"DeviceMonitor ADB track loop error: {e}")
+            finally:
+                self._close_active_socket()
+            # Brief backoff before reconnecting if server restarted
+            self._stop_event.wait(2.0)
+
+    def _fastboot_poll_loop(self) -> None:
+        while not self._stop_event.wait(self.fastboot_interval):
+            if self._stop_event.is_set():
+                break
+            if is_operation_busy() or not get_sdk_state():
+                continue
+            fastboot_path = get_fastboot()
+            if not fastboot_path:
+                continue
+            try:
+                res = run_cmd([fastboot_path, 'devices', '-l'], timeout=8, encoding='utf-8', quiet=True)
+                if self._stop_event.is_set() or is_operation_busy():
+                    continue
+                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                    fb_entries, _has_perm_err = parse_fastboot_devices_l_output(res.stdout or '')
+                    self.reconcile_source('f.b', fb_entries)
+            except Exception as e:
+                debug(f"DeviceMonitor fastboot poll error: {e}")
+
+    def reconcile_source(self, source_mode: str, entries: list[dict]):
+        """Diff incoming `entries` for `source_mode` ('adb' or 'f.b') against current phones.
+
+        Initializes newly detected / mode-changed devices with `light_init()`, updates
+        global `phones` / `device_list` / `devices.json`, and fires `self.on_change`.
+        Returns `(added, removed, mode_changed)` or `None` if no changes occurred.
+        """
+        if is_operation_busy():
+            return None
+
+        with self._reconcile_lock:
+            if is_operation_busy():
+                return None
+
+            if source_mode == 'adb':
+                self._last_adb_entries = list(entries)
+            else:
+                self._last_fb_entries = list(entries)
+
+            known_devices = load_devices_json() or {}
+            phones = list(get_phones() or [])
+            phones_by_id = {p.id: p for p in phones if p and getattr(p, 'id', None)}
+
+            incoming_by_id: dict[str, dict] = {}
+            for entry in entries:
+                d_id = entry.get('id')
+                if d_id:
+                    incoming_by_id[d_id] = entry
+
+            to_add: list[tuple[str, str, str | None, dict]] = []
+            to_mode_change: list[tuple['Device', str, str | None, dict]] = []
+            to_remove: list['Device'] = []
+
+            for d_id, entry in incoming_by_id.items():
+                if not is_device_enabled(d_id, devices=known_devices):
+                    continue
+                if source_mode == 'adb':
+                    new_mode = 'adb'
+                    new_true_mode = entry.get('true_mode') or 'adb'
+                else:
+                    new_mode = 'f.b'
+                    new_true_mode = 'f.b'
+
+                existing = phones_by_id.get(d_id)
+                if existing is None:
+                    to_add.append((d_id, new_mode, new_true_mode, entry))
+                elif existing.mode != new_mode or existing.true_mode != new_true_mode:
+                    to_mode_change.append((existing, new_mode, new_true_mode, entry))
+
+            for dev in phones:
+                if dev and dev.mode == source_mode and dev.id not in incoming_by_id:
+                    to_remove.append(dev)
+
+            if not to_add and not to_mode_change and not to_remove:
+                return None
+
+            # Initialize added / mode-changed devices using lightweight Option 1B probe
+            added_devices: list['Device'] = []
+            mode_changed_devices: list[tuple[str, 'Device']] = []
+
+            for d_id, new_mode, new_true_mode, entry in to_add:
+                if self._stop_event.is_set() or is_operation_busy():
+                    return None
+                dev = self._build_and_light_init(d_id, new_mode, new_true_mode, entry, known_devices.get(d_id))
+                added_devices.append(dev)
+
+            for old_dev, new_mode, new_true_mode, entry in to_mode_change:
+                if self._stop_event.is_set() or is_operation_busy():
+                    return None
+                old_true_mode = old_dev.true_mode
+                new_dev = self._build_and_light_init(old_dev.id, new_mode, new_true_mode, entry, known_devices.get(old_dev.id))
+                mode_changed_devices.append((old_true_mode, new_dev))
+
+            # Re-check busy state right before committing global state
+            if self._stop_event.is_set() or is_operation_busy():
+                return None
+
+            removed_ids = {d.id for d in to_remove}
+            replaced_by_id = {new_dev.id: new_dev for _, new_dev in mode_changed_devices}
+
+            new_phones: list['Device'] = []
+            for dev in phones:
+                if not dev:
+                    continue
+                if dev.id in removed_ids:
+                    continue
+                if dev.id in replaced_by_id:
+                    new_phones.append(replaced_by_id[dev.id])
+                else:
+                    new_phones.append(dev)
+            existing_new_ids = {d.id for d in new_phones}
+            for dev in added_devices:
+                if dev.id not in existing_new_ids:
+                    new_phones.append(dev)
+
+            new_device_list = [d.get_device_details() for d in new_phones]
+            set_phones(new_phones)
+            set_device_list(new_device_list)
+
+            # Sync devices.json once with all currently connected devices (enabled + disabled)
+            detected_map: dict[str, dict] = {}
+            for entry in self._last_adb_entries:
+                d_id = entry.get('id')
+                if not d_id:
+                    continue
+                adb_model_clean = (entry.get('model') or '').replace('_', ' ')
+                adb_hw = entry.get('device') or entry.get('product') or ''
+                detected_map[d_id] = {
+                    'hardware': adb_hw,
+                    'model': adb_model_clean,
+                    'device_name': format_device_model_display(adb_model_clean, adb_hw) or adb_hw,
+                }
+            for entry in self._last_fb_entries:
+                d_id = entry.get('id')
+                if d_id:
+                    detected_map.setdefault(d_id, {'hardware': '', 'model': '', 'device_name': ''})
+            for dev in new_phones:
+                hw = getattr(dev, 'hardware', '') or ''
+                model = getattr(dev, 'model', '') or ''
+                disp = getattr(dev, 'display_model', '') or hw
+                detected_map[dev.id] = {
+                    'hardware': hw,
+                    'model': model,
+                    'device_name': disp,
+                }
+            sync_scanned_devices(detected_map)
+
+        if callable(self.on_change):
+            try:
+                self.on_change(added_devices, to_remove, mode_changed_devices)
+            except Exception:
+                traceback.print_exc()
+
+        return added_devices, to_remove, mode_changed_devices
+
+    @staticmethod
+    def _build_and_light_init(d_id: str, mode: str, true_mode: str | None, entry: dict, known_data: dict | None) -> 'Device':
+        if mode == 'adb':
+            dev = Device(
+                d_id,
+                'adb',
+                None if true_mode == 'adb' else true_mode,
+                product=entry.get('product', ''),
+                model=entry.get('model', ''),
+                device_codename=entry.get('device', ''),
+                transport_id=entry.get('transport_id', ''),
+            )
+        else:
+            dev = Device(
+                d_id,
+                'f.b',
+                transport_id=entry.get('transport_id', ''),
+            )
+        dev.light_init(known_device_data=known_data)
+        return dev
+
+
+# ============================================================================
 #                               Class Device
 # ============================================================================
 class Device():
     # Class variable
     vendor = "google"
 
-    def __init__(self, id, mode, true_mode = None):
+    def __init__(self, id, mode, true_mode=None, product='', model='', device_codename='', transport_id=''):
         # Instance variables
         self.id = id
         self.mode = mode
@@ -223,15 +754,32 @@ class Device():
             self.true_mode = true_mode
         else:
             self.true_mode = mode
+        # Metadata parsed from `adb devices -l` / `fastboot devices -l`
+        self._adb_product = (product or '').strip()
+        self._adb_model = (model or '').strip()
+        self._adb_device = (device_codename or '').strip()
+        self.transport_id = (transport_id or '').strip()
+        # Lightweight scan cache & lifecycle state
+        self._light_build = ''
+        self._light_model = ''
+        self._light_device = ''
+        self._light_hardware = ''
+        self._light_init_done = False
+        self._full_props_loaded = False
+        self._full_init_attempted = False
+        self._selection_bundle_loaded = False
+        self._boot_id = ''
         # The below are for caching.
         self._adb_device_info = None
         self._fastboot_device_info = None
         self._rooted = None
         self._su_version = ''
+        self._root_version = None
         self._magisk_version = None
         self._magisk_app_version = None
         self._magisk_version_code = None
         self._magisk_app_version_code = None
+        self._magisk_sha1 = None
         self._get_magisk_detailed_modules = None
         self._magisk_modules_summary = None
         self._magisk_config_path = None
@@ -259,6 +807,7 @@ class Device():
         self._sukisu_version_code = None
         self._sukisu_app_version = None
         self._sukisu_app_version_code = None
+        self._sukisu_package = None
         self._get_wild_ksu_detailed_modules = None
         self._wild_ksu_modules_summary = None
         self._wild_ksu_version = None
@@ -269,20 +818,92 @@ class Device():
         self._lsposed_modules_summary = None
         self._has_init_boot = None
         self._kernel = None
+        self._kmi = None
         self._magisk_denylist_enforced = None
         self._magisk_zygisk_enabled = None
         self.packages = {}
         self.backups = {}
-        self.vbmeta = {}
         self.props: DeviceProps = DeviceProps()
         self._config_kallsyms = None
         self._config_kallsyms_all = None
+        self._page_size = None
+        self._selinux_load_timestamp = None
+        self._mount_count = None
+        self._battery_details = None
+        self._rooting_app_packages_info = None
         self._tmp_readable = None
-        self._partitions = None
-        self.bootdevice_string = None
+        self._partitions: list[str] | None = None
+        self.bootdevice_string: str | None = None
         self._bootloader_metadata = None
+        self._bootloader_metadata_lock = threading.Lock()
+        self._bootloader_metadata_thread = None
+        self._module_updates_lock = threading.Lock()
+        self._module_updates_checked = False
+        self._module_updates_thread = None
+        self._module_updates_result = None
+        self._aapt2_pushed = False
         # vbmeta details are lazy loaded
         self._vbmeta = None
+
+    def invalidate_volatile_caches(self):
+        """Clear runtime state that can change between scans without a reboot."""
+        self._selection_bundle_loaded = False
+        self._full_init_attempted = False
+        self._vbmeta = None
+        self._tmp_readable = None
+        self._selinux_load_timestamp = None
+        self._mount_count = None
+        self._battery_details = None
+        self._root_version = None
+        self._magisk_sha1 = None
+        self._magisk_denylist_enforced = None
+        self._magisk_zygisk_enabled = None
+        self._get_magisk_detailed_modules = None
+        self._magisk_modules_summary = None
+        self._get_apatch_detailed_modules = None
+        self._apatch_modules_summary = None
+        self._get_ksu_detailed_modules = None
+        self._ksu_modules_summary = None
+        self._get_sukisu_detailed_modules = None
+        self._sukisu_modules_summary = None
+        self._get_wild_ksu_detailed_modules = None
+        self._wild_ksu_modules_summary = None
+        self._get_lsposed_detailed_modules = None
+        self._lsposed_modules_summary = None
+        self._rooting_app_packages_info = None
+        self._sukisu_package = None
+        self._magisk_app_version = None
+        self._magisk_app_version_code = None
+        self._module_updates_checked = False
+        self._module_updates_result = None
+
+    def reset_caches_after_reboot(self):
+        """Clear all cached properties and metadata when a reboot is detected."""
+        self.invalidate_volatile_caches()
+        self._full_props_loaded = False
+        self._adb_device_info = None
+        self._fastboot_device_info = None
+        self.props = DeviceProps()
+        self._partitions: list[str] | None = None
+        self.bootdevice_string: str | None = None
+        self._has_init_boot = None
+        self._kernel = None
+        self._kmi = None
+        self._config_kallsyms = None
+        self._config_kallsyms_all = None
+        self._page_size = None
+        self._bootloader_metadata = None
+        self._magisk_version = None
+        self._magisk_version_code = None
+        self._apatch_version = None
+        self._apatch_version_code = None
+        self._ksu_version = None
+        self._ksu_version_code = None
+        self._sukisu_version = None
+        self._sukisu_version_code = None
+        self._wild_ksu_version = None
+        self._wild_ksu_version_code = None
+        self._aapt2_pushed = False
 
     # ----------------------------------------------------------------------------
     #                               property vbmeta
@@ -305,8 +926,6 @@ class Device():
         if self.mode == 'adb':
             if self._adb_device_info is None:
                 self._adb_device_info = self.device_info
-            else:
-                self._adb_device_info = ''
             return self._adb_device_info
 
     # ----------------------------------------------------------------------------
@@ -367,21 +986,26 @@ class Device():
     # ----------------------------------------------------------------------------
     #                               method get_battery_details
     # ----------------------------------------------------------------------------
-    def get_battery_details(self):
+    def get_battery_details(self, refresh=False):
         if self.true_mode != 'adb':
             return
+        if not refresh and self._battery_details is not None:
+            return self._battery_details
         try:
-            theCmd = f"\"{get_adb()}\" -s {self.id} shell dumpsys battery"
-            res = run_shell(theCmd)
+            adb_path = get_adb()
+            if not adb_path:
+                return ''
+            res = run_cmd([adb_path, '-s', self.id, 'shell', 'dumpsys', 'battery'], timeout=10)
             if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                return res.stdout
+                self._battery_details = res.stdout
+                return self._battery_details
             else:
-                return '', ''
+                return ''
         except Exception as e:
             traceback.print_exc()
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get battery details.")
             puml(":ERROR: Could not get battery details;<<#red>>\n", True)
-            return '', ''
+            return ''
 
     # ----------------------------------------------------------------------------
     #                               method get_bootloader_versions
@@ -396,9 +1020,122 @@ class Device():
         )
 
     # ----------------------------------------------------------------------------
+    #                       method format_bootloader_metadata
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def format_bootloader_metadata(metadata) -> str:
+        if metadata is None:
+            return "    Bootloader metadata is unavailable for this device.\n"
+        if (
+            not metadata.avb_props
+            and not getattr(metadata, 'avb_verifications', None)
+            and not metadata.bootloader_image_ar
+            and not metadata.bootloader_versions
+            and not any(metadata.slot_comparison.values())
+        ):
+            return "    Bootloader metadata is unavailable for this device (no AVB2 or Pixel bootloader descriptors found).\n"
+        message = ''
+        for group_name, group in (
+            ('AVB properties', metadata.avb_props),
+            ('Bootloader image AR', metadata.bootloader_image_ar),
+            ('Bootloader versions', metadata.bootloader_versions),
+        ):
+            message += f"    {group_name}:\n"
+            if not group:
+                message += "      (none)\n"
+                continue
+            for partition, values in group.items():
+                if group_name == 'AVB properties' and hasattr(metadata, 'get_partition_status_summary'):
+                    status_summary = metadata.get_partition_status_summary(partition)
+                    if status_summary:
+                        message += f"      {partition} ({status_summary}):\n"
+                    else:
+                        message += f"      {partition}:\n"
+                else:
+                    message += f"      {partition}:\n"
+                if isinstance(values, dict):
+                    if not values:
+                        message += "        (no values)\n"
+                    for key, value in values.items():
+                        message += f"        {key}={value}\n"
+                else:
+                    message += f"        {values}\n"
+        has_ab_entries = any(
+            p.endswith(('_a', '_b'))
+            for p in (*metadata.avb_props.keys(), *metadata.bootloader_image_ar.keys(), *metadata.bootloader_versions.keys())
+        ) or any(metadata.slot_comparison.values())
+        message += "    Slot comparison:\n"
+        if has_ab_entries:
+            for name, result in metadata.slot_comparison.items():
+                message += f"      {name:<22}: {result or 'Unavailable'}\n"
+        else:
+            message += "      Not applicable (A-only device)\n"
+        return message
+
+    # ----------------------------------------------------------------------------
+    #                     method _select_bootloader_metadata_partitions
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _select_bootloader_metadata_partitions(partitions):
+        part_set = {partition.strip() for partition in partitions if partition.strip()}
+        avb_partitions = [
+            name for name in (
+                'boot_a', 'boot_b', 'boot',
+                'init_boot_a', 'init_boot_b', 'init_boot',
+                'vendor_boot_a', 'vendor_boot_b', 'vendor_boot',
+                'vendor_kernel_boot_a', 'vendor_kernel_boot_b', 'vendor_kernel_boot',
+                'vbmeta_a', 'vbmeta_b', 'vbmeta',
+            )
+            if name in part_set
+        ]
+        bootloader_partitions = [name for name in ('abl_a', 'abl_b', 'abl') if name in part_set]
+        bootloader_partitions.extend(sorted(
+            name for name in part_set
+            if name.endswith(('bl1_a', 'bl1_b', 'bl1')) and name not in bootloader_partitions
+        ))
+        return part_set, avb_partitions, bootloader_partitions
+
+    # ----------------------------------------------------------------------------
+    #                     method has_bootloader_metadata_partitions
+    # ----------------------------------------------------------------------------
+    def has_bootloader_metadata_partitions(self) -> bool:
+        """Return True if this device exposes any AVB or bootloader partitions for pluck."""
+        if self.true_mode != 'adb' or not self.rooted:
+            return False
+        partitions = self.get_partitions()
+        if partitions == -1 or not self.bootdevice_string:
+            return False
+        _, avb_partitions, bootloader_partitions = self._select_bootloader_metadata_partitions(partitions)
+        return bool(avb_partitions or bootloader_partitions)
+
+    # ----------------------------------------------------------------------------
+    #                     method start_bootloader_metadata_async
+    # ----------------------------------------------------------------------------
+    def start_bootloader_metadata_async(self, on_complete=None):
+        """Collect bootloader metadata in a background daemon thread if not already cached."""
+        if self._bootloader_metadata is not None:
+            if callable(on_complete):
+                on_complete(self._bootloader_metadata)
+            return None
+        if self.true_mode != 'adb' or not self.rooted or not self.has_bootloader_metadata_partitions():
+            if callable(on_complete):
+                on_complete(None)
+            return None
+
+        def _worker():
+            metadata = self.get_bootloader_metadata(quiet=True)
+            if callable(on_complete):
+                on_complete(metadata)
+
+        t = threading.Thread(target=_worker, name=f"pf-pluck-{self.id}", daemon=True)
+        self._bootloader_metadata_thread = t
+        t.start()
+        return t
+
+    # ----------------------------------------------------------------------------
     #                               method get_bootloader_metadata
     # ----------------------------------------------------------------------------
-    def get_bootloader_metadata(self):
+    def get_bootloader_metadata(self, quiet=False):
         cached_metadata = getattr(self, '_bootloader_metadata', None)
         if cached_metadata is not None:
             return cached_metadata
@@ -407,132 +1144,170 @@ class Device():
         if self.architecture not in ('arm64-v8a', 'aarch64'):
             return None
 
-        partitions = self.get_partitions()
-        if partitions == -1 or not self.bootdevice_string:
-            return None
+        lock = getattr(self, '_bootloader_metadata_lock', None)
+        if lock is None:
+            lock = threading.Lock()
+            self._bootloader_metadata_lock = lock
 
-        partitions = {partition.strip() for partition in partitions if partition.strip()}
-        avb_partitions = [
-            name for name in (
-                'boot_a', 'boot_b',
-                'init_boot_a', 'init_boot_b',
-                'vendor_boot_a', 'vendor_boot_b',
-                'vendor_kernel_boot_a', 'vendor_kernel_boot_b',
-            )
-            if name in partitions
-        ]
-        bootloader_partitions = [name for name in ('abl_a', 'abl_b') if name in partitions]
-        bootloader_partitions.extend(sorted(
-            name for name in partitions
-            if name.endswith(('bl1_a', 'bl1_b')) and name not in bootloader_partitions
-        ))
+        with lock:
+            cached_metadata = getattr(self, '_bootloader_metadata', None)
+            if cached_metadata is not None:
+                return cached_metadata
 
-        metadata = BootloaderMetadata()
-        pluck_path = '/data/local/tmp/pluck-android-arm64'
-        remote_script_path = '/data/local/tmp/pf_pluck_bootloader_metadata.sh'
-        local_script_path = ''
-        script_push_attempted = False
-        try:
-            if self.push_pluck(pluck_path) != 0:
-                return metadata
+            partitions = self.get_partitions()
+            if partitions == -1 or not self.bootdevice_string:
+                return None
 
-            script_lines = [
-                '#!/system/bin/sh',
-                f'PLUCK={shlex.quote(pluck_path)}',
-            ]
-            for partition in avb_partitions:
-                partition_path = f'{self.bootdevice_string}{partition}'
-                script_lines.extend((
-                    f"printf '%s\\n' {shlex.quote(f'__PF_AVB__|{partition}')}",
-                    f'"$PLUCK" list-avb-props {shlex.quote(partition_path)} 2>&1',
-                ))
-            for partition in bootloader_partitions:
-                partition_path = f'{self.bootdevice_string}{partition}'
-                script_lines.extend((
-                    f"printf '%s\\n' {shlex.quote(f'__PF_AR__|{partition}')}",
-                    f'"$PLUCK" list-bootloader-image-ar {shlex.quote(partition_path)} 2>&1',
-                ))
-            for partition in ('abl_a', 'abl_b'):
-                if partition in partitions:
+            partitions, avb_partitions, bootloader_partitions = self._select_bootloader_metadata_partitions(partitions)
+            if not avb_partitions and not bootloader_partitions:
+                return None
+
+            metadata = BootloaderMetadata()
+            pluck_path = '/data/local/tmp/pluck-android-arm64'
+            try:
+                if self.push_pluck(pluck_path, quiet=quiet) != 0:
+                    return None
+
+                script_lines = [
+                    f'PLUCK={shlex.quote(pluck_path)}',
+                ]
+                for partition in avb_partitions:
                     partition_path = f'{self.bootdevice_string}{partition}'
                     script_lines.extend((
-                        f"printf '%s\\n' {shlex.quote(f'__PF_VERSION__|{partition}')}",
-                        f"strings {shlex.quote(partition_path)} | grep -E 'cloudripper-|slider-|bluejay-|ripcurrent-|akita-|ripcurrentpro-'",
+                        f"printf '%s\\n' {shlex.quote(f'__PF_AVB__|{partition}')}",
+                        f'"$PLUCK" list-avb-props {shlex.quote(partition_path)} 2>&1',
                     ))
+                    if not partition.startswith('vbmeta'):
+                        base_name = re.sub(r'_[ab]$', '', partition)
+                        if partition.endswith('_a') and 'vbmeta_a' in partitions:
+                            vbmeta_fallback = f'{self.bootdevice_string}vbmeta_a'
+                        elif partition.endswith('_b') and 'vbmeta_b' in partitions:
+                            vbmeta_fallback = f'{self.bootdevice_string}vbmeta_b'
+                        elif 'vbmeta' in partitions:
+                            vbmeta_fallback = f'{self.bootdevice_string}vbmeta'
+                        else:
+                            vbmeta_fallback = ''
+                        verify_cmd = f'OUT=$("$PLUCK" verify-avb-hash {shlex.quote(partition_path)} {shlex.quote(base_name)} {shlex.quote(partition_path)} 2>&1)'
+                        if vbmeta_fallback:
+                            verify_cmd += (
+                                f'; case "$OUT" in *"failed to find target"*|*"unable to parse"*) '
+                                f'OUT=$("$PLUCK" verify-avb-hash {shlex.quote(vbmeta_fallback)} {shlex.quote(base_name)} {shlex.quote(partition_path)} 2>&1) ;; esac'
+                            )
+                        verify_cmd += '; printf "%s\\n" "$OUT"'
+                        script_lines.extend((
+                            f"printf '%s\\n' {shlex.quote(f'__PF_VERIFY__|{partition}')}",
+                            verify_cmd,
+                            f"printf '%s\\n' {shlex.quote(f'__PF_SHA1__|{partition}')}",
+                            f"sha1sum {shlex.quote(partition_path)} 2>/dev/null",
+                        ))
+                for partition in bootloader_partitions:
+                    partition_path = f'{self.bootdevice_string}{partition}'
+                    script_lines.extend((
+                        f"printf '%s\\n' {shlex.quote(f'__PF_AR__|{partition}')}",
+                        f'"$PLUCK" list-bootloader-image-ar {shlex.quote(partition_path)} 2>&1',
+                    ))
+                for partition in ('abl_a', 'abl_b', 'abl'):
+                    if partition in partitions:
+                        partition_path = f'{self.bootdevice_string}{partition}'
+                        script_lines.extend((
+                            f"printf '%s\\n' {shlex.quote(f'__PF_VERSION__|{partition}')}",
+                            f"strings {shlex.quote(partition_path)} | grep -E 'cloudripper-|slider-|bluejay-|ripcurrent-|akita-|ripcurrentpro-'",
+                        ))
+                script_lines.append('exit 0')
+                script_text = '\n'.join(script_lines) + '\n'
 
-            with tempfile.NamedTemporaryFile(
-                mode='w', encoding='utf-8', newline='\n', suffix='.sh', delete=False
-            ) as script_file:
-                local_script_path = script_file.name
-                script_file.write('\n'.join(script_lines) + '\n')
+                adb_path = get_adb()
+                if not adb_path:
+                    return metadata
+                result = run_cmd(
+                    [adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'],
+                    input_data=script_text,
+                    encoding='ISO-8859-1',
+                    timeout=60,
+                    quiet=quiet,
+                )
 
-            script_push_attempted = True
-            if self.push_file(local_script_path, remote_script_path) != 0:
+                current_section = None
+                current_partition = None
+                for line in (result.stdout or '').splitlines():
+                    if line.startswith('__PF_AVB__|'):
+                        current_section = 'avb'
+                        current_partition = line.split('|', 1)[1]
+                        metadata.avb_props[current_partition] = {}
+                    elif line.startswith('__PF_VERIFY__|'):
+                        current_section = 'verify'
+                        current_partition = line.split('|', 1)[1]
+                    elif line.startswith('__PF_SHA1__|'):
+                        current_section = 'sha1'
+                        current_partition = line.split('|', 1)[1]
+                    elif line.startswith('__PF_AR__|'):
+                        current_section = 'ar'
+                        current_partition = line.split('|', 1)[1]
+                        metadata.bootloader_image_ar[current_partition] = {}
+                    elif line.startswith('__PF_VERSION__|'):
+                        current_section = 'version'
+                        current_partition = line.split('|', 1)[1]
+                    elif current_section and current_partition:
+                        stripped = line.strip()
+                        if current_section == 'avb' and '=' in line:
+                            key, value = line.split('=', 1)
+                            metadata.avb_props[current_partition][key] = value
+                        elif current_section == 'ar' and '=' in line:
+                            key, value = line.split('=', 1)
+                            metadata.bootloader_image_ar[current_partition][key] = value
+                        elif current_section == 'version' and stripped:
+                            metadata.bootloader_versions.setdefault(current_partition, stripped)
+                        elif current_section == 'verify' and stripped:
+                            if stripped == 'target verified' or 'digest mismatch' in stripped.lower() or current_partition not in metadata.avb_verifications:
+                                metadata.avb_verifications[current_partition] = stripped
+                        elif current_section == 'sha1' and stripped:
+                            token = stripped.split()[0].lower()
+                            if re.fullmatch(r'[0-9a-f]{40}', token):
+                                metadata.partition_sha1[current_partition] = token
+
+                # Prune partitions where pluck found no key=value descriptors (e.g. non-AVB2 / non-Pixel partitions)
+                metadata.avb_props = {k: v for k, v in metadata.avb_props.items() if v}
+                metadata.bootloader_image_ar = {k: v for k, v in metadata.bootloader_image_ar.items() if v}
+                metadata.avb_verifications = {
+                    k: v for k, v in metadata.avb_verifications.items()
+                    if k in metadata.avb_props or 'target verified' in v.lower() or 'digest mismatch' in v.lower()
+                }
+                if metadata.partition_sha1:
+                    metadata.partition_db_matches = lookup_boot_image_by_sha1(metadata.partition_sha1)
+
+                metadata.update_slot_comparison()
+                if result.returncode != 0 and not quiet:
+                    debug(f"Could not collect all bootloader metadata: {result.stderr}")
+                self._bootloader_metadata = metadata
                 return metadata
-
-            adb_path = get_adb()
-            if not adb_path:
+            except Exception as e:
+                if not quiet:
+                    traceback.print_exc()
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get bootloader metadata.")
+                    puml(":ERROR: Could not get bootloader metadata;<<#red>>\n", True)
                 return metadata
-            result = subprocess.run(
-                [adb_path, '-s', self.id, 'shell', 'su', '-c', f'sh {remote_script_path}'],
-                capture_output=True,
-                encoding='ISO-8859-1',
-                errors='replace',
-                env=get_env_variables(),
-            )
-
-            current_result = None
-            current_partition = None
-            for line in result.stdout.splitlines():
-                if line.startswith('__PF_AVB__|'):
-                    current_result = metadata.avb_props
-                    current_partition = line.split('|', 1)[1]
-                    current_result[current_partition] = {}
-                elif line.startswith('__PF_AR__|'):
-                    current_result = metadata.bootloader_image_ar
-                    current_partition = line.split('|', 1)[1]
-                    current_result[current_partition] = {}
-                elif line.startswith('__PF_VERSION__|'):
-                    current_result = metadata.bootloader_versions
-                    current_partition = line.split('|', 1)[1]
-                elif current_result is not None and current_partition:
-                    if '=' in line and current_result is not metadata.bootloader_versions:
-                        key, value = line.split('=', 1)
-                        current_result[current_partition][key] = value
-                    elif current_result is metadata.bootloader_versions and line.strip():
-                        current_result.setdefault(current_partition, line.strip())
-
-            metadata.update_slot_comparison()
-            if result.returncode != 0:
-                debug(f"Could not collect all bootloader metadata: {result.stderr}")
-            self._bootloader_metadata = metadata
-            return metadata
-        except Exception as e:
-            traceback.print_exc()
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get bootloader metadata.")
-            puml(":ERROR: Could not get bootloader metadata;<<#red>>\n", True)
-            return metadata
-        finally:
-            with contextlib.suppress(Exception):
-                self.delete(pluck_path, with_su=True)
-            if script_push_attempted:
+            finally:
                 with contextlib.suppress(Exception):
-                    self.delete(remote_script_path, with_su=True)
-            if local_script_path:
-                with contextlib.suppress(Exception):
-                    os.remove(local_script_path)
+                    adb_path = get_adb()
+                    if adb_path:
+                        run_cmd([adb_path, '-s', self.id, 'shell', f"su -c {shlex.quote(f'rm -f {shlex.quote(pluck_path)}')}"], timeout=5, quiet=True)
 
     # ----------------------------------------------------------------------------
     #                               method get_page_size
     # ----------------------------------------------------------------------------
-    def get_page_size(self):
+    def get_page_size(self, refresh=False):
         if self.true_mode != 'adb':
             return
+        if not refresh and self._page_size is not None:
+            return self._page_size
         try:
-            theCmd = f"\"{get_adb()}\" -s {self.id} shell getconf PAGE_SIZE"
-            res = run_shell(theCmd)
+            adb_path = get_adb()
+            if not adb_path:
+                return ''
+            res = run_cmd([adb_path, '-s', self.id, 'shell', 'getconf', 'PAGE_SIZE'], timeout=5)
             if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                return res.stdout.strip('\n')
+                self._page_size = res.stdout.strip()
+                return self._page_size
             else:
                 return ''
         except Exception as e:
@@ -565,8 +1340,6 @@ class Device():
         if self.mode == 'f.b':
             if self._fastboot_device_info is None:
                 self._fastboot_device_info = self.device_info
-            else:
-                self._fastboot_device_info = ''
             return self._fastboot_device_info
 
     # ----------------------------------------------------------------------------
@@ -579,84 +1352,632 @@ class Device():
 
             If the mode is 'adb', it uses the `getprop` command to fetch the device information using ADB.
             If the mode is 'f.b', it uses the `getvar all` command to fetch the device information using Fastboot.
-
-            Returns:
-                str: The device information.
-
-            Raises:
-                RuntimeError: If the ADB or Fastboot command is not found.
-
-            Example:
-                ```python
-                phone = Phone()
-                info = phone.device_info()
-                print(info)
-                ```
         """
         if self.mode == 'adb':
-            if get_adb():
+            adb_path = get_adb()
+            if adb_path:
                 if self.rooted:
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'/bin/getprop\'\""
+                    res = run_cmd([adb_path, '-s', self.id, 'shell', "su -c '/bin/getprop 2>/dev/null || getprop'"], timeout=10)
                 else:
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell /bin/getprop"
-                res = run_shell(theCmd, timeout=10)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 127 or "/system/bin/sh: /bin/getprop: not found" in res.stdout:
-                    if self.rooted:
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'getprop\'\""
-                    else:
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell getprop"
-                    res = run_shell(theCmd, timeout=10)
-                return ''.join(res.stdout)
+                    res = run_cmd([adb_path, '-s', self.id, 'shell', '/bin/getprop 2>/dev/null || getprop'], timeout=10)
+                return ''.join(res.stdout or '')
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: adb command is not found!")
                 puml(":ERROR: adb command is not found!;<<#red>>\n", True)
         elif self.mode == 'f.b':
-            if get_fastboot():
-                theCmd = f"\"{get_fastboot()}\" -s {self.id} getvar all"
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and (res.stdout == ''):
-                    return ''.join(res.stderr)
-                else:
-                    return ''.join(res.stdout)
+            fastboot_path = get_fastboot()
+            if fastboot_path:
+                res = run_cmd([fastboot_path, '-s', self.id, 'getvar', 'all'], timeout=15)
+                if res and isinstance(res, subprocess.CompletedProcess):
+                    if res.stdout == '':
+                        return ''.join(res.stderr or '')
+                    else:
+                        return ''.join(res.stdout or '')
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: fastboot command is not found!")
                 puml(":ERROR: fastboot command is not found!;<<#red>>\n", True)
+
+    # ----------------------------------------------------------------------------
+    #                     Helper Function _parse_props_into_device
+    # ----------------------------------------------------------------------------
+    def _parse_props_into_device(self, device_info, mode):
+        device_props = DeviceProps()
+        if device_info:
+            for line in device_info.splitlines():
+                try:
+                    if not line or ':' not in line:
+                        continue
+                    line = line.strip()
+                    if mode == 'f.b':
+                        key, value = line.rsplit(':', 1)
+                        key = key.replace('(bootloader) ', 'bootloader_').strip()
+                        value = value.strip()
+                    else:
+                        key, value = line.rsplit(': ', 1)
+                        key = key.strip('[]')
+                        value = value.strip('[]')
+                except Exception:
+                    continue
+                device_props.upsert(key, value)
+        self.props = device_props
+
+    # ----------------------------------------------------------------------------
+    #                           Method light_init (Option 1B)
+    # ----------------------------------------------------------------------------
+    def light_init(self, known_device_data=None):
+        """Lightweight single-call probe for device listing / scanning.
+
+        Gathers live root status, su version, build ID, model, device codename,
+        hardware, and boot_id in 1 fast call per ADB device, or `getvar product`
+        per fastboot device, deferring full getprop/getvar all/partitions until selection.
+        """
+        known_device_data = known_device_data or {}
+        try:
+            if self.mode == 'f.b':
+                self._rooted = None
+                self._su_version = ''
+                fastboot_path = get_fastboot()
+                product_val = ''
+                if fastboot_path:
+                    res = run_cmd([fastboot_path, '-s', self.id, 'getvar', 'product'], timeout=5)
+                    if res and isinstance(res, subprocess.CompletedProcess):
+                        debug(f"fastboot -s {self.id} getvar product -> rc={res.returncode}, stdout={res.stdout!r}, stderr={res.stderr!r}")
+                    output = f"{res.stderr or ''}\n{res.stdout or ''}"
+                    for line in output.splitlines():
+                        if 'product:' in line.lower():
+                            _, val = line.split(':', 1)
+                            candidate = val.strip()
+                            if candidate and candidate.lower() != 'finished':
+                                product_val = candidate
+                                break
+                if not product_val:
+                    product_val = (known_device_data.get('hardware') or '').strip()
+                if product_val:
+                    self.props.upsert('bootloader_product', product_val)
+                    self._light_device = product_val
+                    self._light_hardware = product_val
+                cached_model = (known_device_data.get('model') or '').strip()
+                if cached_model:
+                    self._light_model = cached_model
+                self._light_init_done = True
+                return
+
+            # ADB modes
+            if self.true_mode in ('sideload', 'rescue'):
+                self._rooted = False
+                self._su_version = ''
+                if not self._adb_device and known_device_data.get('hardware'):
+                    self._light_device = known_device_data.get('hardware', '')
+                if not self._adb_model and known_device_data.get('model'):
+                    self._light_model = known_device_data.get('model', '')
+                self._light_init_done = True
+                return
+
+            adb_path = get_adb()
+            if not adb_path:
+                self._rooted = False
+                self._su_version = ''
+                self._light_init_done = True
+                return
+
+            # Single lightweight ADB shell probe:
+            # reads key props + boot_id + timeout-guarded root check + su --version
+            probe_cmd = (
+                "printf 'BUILD=%s\\n' \"$(getprop ro.build.id 2>/dev/null)\"; "
+                "printf 'MODEL=%s\\n' \"$(getprop ro.product.model 2>/dev/null)\"; "
+                "printf 'DEVICE=%s\\n' \"$(getprop ro.product.device 2>/dev/null)\"; "
+                "printf 'HW=%s\\n' \"$(getprop ro.hardware 2>/dev/null)\"; "
+                "printf 'BOOTID=%s\\n' \"$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)\"; "
+                "if command -v timeout >/dev/null 2>&1; then "
+                "  if timeout 2 su -c 'ls /data/adb/' >/dev/null 2>&1; then "
+                "    echo 'ROOTED=1'; "
+                "    printf 'SUVER=%s\\n' \"$(timeout 2 su --version 2>/dev/null)\"; "
+                "  else echo 'ROOTED=0'; fi; "
+                "else "
+                "  if su -c 'ls /data/adb/' >/dev/null 2>&1; then "
+                "    echo 'ROOTED=1'; "
+                "    printf 'SUVER=%s\\n' \"$(su --version 2>/dev/null)\"; "
+                "  else echo 'ROOTED=0'; fi; "
+                "fi"
+            )
+            res = run_cmd([adb_path, '-s', self.id, 'shell', probe_cmd], timeout=6, encoding='utf-8')
+            if res and isinstance(res, subprocess.CompletedProcess):
+                debug(f"light_init [{self.id}] rc={res.returncode}\nStdout: {res.stdout}\nStderr: {res.stderr}")
+            parsed = {}
+            if res and res.stdout:
+                for line in res.stdout.splitlines():
+                    if '=' in line:
+                        k, v = line.split('=', 1)
+                        parsed[k.strip()] = v.strip()
+
+            new_boot_id = parsed.get('BOOTID', '')
+            if self._boot_id and new_boot_id and new_boot_id != self._boot_id:
+                self.reset_caches_after_reboot()
+            if new_boot_id:
+                self._boot_id = new_boot_id
+
+            if parsed.get('BUILD'):
+                self._light_build = parsed['BUILD']
+                self.props.upsert('ro.build.id', self._light_build)
+            if parsed.get('MODEL'):
+                self._light_model = parsed['MODEL']
+                self.props.upsert('ro.product.model', self._light_model)
+            if parsed.get('DEVICE'):
+                self._light_device = parsed['DEVICE']
+                self.props.upsert('ro.product.device', self._light_device)
+            if parsed.get('HW'):
+                self._light_hardware = parsed['HW']
+                self.props.upsert('ro.hardware', self._light_hardware)
+
+            rooted_val = parsed.get('ROOTED')
+            if rooted_val == '1':
+                self._rooted = True
+                self._su_version = parsed.get('SUVER', '')
+            elif rooted_val == '0':
+                self._rooted = False
+                self._su_version = ''
+            else:
+                # Fallback if probe timed out before printing ROOTED
+                self._rooted = False
+                self._su_version = ''
+
+            self._light_init_done = True
+        except Exception:
+            traceback.print_exc()
+            if self._rooted is None and self.mode == 'adb':
+                self._rooted = False
+            self._light_init_done = True
+
+    # ----------------------------------------------------------------------------
+    #                           Method ensure_full_init
+    # ----------------------------------------------------------------------------
+    def ensure_full_init(self, force=False):
+        """Ensure full device properties (getprop / getvar all) and partitions are loaded."""
+        if not force and (self._full_props_loaded or getattr(self, '_full_init_attempted', False)):
+            return
+        self._full_init_attempted = True
+        if self.mode == 'f.b':
+            if force:
+                self._fastboot_device_info = None
+            self.init('f.b')
+        elif self.true_mode in ('sideload', 'rescue'):
+            self._full_props_loaded = True
+            self._has_init_boot = has_init_boot(self.hardware)
+        else:
+            self.collect_selection_bundle(refresh_volatile=force)
+
+    # ----------------------------------------------------------------------------
+    #                           Method collect_selection_bundle
+    # ----------------------------------------------------------------------------
+    def collect_selection_bundle(self, refresh_volatile=False):
+        """Collect all ADB device selection properties and probes in ONE shell call.
+
+        Bundles non-root and root commands (when rooted) into a single `adb shell sh`
+        invocation over stdin, avoiding ~25 sequential ADB process spawns.
+        Does NOT run pluck or HTTP module update checks (those run asynchronously).
+        """
+        if self.true_mode != 'adb':
+            if self.mode == 'f.b':
+                self.ensure_full_init(force=refresh_volatile)
+            return
+        if self._selection_bundle_loaded and not refresh_volatile:
+            return
+        adb_path = get_adb()
+        if not adb_path:
+            return
+
+        # Ensure root status is known first (light_init sets it in 1 call)
+        if not self._light_init_done and self._rooted is None:
+            self.light_init()
+
+        need_static = (not self._full_props_loaded) or refresh_volatile
+        lines = [
+            "echo '===PF_TMP==='",
+            "ls -l /data/local/tmp/ >/dev/null 2>&1 && echo 1 || echo 0",
+            "echo '===PF_SELINUX_TS==='",
+            "stat -c %y /sys/fs/selinux/load 2>/dev/null",
+            "echo '===PF_MOUNTS==='",
+            "wc -l /proc/mounts 2>/dev/null",
+            "echo '===PF_BATTERY==='",
+            "dumpsys battery 2>/dev/null",
+        ]
+        if need_static or self._kernel is None:
+            lines.extend([
+                "echo '===PF_UNAME==='",
+                "uname -a 2>/dev/null",
+            ])
+        if need_static or self._config_kallsyms is None or self._config_kallsyms_all is None:
+            lines.extend([
+                "echo '===PF_KALLSYMS==='",
+                "if [ -r /proc/config.gz ]; then zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_KALLSYMS($|=|_ALL)'; fi",
+            ])
+        if need_static or self._page_size is None:
+            lines.extend([
+                "echo '===PF_PAGESIZE==='",
+                "getconf PAGE_SIZE 2>/dev/null",
+            ])
+
+        if self._rooted:
+            su_lower = (self._su_version or '').lower()
+            root_lines = []
+            if need_static:
+                root_lines.extend([
+                    "echo '===PF_PROPS==='",
+                    "/bin/getprop 2>/dev/null || getprop 2>/dev/null",
+                ])
+            if need_static or self._partitions is None or not self.bootdevice_string:
+                root_lines.extend([
+                    "BD=''",
+                    "if [ -d /dev/block/bootdevice/by-name ]; then BD='/dev/block/bootdevice/by-name/'; "
+                    "elif [ -d /dev/block/by-name ]; then BD='/dev/block/by-name/'; "
+                    "else for d in /dev/block/platform/*/by-name /dev/block/platform/*/*/by-name; do "
+                    "if [ -d \"$d\" ]; then BD=\"$d/\"; break; fi; done; fi",
+                    "echo '===PF_BD==='",
+                    "echo \"$BD\"",
+                    "echo '===PF_PARTS==='",
+                    "if [ -n \"$BD\" ]; then ls -1 \"$BD\" 2>/dev/null; fi",
+                ])
+            else:
+                root_lines.append(f"BD={shlex.quote(self.bootdevice_string)}")
+
+            # vbmeta flags (using detected $BD)
+            root_lines.extend([
+                "echo '===PF_VBMETA_A==='",
+                "if [ -n \"$BD\" ] && [ -e \"${BD}vbmeta_a\" ]; then dd if=\"${BD}vbmeta_a\" bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p; fi",
+                "echo '===PF_VBMETA_B==='",
+                "if [ -n \"$BD\" ] && [ -e \"${BD}vbmeta_b\" ]; then dd if=\"${BD}vbmeta_b\" bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p; fi",
+                "echo '===PF_VBMETA==='",
+                "if [ -n \"$BD\" ] && [ ! -e \"${BD}vbmeta_a\" ] && [ ! -e \"${BD}vbmeta_b\" ] && [ -e \"${BD}vbmeta\" ]; then dd if=\"${BD}vbmeta\" bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p; fi",
+                "echo '===PF_ROOTVER==='",
+                "su -v 2>/dev/null",
+            ])
+
+            if 'apatch' in su_lower:
+                root_lines.extend([
+                    "echo '===PF_APATCH_VER==='",
+                    "apd -V 2>/dev/null || /data/adb/apd -V 2>/dev/null",
+                    "echo '===PF_APATCH_MODS==='",
+                    "/data/adb/apd module list 2>/dev/null",
+                ])
+            elif 'kernelsu' in su_lower or 'sukisu' in su_lower:
+                root_lines.extend([
+                    "echo '===PF_KSU_VER==='",
+                    "ksud -V 2>/dev/null || /data/adb/ksud -V 2>/dev/null",
+                    "echo '===PF_KSU_MODS==='",
+                    "/data/adb/ksud module list 2>/dev/null",
+                ])
+            else:
+                root_lines.extend([
+                    "echo '===PF_MAGISK_VER==='",
+                    "magisk -c 2>/dev/null || /data/adb/magisk/magisk32 -c 2>/dev/null",
+                    "echo '===PF_MAGISK_SHA1==='",
+                    "MP=$(magisk --path 2>/dev/null); if [ -n \"$MP\" ] && [ -f \"$MP/.magisk/config\" ]; then grep SHA1 \"$MP/.magisk/config\" 2>/dev/null | cut -d '=' -f 2; fi",
+                    "echo '===PF_MAGISK_DENY==='",
+                    "magisk --denylist status 2>&1",
+                    "echo '===PF_MAGISK_ZYGISK==='",
+                    "magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\" 2>/dev/null",
+                    "echo '===PF_MAGISK_MODS==='",
+                    "for FILE in /data/adb/modules/*; do "
+                    "if [ -d \"$FILE\" ]; then "
+                    "echo \"$FILE\"; "
+                    "if [ -f \"$FILE/remove\" ]; then echo 'state=remove'; "
+                    "elif [ -f \"$FILE/disable\" ]; then echo 'state=disabled'; "
+                    "else echo 'state=enabled'; fi; "
+                    "if [ -f \"$FILE/action.sh\" ]; then echo 'hasAction=True'; "
+                    "else echo 'hasAction=False'; fi; "
+                    "cat \"$FILE/module.prop\" 2>/dev/null; echo ''; echo '-----pf'; "
+                    "fi; done",
+                ])
+
+            root_script = '\n'.join(root_lines)
+            lines.append("su -c 'sh' <<'__PF_ROOT_EOF__'")
+            lines.append(root_script)
+            lines.append("__PF_ROOT_EOF__")
+        else:
+            if need_static:
+                lines.extend([
+                    "echo '===PF_PROPS==='",
+                    "/bin/getprop 2>/dev/null || getprop 2>/dev/null",
+                ])
+            if need_static or self._partitions is None or not self.bootdevice_string:
+                lines.extend([
+                    "BD=''",
+                    "if [ -d /dev/block/bootdevice/by-name ]; then BD='/dev/block/bootdevice/by-name/'; "
+                    "elif [ -d /dev/block/by-name ]; then BD='/dev/block/by-name/'; "
+                    "else for d in /dev/block/platform/*/by-name /dev/block/platform/*/*/by-name; do "
+                    "if [ -d \"$d\" ]; then BD=\"$d/\"; break; fi; done; fi",
+                    "echo '===PF_BD==='",
+                    "echo \"$BD\"",
+                    "echo '===PF_PARTS==='",
+                    "if [ -n \"$BD\" ]; then ls -1 \"$BD\" 2>/dev/null; fi",
+                ])
+
+        lines.append("exit 0")
+        script = '\n'.join(lines) + '\n'
+
+        res = run_cmd([adb_path, '-s', self.id, 'shell', 'sh'], input_data=script, encoding='utf-8', timeout=25)
+        if not res or not res.stdout:
+            stderr_lower = (res.stderr or '').lower() if res else ''
+            # If the device is offline or disconnected, don't cascade into extra failing ADB calls
+            if res and res.returncode != 0 and ('not found' in stderr_lower or 'offline' in stderr_lower):
+                return
+            # Fallback to traditional init if bundled call failed unexpectedly
+            if not self._full_props_loaded:
+                self.init('adb')
+            return
+
+        sections = parse_selection_bundle(res.stdout)
+        self._apply_selection_bundle(sections)
+        self._selection_bundle_loaded = True
+
+    # ----------------------------------------------------------------------------
+    #                           Method _apply_selection_bundle
+    # ----------------------------------------------------------------------------
+    def _apply_selection_bundle(self, sections: dict):
+        """Apply parsed sections from `collect_selection_bundle` to cached attributes."""
+        if 'TMP' in sections:
+            self._tmp_readable = sections['TMP'].strip() == '1'
+
+        if 'UNAME' in sections and sections['UNAME'].strip():
+            self._kernel = sections['UNAME'].strip()
+            match = re.search(r"\b(\d+\.\d+\.\d+-android\d+)\b", self._kernel)
+            self._kmi = match[1] if match else None
+
+        if 'KALLSYMS' in sections:
+            ks = ''
+            ks_all = ''
+            for line in sections['KALLSYMS'].splitlines():
+                s = line.strip()
+                if not s:
+                    continue
+                if 'CONFIG_KALLSYMS_ALL' in s:
+                    ks_all = s
+                elif 'CONFIG_KALLSYMS' in s:
+                    ks = s
+            self._config_kallsyms = ks
+            self._config_kallsyms_all = ks_all
+
+        if 'PAGESIZE' in sections:
+            self._page_size = sections['PAGESIZE'].strip()
+
+        if 'SELINUX_TS' in sections:
+            self._selinux_load_timestamp = sections['SELINUX_TS'].strip()
+
+        if 'MOUNTS' in sections:
+            parts = sections['MOUNTS'].strip().split()
+            self._mount_count = parts[0] if parts else ''
+
+        if 'BATTERY' in sections and sections['BATTERY'].strip():
+            self._battery_details = sections['BATTERY']
+
+        if 'PROPS' in sections and sections['PROPS'].strip():
+            self._adb_device_info = sections['PROPS']
+            self._parse_props_into_device(sections['PROPS'], 'adb')
+            self._full_props_loaded = True
+
+        if 'BD' in sections:
+            bd = sections['BD'].strip()
+            if bd:
+                self.bootdevice_string = bd
+            elif not self.bootdevice_string:
+                self.bootdevice_string = None
+
+        if 'PARTS' in sections:
+            part_lines = [p.strip() for p in sections['PARTS'].splitlines() if p.strip()]
+            if part_lines:
+                self._partitions = part_lines
+        # Always compute _has_init_boot once full props/partitions are known
+        if self._full_props_loaded or self._partitions is not None:
+            has_ib = has_init_boot(self.hardware)
+            if isinstance(self._partitions, list) and any(p in self._partitions for p in ('init_boot', 'init_boot_a', 'init_boot_b')):
+                has_ib = True
+            self._has_init_boot = has_ib
+
+        # Parse vbmeta if rooted
+        if self._rooted and any(k in sections for k in ('VBMETA_A', 'VBMETA_B', 'VBMETA')):
+            self._vbmeta = self._parse_vbmeta_hex(
+                sections.get('VBMETA_A', '').strip(),
+                sections.get('VBMETA_B', '').strip(),
+                sections.get('VBMETA', '').strip(),
+            )
+
+        if 'ROOTVER' in sections and sections['ROOTVER'].strip():
+            self._root_version = sections['ROOTVER'].strip()
+
+        if 'MAGISK_VER' in sections and sections['MAGISK_VER'].strip():
+            out = sections['MAGISK_VER'].strip()
+            m = re.findall(r"(.*?):.*\((.*?)\)", out)
+            if m:
+                self._magisk_version = f"{m[0][0]}:{m[0][1]}".strip()
+                self._magisk_version_code = f"{m[0][1]}".strip()
+            else:
+                self._magisk_version = out
+                self._magisk_version_code = out.strip(':')
+
+        if 'MAGISK_SHA1' in sections:
+            self._magisk_sha1 = sections['MAGISK_SHA1'].strip()
+
+        if 'MAGISK_DENY' in sections:
+            deny_out = sections['MAGISK_DENY'].strip()
+            if deny_out == 'Denylist is enforced':
+                self._magisk_denylist_enforced = True
+            elif deny_out == 'Denylist is not enforced':
+                self._magisk_denylist_enforced = False
+
+        if 'MAGISK_ZYGISK' in sections:
+            zyg_out = sections['MAGISK_ZYGISK'].strip()
+            if 'value=1' in zyg_out:
+                self._magisk_zygisk_enabled = True
+            elif 'value=0' in zyg_out:
+                self._magisk_zygisk_enabled = False
+
+        if 'MAGISK_MODS' in sections:
+            self._get_magisk_detailed_modules = self._parse_magisk_modules_output(sections['MAGISK_MODS'])
+            self._magisk_modules_summary = None
+
+        if 'APATCH_VER' in sections and sections['APATCH_VER'].strip():
+            self._apatch_version, self._apatch_version_code = self._parse_root_solution_version('apd', sections['APATCH_VER'].strip())
+
+        if 'APATCH_MODS' in sections and sections['APATCH_MODS'].strip():
+            self._get_apatch_detailed_modules = self._parse_json_modules_output(sections['APATCH_MODS'], 'APatch')
+            self._apatch_modules_summary = None
+
+        if 'KSU_VER' in sections and sections['KSU_VER'].strip():
+            self._ksu_version, self._ksu_version_code = self._parse_root_solution_version('ksud', sections['KSU_VER'].strip())
+
+        if 'KSU_MODS' in sections and sections['KSU_MODS'].strip():
+            self._get_ksu_detailed_modules = self._parse_json_modules_output(sections['KSU_MODS'], 'KernelSU')
+            self._ksu_modules_summary = None
+
+    # ----------------------------------------------------------------------------
+    #                           Method _parse_vbmeta_hex
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _parse_vbmeta_hex(val_a: str, val_b: str, val_a_only: str) -> Vbmeta:
+        vbmeta = Vbmeta()
+        vbmeta.type = 'none'
+
+        def _decode_flag(val_str):
+            if not val_str:
+                return None, None
+            try:
+                v = int(val_str.strip(), 16)
+            except ValueError:
+                try:
+                    v = int(val_str.strip())
+                except ValueError:
+                    return None, None
+            if v == 0:
+                return True, True
+            if v == 1:
+                return False, True
+            if v == 2:
+                return True, False
+            if v == 3:
+                return False, False
+            return None, None
+
+        if val_a:
+            vbmeta.type = 'ab'
+            vbmeta.verity_a, vbmeta.verification_a = _decode_flag(val_a)
+        if val_b:
+            vbmeta.type = 'ab'
+            vbmeta.verity_b, vbmeta.verification_b = _decode_flag(val_b)
+        if not val_a and not val_b and val_a_only:
+            vbmeta.type = 'a_only'
+            vbmeta.verity_a, vbmeta.verification_a = _decode_flag(val_a_only)
+        return vbmeta
+
+    # ----------------------------------------------------------------------------
+    #                   Method _parse_root_solution_version
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _parse_root_solution_version(cmd_name: str, output: str):
+        parts = output.split()
+        if len(parts) >= 2 and parts[0] == cmd_name:
+            version_code = parts[1]
+            return f"{cmd_name}:{version_code}", version_code
+        m = re.findall(r"(.*?):.*\((.*?)\)", output)
+        if m:
+            return f"{m[0][0]}:{m[0][1]}", f"{m[0][1]}"
+        return output, output.strip(':')
+
+    # ----------------------------------------------------------------------------
+    #                      Method _parse_magisk_modules_output
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _parse_magisk_modules_output(raw_stdout: str) -> list:
+        modules = []
+        if not raw_stdout:
+            return modules
+        themodules = raw_stdout.replace('\r\n', '\n').split('-----pf\n')
+        for item in themodules:
+            if not item or not item.strip():
+                continue
+            module_prop = item.splitlines()
+            filepath = module_prop[0].strip()
+            if not filepath:
+                continue
+            module = os.path.basename(urlparse(filepath).path)
+            if not module or module in ('lost+found', '*'):
+                continue
+            m = Magisk(module)
+            for line in module_prop[1:]:
+                if not line or line[:1] == '#':
+                    continue
+                if line.strip() and '=' in line:
+                    key, value = line.split('=', 1)
+                    key = key.strip()
+                    value = value.strip()
+                    if key == 'hasAction':
+                        setattr(m, key, value.lower() == 'true')
+                    else:
+                        setattr(m, key, value)
+            modules.append(m)
+        return modules
+
+    # ----------------------------------------------------------------------------
+    #                      Method _parse_json_modules_output
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _parse_json_modules_output(raw_stdout: str, solution_name: str) -> list:
+        modules = []
+        if not raw_stdout:
+            return modules
+        try:
+            module_data = json.loads(raw_stdout)
+            for item in module_data:
+                if not item:
+                    continue
+                module_id = item.get('id', '')
+                m = Magisk(module_id)
+                setattr(m, 'id', module_id)
+                setattr(m, 'name', item.get('name', ''))
+                setattr(m, 'version', item.get('version', ''))
+                setattr(m, 'versionCode', item.get('versionCode', ''))
+                setattr(m, 'author', item.get('author', ''))
+                setattr(m, 'description', item.get('description', ''))
+                setattr(m, 'updateJson', item.get('updateJson', ''))
+                setattr(m, 'updateDetails', {})
+                setattr(m, 'updateAvailable', False)
+                setattr(m, 'updateIssue', False)
+
+                enabled = str(item.get('enabled', 'false')).lower()
+                remove = str(item.get('remove', 'false')).lower()
+                action = str(item.get('action', 'false')).lower()
+                if remove == 'true':
+                    m.state = 'remove'
+                elif enabled == 'false':
+                    m.state = 'disabled'
+                else:
+                    m.state = 'enabled'
+                setattr(m, 'hasAction', action == 'true')
+                modules.append(m)
+        except json.JSONDecodeError as e:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to parse {solution_name} module JSON response")
+            print(f"JSON Error: {e}")
+        return modules
 
     # ----------------------------------------------------------------------------
     #                               Method init
     # ----------------------------------------------------------------------------
     def init(self, mode):
         try:
-            device_props = DeviceProps()
             if mode == 'f.b':
                 device_info = self.fastboot_device_info
             else:
                 device_info = self.adb_device_info
 
             if device_info:
-                for line in device_info.split('\n'):
-                    try:
-                        if not line or ':' not in line:
-                            continue
-
-                        line = line.strip()
-                        if mode == 'f.b':
-                            key, value = line.rsplit(':', 1)
-                            key = key.replace('(bootloader) ', 'bootloader_')
-                        else:
-                            key, value = line.rsplit(': ', 1)
-                            key = key.strip('[]')
-                            value = value.strip('[]')
-                    except Exception as e:
-                        continue
-                    device_props.upsert(key, value)
-                self.props = device_props
+                self._parse_props_into_device(device_info, mode)
+                self._full_props_loaded = True
 
             # set has_init_boot
             self._has_init_boot = has_init_boot(self.hardware)
-            partitions = self.get_partitions()
-            if partitions != -1 and ('init_boot' in partitions or 'init_boot_a' in partitions or 'init_boot_b' in partitions):
-                self._has_init_boot = True
+            if mode != 'f.b':
+                partitions = self.get_partitions()
+                if partitions != -1 and ('init_boot' in partitions or 'init_boot_a' in partitions or 'init_boot_b' in partitions):
+                    self._has_init_boot = True
 
         except Exception as e:
             traceback.print_exc()
@@ -664,44 +1985,52 @@ class Device():
             puml(":ERROR: Could not get_package_details;<<#red>>\n", True)
 
     # ----------------------------------------------------------------------------
+    #                               method _get_cached_prop
+    # ----------------------------------------------------------------------------
+    def _get_cached_prop(self, prop, prop2=None):
+        """Read a property directly from self.props without triggering ensure_full_init()."""
+        if self.props is None:
+            return ''
+        if self.mode == "f.b":
+            res = self.props.get(f"bootloader_{prop}")
+            if res == 'Property not found' or res is None:
+                if not prop2:
+                    return ''
+                res = self.props.get(f"bootloader_{prop2}")
+                if res == 'Property not found' or res is None:
+                    return ''
+                return res
+            return res
+        res = self.props.get(prop)
+        if res == 'Property not found' or res is None:
+            if prop2:
+                res = self.props.get(prop2)
+                if res == 'Property not found' or res is None:
+                    return ''
+                return res
+            return ''
+        return res
+
+    # ----------------------------------------------------------------------------
     #                               method get_prop
     # ----------------------------------------------------------------------------
     def get_prop(self, prop, prop2=None):
         if self.props is None:
             return ''
-        if self.mode == "f.b":
-            res = self.props.get(f"bootloader_{prop}")
-            # debug(f"prop: {prop} value: [{res}]")
-            if res == 'Property not found' or res is None:
-                if not prop2:
-                    # debug(f"Property {prop} not found.")
-                    return ''
-                res = self.props.get(f"bootloader_{prop2}")
-                # debug(f"prop2: {prop2} value: [{res}]")
-                if res == 'Property not found' or res is None:
-                    # debug(f"Bootloader property {prop} and {prop2} are not found.")
-                    return ''
-                return res
-        else:
-            res = self.props.get(prop)
-            # debug(f"prop: {prop} value: [{res}]")
-            if res == 'Property not found' or res is None:
-                if prop2:
-                    res = self.props.get(prop2)
-                    # debug(f"prop2: {prop2} value: [{res}]")
-                    if res == 'Property not found' or res is None:
-                        # debug(f"Bootloader property {prop} and {prop2} are not found.")
-                        return ''
-                    return res
-                else:
-                    # debug(f"Property {prop} not found.")
-                    return ''
-        return res
+        res = self._get_cached_prop(prop, prop2)
+        if res:
+            return res
+        # Lazily load full props if only light_init ran so far
+        if not getattr(self, '_full_props_loaded', True) and getattr(self, '_light_init_done', False) and self.true_mode not in ('sideload', 'rescue'):
+            self.ensure_full_init()
+            return self._get_cached_prop(prop, prop2)
+        return ''
 
     # ----------------------------------------------------------------------------
     #                               method dump_prop
     # ----------------------------------------------------------------------------
     def dump_props(self):  # sourcery skip: use-join
+        self.ensure_full_init()
         print("\nDumping properties ...")
         data = ''
         for key, value in self.props.property.items():
@@ -714,9 +2043,11 @@ class Device():
     @property
     def has_init_boot(self):
         if self._has_init_boot is None:
-            return False
-        else:
-            return self._has_init_boot
+            if not self._full_props_loaded and self._light_init_done and self.true_mode not in ('sideload', 'rescue'):
+                self.ensure_full_init()
+            if self._has_init_boot is None:
+                return has_init_boot(self.hardware)
+        return self._has_init_boot
 
     # ----------------------------------------------------------------------------
     #                               property active_slot
@@ -748,14 +2079,16 @@ class Device():
     @property
     def build(self):
         try:
-            build =  self.get_prop('ro.build.id')
-            if build is not None and build != '':
+            build = self._get_cached_prop('ro.build.id') or self._light_build
+            if build:
                 return build
-            build =  self.ro_build_fingerprint
-            if build and self.ro_build_fingerprint != '':
-                return build.split('/')[3]
-            else:
-                return ''
+            if self._full_props_loaded:
+                fp = self.ro_build_fingerprint
+                if fp:
+                    parts = fp.split('/')
+                    if len(parts) > 3:
+                        return parts[3]
+            return ''
         except Exception:
             return ''
 
@@ -782,11 +2115,50 @@ class Device():
     # ----------------------------------------------------------------------------
     @property
     def hardware(self):
-        res = self.get_prop('product', 'ro.hardware')
-        if res:
-            return res
-        else:
-            return ''
+        # Always returns the internal device codename (e.g. 'cheetah', 'gta4xlwifi', 'OnePlus5')
+        # so android_devices.json, GoogleImagesMenu, MIN_SAFE_BOOTLOADER_VERSIONS, and firmware
+        # compatibility checks continue to work reliably.
+        if self.mode == 'f.b':
+            prod = self._get_cached_prop('product') or self._light_device or self._light_hardware
+            return prod or ''
+
+        hw = self._get_cached_prop('ro.hardware') or self._light_hardware
+        dev = self._get_cached_prop('ro.product.device') or self._light_device or self._adb_device
+        android_devices = get_android_devices() or {}
+        if hw and hw in android_devices:
+            return hw
+        if dev:
+            return dev
+        if hw:
+            return hw
+        return self._adb_product or ''
+
+    # ----------------------------------------------------------------------------
+    #                               property model
+    # ----------------------------------------------------------------------------
+    @property
+    def model(self):
+        """Human-readable device model name (e.g. 'Pixel 7 Pro', 'SM-P610', 'ONEPLUS A5000')."""
+        m = self._get_cached_prop('ro.product.model') or self._light_model
+        if m:
+            return m
+        if self._adb_model:
+            return self._adb_model.replace('_', ' ')
+        hw = self.hardware
+        if hw:
+            android_devices = get_android_devices() or {}
+            info = android_devices.get(hw)
+            if isinstance(info, dict) and info.get('device'):
+                return info['device']
+        return ''
+
+    # ----------------------------------------------------------------------------
+    #                               property display_model
+    # ----------------------------------------------------------------------------
+    @property
+    def display_model(self):
+        """Formatted 'Model (codename)' string for dropdowns and menus."""
+        return format_device_model_display(self.model, self.hardware)
 
     # ----------------------------------------------------------------------------
     #                               property architecture
@@ -1001,13 +2373,16 @@ class Device():
     # ----------------------------------------------------------------------------
     @property
     def root_version(self):
+        if self._root_version is not None:
+            return self._root_version
         try:
             if self.true_mode == 'adb' and self.rooted:
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'su -v\'\""
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    root_version = res.stdout.strip('\n')
-                    return root_version
+                adb_path = get_adb()
+                if adb_path:
+                    res = run_cmd([adb_path, '-s', self.id, 'shell', "su -c 'su -v'"], timeout=5)
+                    if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                        self._root_version = res.stdout.strip('\n')
+                        return self._root_version
         except Exception:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get root_version")
             traceback.print_exc()
@@ -1054,15 +2429,27 @@ class Device():
         return None
 
     # ----------------------------------------------------------------------------
+    #                               property sukisu_package
+    # ----------------------------------------------------------------------------
+    @property
+    def sukisu_package(self):
+        if self._sukisu_package:
+            return self._sukisu_package
+        return get_rooting_app_package('sukisu')
+
+    # ----------------------------------------------------------------------------
     #                               property sukisu_path
     # ----------------------------------------------------------------------------
     @property
     def sukisu_path(self):
         try:
             if self.true_mode == 'adb':
-                res = self.get_package_path(get_rooting_app_package('sukisu'), True)
-                if res != -1:
-                    return res
+                for pkg in get_rooting_app_package_candidates('sukisu'):
+                    res = self.get_package_path(pkg, True)
+                    if res and res != -1:
+                        self._sukisu_package = pkg
+                        return res
+                self._sukisu_package = None
                 self._rooted = None
                 self._su_version = ''
                 self._magisk_denylist_enforced = None
@@ -1348,52 +2735,36 @@ class Device():
             if self.true_mode != 'adb':
                 return -1
 
-            self.bootdevice_string = ''
-            if self.rooted:
-                res, unused = self.check_file('/dev/block/bootdevice/by-name', True, False)
-                if res == 1:
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'cd /dev/block/bootdevice/by-name/; ls -1 .\'\""
-                    self.bootdevice_string = '/dev/block/bootdevice/by-name/'
-                else:
-                    res, unused = self.check_file('/dev/block/by-name', True, False)
-                    if res == 1:
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'cd /dev/block/by-name/; ls -1 .\'\""
-                        self.bootdevice_string = '/dev/block/by-name/'
-                    else:
-                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get partitions list.")
-                        self.bootdevice_string = None
-                        return -1
-
-            else:
-                res, unused = self.check_file('/dev/block/bootdevice/by-name', False, False)
-                if res == 1:
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell cd /dev/block/bootdevice/by-name/; ls -1 ."
-                    self.bootdevice_string = '/dev/block/bootdevice/by-name/'
-                else:
-                    res, unused = self.check_file('/dev/block/by-name', False, False)
-                    if res == 1:
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell cd /dev/block/by-name/; ls -1 ."
-                        self.bootdevice_string = '/dev/block/by-name/'
-                    else:
-                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get partitions list.")
-                        self.bootdevice_string = None
-                        return -1
-
-            try:
-                res = run_shell(theCmd, timeout=5)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    list = res.stdout.split('\n')
-                else:
-                    return -1
-                if not list:
-                    return -1
-            except Exception as e:
-                traceback.print_exc()
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get partitions list.")
-                puml(":ERROR: Could not get partitions list.;<<#red>>\n", True)
+            adb_path = get_adb()
+            if not adb_path:
                 return -1
-            self._partitions = list
-            return list
+
+            self.bootdevice_string = ''
+            shell_script = (
+                "BD=''; "
+                "if [ -d /dev/block/bootdevice/by-name ]; then BD='/dev/block/bootdevice/by-name/'; "
+                "elif [ -d /dev/block/by-name ]; then BD='/dev/block/by-name/'; "
+                "else for d in /dev/block/platform/*/by-name /dev/block/platform/*/*/by-name; do "
+                "if [ -d \"$d\" ]; then BD=\"$d/\"; break; fi; done; fi; "
+                "if [ -n \"$BD\" ]; then echo \"$BD\"; ls -1 \"$BD\" 2>/dev/null; fi"
+            )
+            if self.rooted:
+                res = run_cmd([adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'], input_data=shell_script + '\n', timeout=8)
+            else:
+                res = run_cmd([adb_path, '-s', self.id, 'shell', 'sh'], input_data=shell_script + '\n', timeout=8)
+
+            if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0 and res.stdout:
+                lines = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+                if lines and lines[0].startswith('/dev/block/'):
+                    self.bootdevice_string = lines[0]
+                    part_list = lines[1:]
+                    if part_list:
+                        self._partitions = part_list
+                        return part_list
+
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get partitions list.")
+            self.bootdevice_string = None
+            return -1
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error in get_partitions.")
             puml(":Encountered an error in get_partitions.;<<#red>>\n")
@@ -1505,83 +2876,56 @@ class Device():
         if self.true_mode != 'adb' or not self.rooted:
             return None
         vbmeta = Vbmeta()
+        vbmeta.type = 'none'
         try:
             # Use _vbmeta directly to avoid recursion through the property
             if self._vbmeta:
                 self._vbmeta.clear()
-            vbmeta_a = ''
-            vbmeta_b = ''
-            vbmeta_a_only = ''
-            vbmeta = Vbmeta()
-            vbmeta.type = 'none'
             partitions = self.get_partitions()
-
-            if partitions == -1:
+            if partitions == -1 or not self.bootdevice_string:
+                self._vbmeta = vbmeta
                 return vbmeta
+
+            adb_path = get_adb()
+            if not adb_path:
+                self._vbmeta = vbmeta
+                return vbmeta
+
+            bd = self.bootdevice_string
+            cmds = []
             if "vbmeta_a" in partitions:
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'dd if=/dev/block/bootdevice/by-name/vbmeta_a bs=1 skip=123 count=1 status=none | xxd -p\'\""
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    vbmeta.type = 'ab'
-                    vbmeta_a = int(res.stdout.strip('\n'))
+                cmds.append(f"printf 'A=%s\\n' \"$(dd if={shlex.quote(bd + 'vbmeta_a')} bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p)\"")
             if "vbmeta_b" in partitions:
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'dd if=/dev/block/bootdevice/by-name/vbmeta_b bs=1 skip=123 count=1 status=none | xxd -p\'\""
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    vbmeta.type = 'ab'
-                    vbmeta_b = int(res.stdout.strip('\n'))
+                cmds.append(f"printf 'B=%s\\n' \"$(dd if={shlex.quote(bd + 'vbmeta_b')} bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p)\"")
             if "vbmeta_a" not in partitions and "vbmeta_b" not in partitions and "vbmeta" in partitions:
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'dd if=/dev/block/bootdevice/by-name/vbmeta bs=1 skip=123 count=1 status=none | xxd -p\'\""
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    vbmeta.type = 'a_only'
-                    vbmeta_a_only = int(res.stdout.strip('\n'))
+                cmds.append(f"printf 'ONLY=%s\\n' \"$(dd if={shlex.quote(bd + 'vbmeta')} bs=1 skip=123 count=1 status=none 2>/dev/null | xxd -p)\"")
 
-            if vbmeta_a == 0:
-                vbmeta.verity_a = True
-                vbmeta.verification_a = True
-            elif vbmeta_a == 1:
-                vbmeta.verity_a = False
-                vbmeta.verification_a = True
-            elif vbmeta_a == 2:
-                vbmeta.verity_a = True
-                vbmeta.verification_a = False
-            elif vbmeta_a == 3:
-                vbmeta.verity_a = False
-                vbmeta.verification_a = False
+            val_a = ''
+            val_b = ''
+            val_only = ''
+            if cmds:
+                res = run_cmd([adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'], input_data='\n'.join(cmds) + '\n', timeout=10)
+                if res and isinstance(res, subprocess.CompletedProcess) and res.stdout:
+                    for line in res.stdout.splitlines():
+                        if '=' in line:
+                            k, v = line.split('=', 1)
+                            k = k.strip()
+                            v = v.strip()
+                            if k == 'A':
+                                val_a = v
+                            elif k == 'B':
+                                val_b = v
+                            elif k == 'ONLY':
+                                val_only = v
 
-            if vbmeta_b == 0:
-                vbmeta.verity_b = True
-                vbmeta.verification_b = True
-            elif vbmeta_b == 1:
-                vbmeta.verity_b = False
-                vbmeta.verification_b = True
-            elif vbmeta_b == 2:
-                vbmeta.verity_b = True
-                vbmeta.verification_b = False
-            elif vbmeta_b == 3:
-                vbmeta.verity_b = False
-                vbmeta.verification_b = False
-
-            if vbmeta.type == "a_only":
-                if vbmeta_a_only == 0:
-                    vbmeta.verity_a = True
-                    vbmeta.verification_a = True
-                elif vbmeta_a_only == 1:
-                    vbmeta.verity_a = False
-                    vbmeta.verification_a = True
-                elif vbmeta_a_only == 2:
-                    vbmeta.verity_a = True
-                    vbmeta.verification_a = False
-                elif vbmeta_a_only == 3:
-                    vbmeta.verity_a = False
-                    vbmeta.verification_a = False
-
-            self.vbmeta = vbmeta
+            vbmeta = self._parse_vbmeta_hex(val_a, val_b, val_only)
+            self._vbmeta = vbmeta
+            return vbmeta
         except Exception as e:
             traceback.print_exc()
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get vbmeta details.")
             puml(":ERROR: Could not get vbmeta details.;<<#red>>\n", True)
+            self._vbmeta = vbmeta
             return vbmeta
 
     # ----------------------------------------------------------------------------
@@ -1673,24 +3017,29 @@ class Device():
     # ----------------------------------------------------------------------------
     @property
     def magisk_sha1(self) -> str:
+        if self._magisk_sha1 is not None:
+            return self._magisk_sha1
         _magisk_sha1 = ''
         if self.true_mode == 'adb' and self.rooted:
             try:
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'cat $(magisk --path)/.magisk/config | grep SHA1 | cut -d \'=\' -f 2\'\""
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    _magisk_sha1 = res.stdout.strip('\n')
-                else:
-                    _magisk_sha1 = ''
+                adb_path = get_adb()
+                if adb_path:
+                    res = run_cmd(
+                        [adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'],
+                        input_data="cat $(magisk --path)/.magisk/config | grep SHA1 | cut -d '=' -f 2\n",
+                        timeout=5,
+                    )
+                    if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                        _magisk_sha1 = res.stdout.strip('\n')
+                    else:
+                        _magisk_sha1 = ''
             except Exception as e:
                 traceback.print_exc()
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get magisk sha1.")
                 puml(":ERROR: Could not get magisk sha1;<<#red>>\n", True)
                 _magisk_sha1 = ''
-        if _magisk_sha1:
-            return _magisk_sha1
-        else:
-            return ''
+        self._magisk_sha1 = _magisk_sha1 or ''
+        return self._magisk_sha1
 
     # ----------------------------------------------------------------------------
     #                               method exec_magisk_settings
@@ -2719,29 +4068,39 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               Method push_aapt2
     # ----------------------------------------------------------------------------
-    def push_aapt2(self, file_path = "/data/local/tmp/aapt2") -> int:
-        """Method pushes aapt2 binary to the device.
-
-        Args:
-            file_path:      Full file path on the device (Default: /data/local/tmp/aapt2)
-
-        Returns:
-            0               On Success.
-            -1              if an exception is raised.
-        """
+    def push_aapt2(self, file_path="/data/local/tmp/aapt2", force=False) -> int:
+        """Method pushes aapt2 binary to the device (skips push if already present with matching size)."""
         try:
-            # Transfer extraction script to the phone
-            path_to_aapt2 = os.path.join(get_bundle_dir(),'bin', f"aapt2_{self.architecture}")
-            res = self.push_file(f"{path_to_aapt2}", f"{file_path}")
-            if res != 0:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not push {file_path}")
+            path_to_aapt2 = os.path.join(get_bundle_dir(), 'bin', f"aapt2_{self.architecture}")
+            if not os.path.exists(path_to_aapt2):
                 return -1
-            # set the permissions.
-            res = self.set_file_permissions(f"{file_path}", "755")
-            if res != 0:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not set permission on {file_path}")
-                return -1
-            return 0
+            if not force:
+                if self._aapt2_pushed and file_path == "/data/local/tmp/aapt2":
+                    return 0
+                adb_path = get_adb()
+                if adb_path:
+                    local_size = os.path.getsize(path_to_aapt2)
+                    check_cmd = f"[ -x {shlex.quote(file_path)} ] && stat -c %s {shlex.quote(file_path)} 2>/dev/null"
+                    chk = run_cmd([adb_path, '-s', self.id, 'shell', check_cmd], timeout=5)
+                    if chk and chk.returncode == 0 and (chk.stdout or '').strip() == str(local_size):
+                        if file_path == "/data/local/tmp/aapt2":
+                            self._aapt2_pushed = True
+                        return 0
+
+            adb_path = get_adb()
+            if adb_path:
+                res = run_cmd([adb_path, '-s', self.id, 'push', path_to_aapt2, file_path], timeout=20)
+                if not res or res.returncode != 0:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not push {file_path}")
+                    return -1
+                res2 = run_cmd([adb_path, '-s', self.id, 'shell', 'chmod', '755', file_path], timeout=5)
+                if not res2 or res2.returncode != 0:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not set permission on {file_path}")
+                    return -1
+                if file_path == "/data/local/tmp/aapt2":
+                    self._aapt2_pushed = True
+                return 0
+            return -1
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while pushing aapt.")
             puml(":Encountered an error while pushing appt.;<<#red>>\n")
@@ -2751,33 +4110,29 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               Method push_pluck
     # ----------------------------------------------------------------------------
-    def push_pluck(self, file_path = "/data/local/tmp/pluck-android-arm64") -> int:
-        """Method pushes pluck binary to the device.
-
-        Args:
-            file_path:      Full file path on the device (Default: /data/local/tmp/pluck-android-arm64)
-
-        Returns:
-            0               On Success.
-            -1              if an exception is raised.
-        """
+    def push_pluck(self, file_path="/data/local/tmp/pluck-android-arm64", quiet=False) -> int:
+        """Method pushes pluck binary to the device."""
         try:
-            # Transfer extraction script to the phone
-            path_to_pluck = os.path.join(get_bundle_dir(),'bin', "pluck-android-arm64")
-            res = self.push_file(f"{path_to_pluck}", f"{file_path}")
-            if res != 0:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not push {file_path}")
+            path_to_pluck = os.path.join(get_bundle_dir(), 'bin', "pluck-android-arm64")
+            adb_path = get_adb()
+            if not adb_path or not os.path.exists(path_to_pluck):
                 return -1
-            # set the permissions.
-            res = self.set_file_permissions(f"{file_path}", "755")
-            if res != 0:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not set permission on {file_path}")
+            res = run_cmd([adb_path, '-s', self.id, 'push', path_to_pluck, file_path], timeout=20, quiet=quiet)
+            if not res or res.returncode != 0:
+                if not quiet:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not push {file_path}")
+                return -1
+            res2 = run_cmd([adb_path, '-s', self.id, 'shell', 'chmod', '755', file_path], timeout=5, quiet=quiet)
+            if not res2 or res2.returncode != 0:
+                if not quiet:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not set permission on {file_path}")
                 return -1
             return 0
         except Exception as e:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while pushing pluck.")
-            puml(":Encountered an error while pushing pluck;<<#red>>\n")
-            traceback.print_exc()
+            if not quiet:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while pushing pluck.")
+                puml(":Encountered an error while pushing pluck;<<#red>>\n")
+                traceback.print_exc()
             return -1
 
     # ----------------------------------------------------------------------------
@@ -3091,7 +4446,15 @@ add_hosts_module
     @property
     def sukisu_app_version(self):
         if self._sukisu_app_version is None and self.true_mode == 'adb':
-            self._sukisu_app_version, self._sukisu_app_version_code = self.get_app_version(get_rooting_app_package('sukisu'))
+            self._sukisu_app_version = ''
+            self._sukisu_app_version_code = ''
+            for pkg in get_rooting_app_package_candidates('sukisu'):
+                ver, ver_code = self.get_app_version(pkg)
+                if ver or ver_code:
+                    self._sukisu_package = pkg
+                    self._sukisu_app_version = ver
+                    self._sukisu_app_version_code = ver_code
+                    break
         return self._sukisu_app_version
 
     # ----------------------------------------------------------------------------
@@ -3215,9 +4578,11 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                method get_rooting_app_packages_info
     # ----------------------------------------------------------------------------
-    def get_rooting_app_packages_info(self):
+    def get_rooting_app_packages_info(self, refresh=False):
         if self.true_mode != 'adb':
             return None
+        if not refresh and self._rooting_app_packages_info is not None:
+            return self._rooting_app_packages_info
 
         # Look up the current package name of each app in rooting_app_packages.
         packages = {}
@@ -3257,150 +4622,137 @@ add_hosts_module
                 'app_name': pkg,
             })
 
-        remote_script_path = '/data/local/tmp/pf_rooting_app_packages.sh'
-        local_script_path = ''
         try:
-            # Best-effort push of aapt2 so the script can resolve app labels.
-            try:
+            # Best-effort push of aapt2 (smartly skipped if already present with matching size).
+            with contextlib.suppress(Exception):
                 if getattr(self, 'architecture', None) and callable(globals().get('get_bundle_dir')):
                     self.push_aapt2()
-            except Exception:
-                pass
-
-            script_lines = ['#!/system/bin/sh']
-            for key, pkg in packages.items():
-                script_lines.append(f"if pm path {pkg} >/dev/null 2>&1; then")
-                script_lines.append(f"  __pf_path=$(pm path {pkg} 2>/dev/null | sed -n 's/^package://p' | head -n 1)")
-                script_lines.append("  __pf_label=''")
-                script_lines.append("  __pf_version=''")
-                script_lines.append("  __pf_version_code=''")
-                script_lines.append("  if [ -x /data/local/tmp/aapt2 ] && [ -n \"$__pf_path\" ]; then")
-                script_lines.append("    __pf_label=$(/data/local/tmp/aapt2 d badging \"$__pf_path\" 2>/dev/null | sed -n \"s/.*label='\\([^']*\\)'.*/\\1/p\" | head -n 1)")
-                script_lines.append("    __pf_version=$(/data/local/tmp/aapt2 d badging \"$__pf_path\" 2>/dev/null | sed -n \"s/.*versionName='\\([^']*\\)'.*/\\1/p\" | head -n 1)")
-                script_lines.append("    __pf_version_code=$(/data/local/tmp/aapt2 d badging \"$__pf_path\" 2>/dev/null | sed -n \"s/.*versionCode='\\([^']*\\)'.*/\\1/p\" | head -n 1)")
-                script_lines.append("  fi")
-                script_lines.append(f"  if [ -z \"$__pf_version\" ]; then __pf_version=$(dumpsys package {pkg} 2>/dev/null | sed -n 's/.*versionName=//p' | head -n 1); fi")
-                script_lines.append(f"  if [ -z \"$__pf_version_code\" ]; then __pf_version_code=$(dumpsys package {pkg} 2>/dev/null | sed -n 's/.*versionCode=//p' | head -n 1 | awk '{{print $1}}'); fi")
-                script_lines.append("  if [ -z \"$__pf_label\" ]; then __pf_label=" + pkg + "; fi")
-                script_lines.append(f'  printf \'%s\\n\' "__PF_APP__|{key}|{pkg}|1|$__pf_label|$__pf_version|$__pf_version_code"')
-                script_lines.append("else")
-                script_lines.append(f'  printf \'%s\\n\' "__PF_APP__|{key}|{pkg}|0|||"')
-                script_lines.append("fi")
-
-            # print("___________________________________________________\n")
-            # print('\n'.join(script_lines))
-            # print("___________________________________________________\n")
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', suffix='.sh', delete=False) as script_file:
-                local_script_path = script_file.name
-                script_file.write('\n'.join(script_lines) + '\n')
-
-            if self.push_file(local_script_path, remote_script_path) != 0:
-                return result
 
             adb_path = get_adb()
             if not adb_path:
                 return result
-            proc = subprocess.run(
-                [adb_path, '-s', self.id, 'shell', 'sh', remote_script_path],
-                capture_output=True,
-                encoding='ISO-8859-1',
-                errors='replace',
-                env=get_env_variables(),
+
+            # Run a single inline shell script over stdin (no temp file push/rm):
+            # 1) Query all packages once via `pm list packages -f`
+            # 2) For each matching rooting app, run `aapt2 d badging` ONCE (fallback to dumpsys only if needed)
+            script_lines = [
+                '__pf_all=$(pm list packages -f 2>/dev/null)',
+            ]
+            for key, pkg in packages.items():
+                candidates = get_rooting_app_package_candidates(key)
+                if pkg and pkg not in candidates:
+                    candidates.insert(0, pkg)
+                if not candidates:
+                    continue
+                q_key = shlex.quote(key)
+                q_default_pkg = shlex.quote(pkg or candidates[0])
+                script_lines.append('__pf_path=""')
+                script_lines.append(f'__pf_pkg={q_default_pkg}')
+                for cand_pkg in candidates:
+                    q_cand = shlex.quote(cand_pkg)
+                    script_lines.extend([
+                        f'if [ -z "$__pf_path" ]; then',
+                        f'  __pf_line=$(printf "%s\\n" "$__pf_all" | grep -F "={cand_pkg}" | grep -E "={re.escape(cand_pkg)}$" | head -n 1)',
+                        f'  if [ -n "$__pf_line" ]; then __pf_path=${{__pf_line#package:}}; __pf_path=${{__pf_path%={cand_pkg}}}; fi',
+                        f'  if [ -z "$__pf_path" ]; then __pf_path=$(pm path {q_cand} 2>/dev/null | sed -n "s/^package://p" | head -n 1); fi',
+                        f'  if [ -n "$__pf_path" ]; then __pf_pkg={q_cand}; fi',
+                        f'fi',
+                    ])
+                script_lines.extend([
+                    f'if [ -n "$__pf_path" ]; then',
+                    f'  printf "__PF_APP_START__|%s|%s|1\\n" {q_key} "$__pf_pkg"',
+                    f'  if [ -x /data/local/tmp/aapt2 ]; then',
+                    f'    /data/local/tmp/aapt2 d badging "$__pf_path" 2>/dev/null | grep -E "^(package:|application:|application-label:)"',
+                    f'  else',
+                    f'    dumpsys package "$__pf_pkg" 2>/dev/null | grep -E "versionName=|versionCode=" | head -n 4',
+                    f'  fi',
+                    f'else',
+                    f'  printf "__PF_APP_START__|%s|%s|0\\n" {q_key} {q_default_pkg}',
+                    f'fi',
+                ])
+            script_lines.append('exit 0')
+            script_text = '\n'.join(script_lines) + '\n'
+
+            proc = run_cmd(
+                [adb_path, '-s', self.id, 'shell', 'sh'],
+                input_data=script_text,
+                encoding='utf-8',
+                timeout=20,
             )
             stdout = getattr(proc, 'stdout', '') or ''
 
-            for line in stdout.splitlines():
-                line = line.strip()
+            current_key = None
+            for raw_line in stdout.splitlines():
+                line = raw_line.strip()
                 if not line:
                     continue
-                parts = [p.strip() for p in re.split(r'[|\t,;: ]+', line) if p.strip()]
-                fields = [p for p in parts if not str(p).startswith('__PF_')]
-                # identify key
-                key = None
-                for f in fields:
-                    if f in result:
-                        key = f
-                        break
-                if key is None:
-                    # try package match
-                    for k, v in packages.items():
-                        if v in fields or v in line:
-                            key = k
-                            break
-                if key is None:
+                if line.startswith('__PF_APP_START__|'):
+                    parts = line.split('|')
+                    if len(parts) >= 4 and parts[1] in result:
+                        current_key = parts[1]
+                        matched_pkg = parts[2].strip()
+                        is_installed = (parts[3].strip() == '1')
+                        result[current_key]['installed'] = is_installed
+                        if matched_pkg:
+                            result[current_key]['package'] = matched_pkg
+                            if is_installed:
+                                result[current_key]['name'] = matched_pkg
+                                result[current_key]['app_name'] = matched_pkg
+                        if current_key == 'sukisu':
+                            self._sukisu_package = matched_pkg if is_installed else None
+                    else:
+                        current_key = None
                     continue
-                pkg = packages.get(key, result[key].get('package', ''))
-                installed = False
-                version = ''
-                version_code = ''
-                name = pkg
-                installed_tokens = {'1', 'true', 'yes', 'installed', 'on'}
-                # Positional parsing for our own script output:
-                # key | pkg | installed | name | version | version_code
-                if len(fields) >= 3 and fields[0] == key:
-                    inst_token = str(fields[2]).lower()
-                    installed = inst_token in installed_tokens
-                    if len(fields) >= 4 and fields[3]:
-                        name = fields[3]
-                    if len(fields) >= 5 and fields[4]:
-                        version = fields[4]
-                    if len(fields) >= 6 and fields[5]:
-                        version_code = fields[5]
-                else:
-                    for f in fields:
-                        fl = str(f).lower()
-                        if fl in installed_tokens:
-                            installed = True
-                        if fl in ('0', 'false', 'no', 'not_installed', 'not-installed', 'notinstalled', 'absent'):
-                            installed = False
-                    # version-like token (skip installed indicator at fields[2])
-                    candidate_fields = list(fields)
-                    for f in candidate_fields:
-                        if re.match(r'^\\d+(\\.\\d+)*([-+].*)?$', str(f)):
-                            if not version and str(f).lower() not in installed_tokens:
-                                version = str(f)
-                            elif not version_code and str(f) != version and str(f).lower() not in installed_tokens:
-                                version_code = str(f)
-                    for f in fields:
-                        if f in (key, pkg):
-                            continue
-                        if str(f).lower() in installed_tokens or str(f).lower() in ('0', 'false', 'no'):
-                            continue
-                        if re.match(r'^\\d+(\\.\\d+)*([-+].*)?$', str(f)):
-                            continue
-                        if f:
-                            name = str(f)
-                            break
-                if pkg in stdout and key in result:
-                    # ensure installed if package appears in any installed marker
-                    pass
-                entry = result[key]
-                entry['installed'] = bool(installed)
-                entry['name'] = name or pkg
-                entry['app_name'] = name or pkg
-                if version:
-                    entry['version'] = version
-                if version_code:
-                    entry['version_code'] = version_code
-                # fallback: if package present in stdout, mark installed
-                if pkg and pkg in stdout and not entry['installed']:
-                    # only if an installed indicator present nearby
-                    pass
+                if not current_key or not result[current_key]['installed']:
+                    continue
 
-            # No broad fallback: installed state is determined per parsed line.
+                entry = result[current_key]
+                if line.startswith('package:'):
+                    m_vc = re.search(r"versionCode='([^']*)'", line)
+                    m_vn = re.search(r"versionName='([^']*)'", line)
+                    if m_vn and m_vn.group(1):
+                        entry['version'] = m_vn.group(1)
+                    if m_vc and m_vc.group(1):
+                        entry['version_code'] = m_vc.group(1)
+                elif line.startswith('application-label:'):
+                    m_lbl = re.search(r"application-label:'([^']*)'", line)
+                    if m_lbl and m_lbl.group(1):
+                        entry['name'] = m_lbl.group(1)
+                        entry['app_name'] = m_lbl.group(1)
+                elif line.startswith('application:'):
+                    if entry['name'] == entry['package']:
+                        m_lbl = re.search(r"label='([^']*)'", line)
+                        if m_lbl and m_lbl.group(1):
+                            entry['name'] = m_lbl.group(1)
+                            entry['app_name'] = m_lbl.group(1)
+                elif 'versionName=' in line and not entry['version']:
+                    entry['version'] = line.split('versionName=', 1)[1].strip()
+                elif 'versionCode=' in line and not entry['version_code']:
+                    entry['version_code'] = line.split('versionCode=', 1)[1].strip().split()[0]
 
+            # Populate cached app version properties so Main.py avoids duplicate dumpsys calls
+            app_cache_map = {
+                'magisk': ('_magisk_app_version', '_magisk_app_version_code'),
+                'kernelsu': ('_ksu_app_version', '_ksu_app_version_code'),
+                'ksu_next': ('_ksu_next_app_version', '_ksu_next_app_version_code'),
+                'sukisu': ('_sukisu_app_version', '_sukisu_app_version_code'),
+                'wild_ksu': ('_wild_ksu_app_version', '_wild_ksu_app_version_code'),
+                'apatch': ('_apatch_app_version', '_apatch_app_version_code'),
+                'apatch_next': ('_apatch_next_app_version', '_apatch_next_app_version_code'),
+            }
+            for k, (ver_attr, code_attr) in app_cache_map.items():
+                if k in result:
+                    info = result[k]
+                    if info.get('installed') and (info.get('version') or info.get('version_code')):
+                        setattr(self, ver_attr, f"{info.get('version', '')}:{info.get('version_code', '')}")
+                        setattr(self, code_attr, info.get('version_code', ''))
+                    else:
+                        setattr(self, ver_attr, '')
+                        setattr(self, code_attr, '')
+
+            self._rooting_app_packages_info = result
         except Exception:
             traceback.print_exc()
-        finally:
-            try:
-                if local_script_path:
-                    os.remove(local_script_path)
-            except Exception:
-                pass
-            try:
-                self.delete(remote_script_path)
-            except Exception:
-                pass
 
         return result
 
@@ -3500,6 +4852,8 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     def get_uncached_sukisu_app_version(self):
         self._sukisu_app_version = None
+        self._sukisu_app_version_code = None
+        self._sukisu_package = None
         return self.sukisu_app_version
 
     # ----------------------------------------------------------------------------
@@ -3574,7 +4928,7 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               method _get_json_modules_common
     # ----------------------------------------------------------------------------
-    def _get_json_modules_common(self, solution_name):
+    def _get_json_modules_common(self, solution_name, check_updates=False):
         try:
             config = get_config()
             if self.true_mode != 'adb' or not self.rooted:
@@ -3582,82 +4936,29 @@ add_hosts_module
 
             if solution_name == 'APatch':
                 cmd = 'apd'
-            elif solution_name == 'KernelSU':
-                cmd = 'ksud'
-            elif solution_name == 'SukiSU':
-                cmd = 'ksud'
-            elif solution_name == 'Wild_KSU':
+            elif solution_name in ('KernelSU', 'SukiSU', 'Wild_KSU'):
                 cmd = 'ksud'
             else:
                 return []
 
-            theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'/data/adb/{cmd} module list\'\""
-            res = run_shell(theCmd, encoding='utf-8')
+            adb_path = get_adb()
+            if not adb_path:
+                return []
+            res = run_cmd([adb_path, '-s', self.id, 'shell', f"su -c {shlex.quote(f'/data/adb/{cmd} module list')}"], encoding='utf-8', timeout=15)
 
             if not (res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0):
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error when processing {solution_name} Modules.")
-                print(f"Return Code: {res.returncode}")
-                print(f"Stdout: {res.stdout}")
-                print(f"Stderr: {res.stderr}")
+                if res:
+                    print(f"Return Code: {res.returncode}")
+                    print(f"Stdout: {res.stdout}")
+                    print(f"Stderr: {res.stderr}")
                 return []
 
-            modules = []
-            try:
-                module_data = json.loads(res.stdout)
-
-                for item in module_data:
-                    if not item:
-                        continue
-
-                    # Create Magisk module object to maintain compatibility with existing code
-                    module_id = item.get('id', '')
-                    m = Magisk(module_id)
-
-                    # Map JSON fields to Magisk object attributes
-                    setattr(m, 'id', module_id)
-                    setattr(m, 'name', item.get('name', ''))
-                    setattr(m, 'version', item.get('version', ''))
-                    setattr(m, 'versionCode', item.get('versionCode', ''))
-                    setattr(m, 'author', item.get('author', ''))
-                    setattr(m, 'description', item.get('description', ''))
-                    setattr(m, 'updateJson', item.get('updateJson', ''))
-                    setattr(m, 'updateDetails', {})
-                    setattr(m, 'updateAvailable', False)
-                    setattr(m, 'updateIssue', False)
-
-                    # Map specific fields to match Magisk structure
-                    enabled = item.get('enabled', 'false')
-                    remove = item.get('remove', 'false')
-                    action = item.get('action', 'false')
-
-                    # Convert string boolean to actual state
-                    if remove == 'true':
-                        m.state = 'remove'
-                    elif enabled == 'false':
-                        m.state = 'disabled'
-                    else:
-                        m.state = 'enabled'
-
-                    # Set hasAction based on action field
-                    setattr(m, 'hasAction', action == 'true')
-
-                    # Check for module updates if enabled in config
-                    if m.updateJson and config.check_module_updates:
-                        setattr(m, 'updateDetails', check_module_update(m.updateJson))
-
-                    # Check if update is available
-                    with contextlib.suppress(Exception):
-                        if m.versionCode and m.updateDetails and m.updateDetails.versionCode and int(m.updateDetails.versionCode) > int(m.versionCode):
-                            m.updateAvailable = True
-
-                    modules.append(m)
-
-                return modules
-
-            except json.JSONDecodeError as e:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to parse {solution_name} module JSON response")
-                print(f"JSON Error: {e}")
-                return []
+            modules = self._parse_json_modules_output(res.stdout, solution_name)
+            if check_updates and modules and getattr(config, 'check_module_updates', False):
+                check_modules_updates_parallel(modules, max_workers=6, interactive=False, quiet=True)
+                self._module_updates_checked = True
+            return modules
 
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during {solution_name} modules processing")
@@ -3667,157 +4968,90 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               method get_apatch_detailed_modules
     # ----------------------------------------------------------------------------
-    def get_apatch_detailed_modules(self, refresh=False):
+    def get_apatch_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
         if self._get_apatch_detailed_modules is None or refresh == True:
-            self._get_apatch_detailed_modules = self._get_json_modules_common('APatch')
+            self._get_apatch_detailed_modules = self._get_json_modules_common('APatch', check_updates=check_updates)
+            self._apatch_modules_summary = None
         return self._get_apatch_detailed_modules
 
     # ----------------------------------------------------------------------------
     #                               method get_ksu_detailed_modules
     # ----------------------------------------------------------------------------
-    def get_ksu_detailed_modules(self, refresh=False):
+    def get_ksu_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
         if self._get_ksu_detailed_modules is None or refresh == True:
-            self._get_ksu_detailed_modules = self._get_json_modules_common('KernelSU')
+            self._get_ksu_detailed_modules = self._get_json_modules_common('KernelSU', check_updates=check_updates)
+            self._ksu_modules_summary = None
         return self._get_ksu_detailed_modules
 
     # ----------------------------------------------------------------------------
     #                               method get_sukisu_detailed_modules
     # ----------------------------------------------------------------------------
-    def get_sukisu_detailed_modules(self, refresh=False):
+    def get_sukisu_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
         if self._get_sukisu_detailed_modules is None or refresh == True:
-            self._get_sukisu_detailed_modules = self._get_json_modules_common('SukiSU')
+            self._get_sukisu_detailed_modules = self._get_json_modules_common('SukiSU', check_updates=check_updates)
+            self._sukisu_modules_summary = None
         return self._get_sukisu_detailed_modules
 
     # ----------------------------------------------------------------------------
     #                               method get_wild_ksu_detailed_modules
     # ----------------------------------------------------------------------------
-    def get_wild_ksu_detailed_modules(self, refresh=False):
+    def get_wild_ksu_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
         if self._get_wild_ksu_detailed_modules is None or refresh == True:
-            self._get_wild_ksu_detailed_modules = self._get_json_modules_common('Wild_KSU')
+            self._get_wild_ksu_detailed_modules = self._get_json_modules_common('Wild_KSU', check_updates=check_updates)
+            self._wild_ksu_modules_summary = None
         return self._get_wild_ksu_detailed_modules
 
     # ----------------------------------------------------------------------------
     #                               method get_magisk_detailed_modules
     # ----------------------------------------------------------------------------
-    def  get_magisk_detailed_modules(self, refresh=False):
+    def get_magisk_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
         if self._get_magisk_detailed_modules is None or refresh == True:
-            module = None
-            line = ''
             res = None
             try:
                 config = get_config()
                 if self.true_mode == 'adb' and self.rooted:
-                    if sys.platform == "win32":
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'for FILE in /data/adb/modules/*; do if test -d \"$FILE\"; then echo $FILE; if test -f \"$FILE/remove\"; then echo \"state=remove\"; elif test -f \"$FILE/disable\"; then echo \"state=disabled\"; else echo \"state=enabled\"; fi; if test -f \"$FILE/action.sh\"; then echo \"hasAction=True\"; else echo \"hasAction=False\"; fi; cat \"$FILE/module.prop\"; echo; echo -----pf; fi; done\'\""
-                        res = run_shell(theCmd, encoding='utf-8')
-                        if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                            modules = []
-                            themodules = res.stdout.split('-----pf\n')
-                            for item in themodules:
-                                if item:
-                                    module_prop = item.split('\n')
-                                    filepath = module_prop[0]
-                                    module = os.path.basename(urlparse(filepath).path)
-                                    if module == 'lost+found':
-                                        continue
-                                    m = Magisk(module)
-                                    setattr(m, 'id', '')
-                                    setattr(m, 'version', '')
-                                    setattr(m, 'versionCode', '')
-                                    setattr(m, 'author', '')
-                                    setattr(m, 'description', '')
-                                    setattr(m, 'name', '')
-                                    setattr(m, 'updateJson', '')
-                                    setattr(m, 'updateDetails', {})
-                                    setattr(m, 'updateAvailable', False)
-                                    setattr(m, 'updateIssue', False)
-                                    setattr(m, 'hasAction', False)
-                                    for line in module_prop:
-                                        # ignore empty lines
-                                        if line == '':
-                                            continue
-                                        # ignore the first line which is the full path
-                                        if line == filepath:
-                                            continue
-                                        # ignore comment lines
-                                        if line[:1] == "#":
-                                            continue
-                                        if line.strip() and '=' in line:
-                                            key, value = line.split('=', 1)
-                                            setattr(m, key, value)
-                                    if m.updateJson and config.check_module_updates:
-                                        setattr(m, 'updateDetails', check_module_update(m.updateJson))
-                                    with contextlib.suppress(Exception):
-                                        if m.versionCode and m.updateDetails and m.updateDetails.versionCode and int(m.updateDetails.versionCode) > int(m.versionCode):
-                                            m.updateAvailable = True
-                                    modules.append(m)
-                            self._get_magisk_detailed_modules = modules
-                        else:
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error when processing Magisk Modules.")
-                            print(f"Return Code: {res.returncode}")
-                            print(f"Stdout: {res.stdout}")
-                            print(f"Stderr: {res.stderr}")
+                    adb_path = get_adb()
+                    if not adb_path:
+                        return self._get_magisk_detailed_modules
+                    # Single-call shell loop works identically on Windows, macOS, and Linux
+                    shell_loop = (
+                        'for FILE in /data/adb/modules/*; do '
+                        'if [ -d "$FILE" ]; then '
+                        'echo "$FILE"; '
+                        'if [ -f "$FILE/remove" ]; then echo "state=remove"; '
+                        'elif [ -f "$FILE/disable" ]; then echo "state=disabled"; '
+                        'else echo "state=enabled"; fi; '
+                        'if [ -f "$FILE/action.sh" ]; then echo "hasAction=True"; '
+                        'else echo "hasAction=False"; fi; '
+                        'cat "$FILE/module.prop" 2>/dev/null; echo ""; echo "-----pf"; '
+                        'fi; done'
+                    )
+                    res = run_cmd(
+                        [adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'],
+                        input_data=shell_loop + '\n',
+                        encoding='utf-8',
+                        timeout=15,
+                    )
+                    if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                        modules = self._parse_magisk_modules_output(res.stdout)
+                        if check_updates and modules and getattr(config, 'check_module_updates', False):
+                            check_modules_updates_parallel(modules, max_workers=6, interactive=False, quiet=True)
+                            self._module_updates_checked = True
+                        self._get_magisk_detailed_modules = modules
+                        self._magisk_modules_summary = None
                     else:
-                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ls /data/adb/modules\'\""
-                        res = run_shell(theCmd)
-                        if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                            debug(res.stdout)
-                            modules = []
-                            self._get_magisk_detailed_modules = res.stdout.split('\n')
-                            for module in self._get_magisk_detailed_modules:
-                                if module:
-                                    m = Magisk(module)
-                                    if self.true_mode == 'adb' and get_adb():
-                                        # get the uninstall state by checking if there is a remove file in the module directory
-                                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ls /data/adb/modules/{module}/remove\'\""
-                                        res = run_shell(theCmd)
-                                        if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                                            m.state = 'remove'
-                                        else:
-                                            # get the state by checking if there is a disable file in the module directory
-                                            theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ls /data/adb/modules/{module}/disable\'\""
-                                            res = run_shell(theCmd)
-                                            if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                                                m.state = 'disabled'
-                                            else:
-                                                m.state = 'enabled'
-                                        # check if the module has action.sh
-                                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ls /data/adb/modules/{module}/action.sh\'\""
-                                        res = run_shell(theCmd)
-                                        if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                                            m.hasAction = True
-                                        else:
-                                            m.hasAction = False
-                                        theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'cat /data/adb/modules/{module}/module.prop\'\""
-                                        res = run_shell(theCmd)
-                                        if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                                            module_prop = res.stdout.split('\n')
-                                            setattr(m, 'id', '')
-                                            setattr(m, 'version', '')
-                                            setattr(m, 'versionCode', '')
-                                            setattr(m, 'author', '')
-                                            setattr(m, 'description', '')
-                                            setattr(m, 'name', '')
-                                            setattr(m, 'updateJson', '')
-                                            setattr(m, 'updateDetails', {})
-                                            setattr(m, 'updateAvailable', False)
-                                            setattr(m, 'updateIssue', False)
-                                            for line in module_prop:
-                                                # ignore comment lines
-                                                if line[:1] == "#":
-                                                    continue
-                                                if line.strip() and '=' in line:
-                                                    key, value = line.split('=', 1)
-                                                    setattr(m, key, value)
-                                            if m.updateJson:
-                                                setattr(m, 'updateDetails', check_module_update(m.updateJson))
-                                            with contextlib.suppress(Exception):
-                                                if m.versionCode and m.updateDetails and m.updateDetails.versionCode and int(m.updateDetails.versionCode) > int(m.versionCode):
-                                                    m.updateAvailable = True
-                                            modules.append(m)
-                            self._get_magisk_detailed_modules = modules
-                        else:
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error when processing Magisk Modules.")
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error when processing Magisk Modules.")
+                        if res:
                             print(f"Return Code: {res.returncode}")
                             print(f"Stdout: {res.stdout}")
                             print(f"Stderr: {res.stderr}")
@@ -3825,9 +5059,87 @@ add_hosts_module
                 self._get_magisk_detailed_modules = None
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during Magisk modules processing")
                 traceback.print_exc()
-                print(f"    Module: {module}\n    Line: {line}")
                 print(f"    module.prop:\n-----\n{res.stdout if res else ''}-----\n")
         return self._get_magisk_detailed_modules
+
+    # ----------------------------------------------------------------------------
+    #                     method get_active_root_modules
+    # ----------------------------------------------------------------------------
+    def get_active_root_modules(self):
+        """Return the active root solution's cached detailed modules list (without HTTP calls)."""
+        if self.true_mode != 'adb' or not self.rooted:
+            return []
+        su_lower = (self.su_version or '').lower()
+        if 'apatch' in su_lower:
+            return self.get_apatch_detailed_modules(refresh=False, check_updates=False) or []
+        if 'kernelsu' in su_lower or 'sukisu' in su_lower:
+            return self.get_ksu_detailed_modules(refresh=False, check_updates=False) or []
+        return self.get_magisk_detailed_modules(refresh=False, check_updates=False) or []
+
+    # ----------------------------------------------------------------------------
+    #                     method start_module_updates_async
+    # ----------------------------------------------------------------------------
+    def start_module_updates_async(self, on_complete=None):
+        """Check module updateJson endpoints in parallel on a background daemon thread."""
+        config = get_config()
+        if not getattr(config, 'check_module_updates', False):
+            return None
+        if self.true_mode != 'adb' or not self.rooted:
+            return None
+        modules = self.get_active_root_modules()
+        if not modules:
+            return None
+        if self._module_updates_checked:
+            if callable(on_complete) and self._module_updates_result is not None:
+                on_complete(self._module_updates_result)
+            return None
+
+        def _worker():
+            lock = getattr(self, '_module_updates_lock', None)
+            if lock is None:
+                lock = threading.Lock()
+                self._module_updates_lock = lock
+            with lock:
+                if self._module_updates_checked:
+                    summary = self._module_updates_result
+                else:
+                    summary = check_modules_updates_parallel(modules, max_workers=6, interactive=False, quiet=True)
+                    self._module_updates_result = summary
+                    self._module_updates_checked = True
+                    # Invalidate cached text summaries so any subsequent reads show [Update Available]
+                    if summary and summary.get('updates'):
+                        self._magisk_modules_summary = None
+                        self._ksu_modules_summary = None
+                        self._apatch_modules_summary = None
+                        self._sukisu_modules_summary = None
+                        self._wild_ksu_modules_summary = None
+            if callable(on_complete):
+                on_complete(summary)
+
+        t = threading.Thread(target=_worker, name=f"pf-modupd-{self.id}", daemon=True)
+        self._module_updates_thread = t
+        t.start()
+        return t
+
+    # ----------------------------------------------------------------------------
+    #                     method wait_for_module_updates
+    # ----------------------------------------------------------------------------
+    def wait_for_module_updates(self, timeout=15):
+        """Wait for an in-flight background module update check (or run one synchronously if needed)."""
+        t = getattr(self, '_module_updates_thread', None)
+        if t is not None and t.is_alive():
+            t.join(timeout=timeout)
+        elif not self._module_updates_checked and getattr(get_config(), 'check_module_updates', False):
+            modules = self.get_active_root_modules()
+            if modules:
+                lock = getattr(self, '_module_updates_lock', None)
+                if lock is None:
+                    lock = threading.Lock()
+                    self._module_updates_lock = lock
+                with lock:
+                    if not self._module_updates_checked:
+                        self._module_updates_result = check_modules_updates_parallel(modules, max_workers=6, interactive=False, quiet=True)
+                        self._module_updates_checked = True
 
     # ----------------------------------------------------------------------------
     #                               property magisk_modules_summary
@@ -3947,18 +5259,35 @@ add_hosts_module
             local_db_path = os.path.join(tmp_dir, 'lsposed_modules.db')
             device_db_path = '/data/adb/lspd/config/modules_config.db'
 
-            # Check if database exists on device
-            res, _ = self.check_file(device_db_path, with_su=True)
-            if res != 1:
-                print("LSPosed modules database not found on device")
-                return []
+            # Fast path: stream SQLite DB directly via `adb exec-out` (1 ADB call instead of 5)
+            fetched_fast = False
+            adb_path = get_adb()
+            if adb_path:
+                res = run_cmd(
+                    [adb_path, '-s', self.id, 'exec-out', f"su -c 'cat {device_db_path}'"],
+                    binary=True,
+                    timeout=10,
+                )
+                if res and res.returncode == 0 and isinstance(res.stdout, bytes) and res.stdout.startswith(b'SQLite format 3\x00'):
+                    with open(local_db_path, 'wb') as f:
+                        f.write(res.stdout)
+                    fetched_fast = True
+                elif res and isinstance(res.stdout, bytes) and b'No such file' in res.stdout:
+                    print("LSPosed modules database not found on device")
+                    return []
 
-            # Pull database file from device
-            print("Fetching LSPosed modules database...")
-            pull_res = self.pull_file(device_db_path, local_db_path, with_su=True, quiet=True)
-            if pull_res != 0:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to fetch LSPosed database")
-                return []
+            if not fetched_fast:
+                # Fallback to check_file + pull_file
+                res, _ = self.check_file(device_db_path, with_su=True)
+                if res != 1:
+                    print("LSPosed modules database not found on device")
+                    return []
+
+                print("Fetching LSPosed modules database...")
+                pull_res = self.pull_file(device_db_path, local_db_path, with_su=True, quiet=True)
+                if pull_res != 0:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to fetch LSPosed database")
+                    return []
 
             # Parse SQLite database
             modules = []
@@ -4156,28 +5485,34 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               method selinux_load_timestamp
     # ----------------------------------------------------------------------------
-    def selinux_load_timestamp(self):
+    def selinux_load_timestamp(self, refresh=False):
         if self.true_mode == 'adb':
-            if get_adb():
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell stat -c %y /sys/fs/selinux/load"
-                res = run_shell(theCmd, timeout=8)
+            if not refresh and self._selinux_load_timestamp is not None:
+                return self._selinux_load_timestamp
+            adb_path = get_adb()
+            if adb_path:
+                res = run_cmd([adb_path, '-s', self.id, 'shell', 'stat', '-c', '%y', '/sys/fs/selinux/load'], timeout=8)
                 if res and isinstance(res, subprocess.CompletedProcess):
-                    return res.stdout.strip('\n')
+                    self._selinux_load_timestamp = res.stdout.strip('\n')
+                    return self._selinux_load_timestamp
         return ''
 
     # ----------------------------------------------------------------------------
     #                               method mount_count
     # ----------------------------------------------------------------------------
-    def mount_count(self):
+    def mount_count(self, refresh=False):
         try:
             if self.true_mode == 'adb':
-                if get_adb():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell wc -l /proc/mounts"
-                    res = run_shell(theCmd, timeout=8)
+                if not refresh and self._mount_count is not None:
+                    return self._mount_count
+                adb_path = get_adb()
+                if adb_path:
+                    res = run_cmd([adb_path, '-s', self.id, 'shell', 'wc', '-l', '/proc/mounts'], timeout=8)
                     if res and isinstance(res, subprocess.CompletedProcess):
                         output_parts = res.stdout.strip('\n').split()
                         if output_parts:
-                            return output_parts[0]
+                            self._mount_count = output_parts[0]
+                            return self._mount_count
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while getting mount count.")
             puml(":Encountered an error while getting mount count.;<<#red>>\n")
@@ -4190,14 +5525,15 @@ add_hosts_module
     @property
     def magisk_denylist_enforced(self):
         try:
-            if self._magisk_denylist_enforced is None and self.true_mode == 'adb':
-                if get_adb():
-                    data = f"magisk --denylist status"
-                    res = self.exec_magisk_settings(data, 1)
+            if self._magisk_denylist_enforced is None and self.true_mode == 'adb' and self.rooted:
+                adb_path = get_adb()
+                if adb_path:
+                    res = run_cmd([adb_path, '-s', self.id, 'shell', "su -c 'magisk --denylist status'"], timeout=8)
                     if res and isinstance(res, subprocess.CompletedProcess):
-                        if res.stderr == "Denylist is enforced\n":
+                        combined = f"{res.stderr or ''}\n{res.stdout or ''}"
+                        if "Denylist is enforced" in combined:
                             self._magisk_denylist_enforced = True
-                        elif res.stderr == "Denylist is not enforced\n":
+                        elif "Denylist is not enforced" in combined:
                             self._magisk_denylist_enforced = False
                 else:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: adb command is not found!")
@@ -4215,14 +5551,18 @@ add_hosts_module
     @property
     def magisk_zygisk_enabled(self):
         try:
-            if self._magisk_zygisk_enabled is None and self.true_mode == 'adb':
-                if get_adb():
-                    data = f"magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\""
-                    res = self.exec_magisk_settings(data, 1)
+            if self._magisk_zygisk_enabled is None and self.true_mode == 'adb' and self.rooted:
+                adb_path = get_adb()
+                if adb_path:
+                    res = run_cmd(
+                        [adb_path, '-s', self.id, 'shell', 'su', '-c', 'sh'],
+                        input_data="magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk';\"\n",
+                        timeout=8,
+                    )
                     if res and isinstance(res, subprocess.CompletedProcess):
-                        if res.stdout == "value=1\n":
+                        if "value=1" in (res.stdout or ''):
                             self._magisk_zygisk_enabled = True
-                        elif res.stdout == "value=0\n":
+                        elif "value=0" in (res.stdout or ''):
                             self._magisk_zygisk_enabled = False
                 else:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: adb command is not found!")
@@ -4244,8 +5584,10 @@ add_hosts_module
             else:
                 mode = self.mode
             if mode is not None:
-                self.get_bl_status()
-                return f"{self.root_symbol:<3}({mode:<3})   {self.id:<25} {self.hardware:<12}{self.build:<25}"
+                if self._full_props_loaded:
+                    self.get_bl_status()
+                model_text = self.display_model or self.hardware
+                return f"{self.root_symbol:<3}({mode:<3})   {self.id:<25} {model_text:<32} {self.build:<25}"
             else:
                 return "ERROR"
         except Exception as e:
@@ -4259,7 +5601,7 @@ add_hosts_module
     def reboot_system(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to system ...")
             puml(f":Rebooting device: {self.id} to system;\n", True)
 
@@ -4273,6 +5615,7 @@ add_hosts_module
                         if res2 == 1:
                             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: during adb_wait_for in reboot_system")
                             # puml(f"note right:ERROR: during adb_wait_for in reboot_system;\n")
+                            mode = None
                             return -1
                     puml("note right:State ADB;\n")
                     mode = 'adb'
@@ -4293,6 +5636,10 @@ add_hosts_module
                 if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
                     if timeout:
                         res2 = self.adb_wait_for(timeout=timeout, wait_for='device')
+                        if res2 == 1:
+                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: during adb_wait_for in reboot_system")
+                            mode = None
+                            return -1
                         # puml(f"note right:Res [{res}];\n")
                     mode = 'adb'
                     return 0
@@ -4320,7 +5667,7 @@ add_hosts_module
     def reboot_recovery(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to recovery ...")
             puml(f":Rebooting device: {self.id} to recovery;\n", True)
 
@@ -4333,6 +5680,7 @@ add_hosts_module
                         res2 = self.adb_wait_for(timeout=timeout, wait_for='recovery')
                         if res2 == 1:
                             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: during reboot_recovery")
+                            mode = None
                             return -1
                     puml("note right:State recovery;\n")
                     mode = 'recovery'
@@ -4361,6 +5709,7 @@ add_hosts_module
                         res2 = self.adb_wait_for(timeout=timeout, wait_for='recovery')
                         if res2 == 1:
                             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: during reboot_recovery")
+                            mode = None
                             return -1
                         mode = 'recovery'
                         return 0
@@ -4422,7 +5771,7 @@ add_hosts_module
     def reboot_download(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to download ...")
             puml(f":Rebooting device: {self.id} to download;\n", True)
 
@@ -4466,7 +5815,7 @@ add_hosts_module
     def reboot_safemode(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to safe mode ...")
             puml(f":Rebooting device: {self.id} to safe mode;\n", True)
 
@@ -4507,7 +5856,7 @@ add_hosts_module
     def reboot_bootloader(self, fastboot_included = False, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to bootloader ...")
             puml(f":Rebooting device: {self.id} to bootloader;\n", True)
 
@@ -4567,7 +5916,7 @@ add_hosts_module
     def reboot_fastboot(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             print(f"\nRebooting device: {self.id} to fastbootd ...")
             print("This process will wait for fastbootd indefinitely.")
             print("ℹ️ Info: If your device does not boot to fastbootd PixelFlasher will hang and you'd have to kill it.")
@@ -4629,7 +5978,7 @@ add_hosts_module
     def reboot_sideload(self, timeout=60, hint='None'):
         mode = None
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             if mode == 'sideload':
                 print(f"\nDevice is already in sideload mode, not rebooting ...")
                 return 0
@@ -5091,7 +6440,7 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     def switch_slot(self, timeout=60):
         try:
-            mode = self.get_device_state()
+            mode = self.get_device_state(update=False)
             if mode in ['adb', 'recovery', 'sideload', 'rescue'] and get_adb():
                 res = self.reboot_bootloader()
                 if res == -1:
@@ -5281,12 +6630,16 @@ add_hosts_module
                     return -1
                 action_script = f"/data/adb/modules/{dirname}/action.sh"
                 shell_cmd = (
-                    f"if [ -x /system/bin/sh ]; then "
-                    f"/system/bin/sh {action_script}; "
-                    f"elif [ -x /data/adb/magisk/busybox ]; then "
-                    f"/data/adb/magisk/busybox sh -o standalone {action_script}; "
+                    f"if [ -x /data/adb/magisk/busybox ]; then "
+                    f"ASH_STANDALONE=1 /data/adb/magisk/busybox sh {action_script}; "
+                    f"elif [ -x /data/adb/ksu/bin/busybox ]; then "
+                    f"ASH_STANDALONE=1 /data/adb/ksu/bin/busybox sh {action_script}; "
+                    f"elif [ -x /data/adb/ap/bin/busybox ]; then "
+                    f"ASH_STANDALONE=1 /data/adb/ap/bin/busybox sh {action_script}; "
                     f"elif command -v busybox >/dev/null 2>&1; then "
-                    f"busybox sh -o standalone {action_script}; "
+                    f"ASH_STANDALONE=1 busybox sh {action_script}; "
+                    f"elif [ -x /system/bin/sh ]; then "
+                    f"/system/bin/sh {action_script}; "
                     f"else sh {action_script}; fi"
                 )
                 theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c '{shell_cmd}'\""
@@ -5495,9 +6848,9 @@ add_hosts_module
                 puml(f"note right:{dirname};\n")
                 if "kernelsu" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
-                if "sukisu" in self.su_version.lower():
+                elif "sukisu" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
-                if "wild_ksu" in self.su_version.lower():
+                elif "wild_ksu" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
                 elif "apatch" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'apd module uninstall {dirname}\'\""
@@ -5893,6 +7246,100 @@ add_hosts_module
 
 
 # ============================================================================
+#                      Function parse_selection_bundle
+# ============================================================================
+def parse_selection_bundle(stdout: str) -> dict[str, str]:
+    """Parse ===PF_<SECTION>=== delimited output from `collect_selection_bundle`."""
+    sections: dict[str, list[str]] = {}
+    current_key = None
+    marker_re = re.compile(r'^===PF_([A-Z0-9_]+)===$')
+    for line in (stdout or '').splitlines():
+        m = marker_re.match(line.strip())
+        if m:
+            current_key = m.group(1)
+            sections.setdefault(current_key, [])
+        elif current_key is not None:
+            sections[current_key].append(line)
+    return {k: '\n'.join(v) for k, v in sections.items()}
+
+
+# ============================================================================
+#                    Function parse_adb_devices_l_output
+# ============================================================================
+def parse_adb_devices_l_output(stdout: str) -> tuple[list[dict], list[str]]:
+    """Parse `adb devices -l` output.
+
+    Returns:
+        (entries, unknown_lines) where each entry is a dict with keys:
+        'id', 'state', 'true_mode', 'product', 'model', 'device', 'transport_id'.
+    """
+    entries = []
+    unknown_lines = []
+    valid_states = {'device', 'recovery', 'sideload', 'rescue'}
+    for raw_line in (stdout or '').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('List of devices attached'):
+            continue
+        if line.startswith('* daemon '):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            unknown_lines.append(line)
+            continue
+        d_id = parts[0].strip()
+        state = parts[1].strip()
+        if state not in valid_states:
+            unknown_lines.append(line)
+            continue
+        kv = {}
+        for token in parts[2:]:
+            if ':' in token:
+                k, v = token.split(':', 1)
+                kv[k.strip()] = v.strip()
+        true_mode = state if state in ('recovery', 'sideload', 'rescue') else None
+        entries.append({
+            'id': d_id,
+            'state': state,
+            'true_mode': true_mode,
+            'product': kv.get('product', ''),
+            'model': kv.get('model', ''),
+            'device': kv.get('device', ''),
+            'transport_id': kv.get('transport_id', ''),
+        })
+    return entries, unknown_lines
+
+
+# ============================================================================
+#                 Function parse_fastboot_devices_l_output
+# ============================================================================
+def parse_fastboot_devices_l_output(stdout: str) -> tuple[list[dict], bool]:
+    """Parse `fastboot devices -l` output.
+
+    Returns:
+        (entries, has_permission_error) where each entry is a dict with keys:
+        'id', 'transport_id'.
+    """
+    entries = []
+    has_permission_error = False
+    for raw_line in (stdout or '').splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if 'no permissions' in line.lower():
+            has_permission_error = True
+            continue
+        parts = line.split()
+        if len(parts) >= 2 and 'fastboot' in parts[1].lower():
+            d_id = parts[0].strip()
+            transport = ' '.join(parts[2:]).strip() if len(parts) > 2 else ''
+            entries.append({
+                'id': d_id,
+                'transport_id': transport,
+            })
+    return entries, has_permission_error
+
+
+# ============================================================================
 #                               Function update_phones
 # ============================================================================
 def update_phones(device_id, mode=None):
@@ -5923,30 +7370,41 @@ def update_phones(device_id, mode=None):
 
         # don't use else here, because mode can be None
         if not mode or not device_is_found:
-            if get_adb():
-                theCmd = f"\"{get_adb()}\" -s {device_id} get-state"
-                debug(theCmd)
-                res = run_shell(theCmd, timeout=60)
+            state = None
+            mode = None
+            detected_adb = False
+            adb_path = get_adb()
+            if adb_path:
+                debug(f"{adb_path} -s {device_id} get-state")
+                res = run_cmd([adb_path, '-s', device_id, 'get-state'], timeout=15)
                 if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
-                    device_mode = res.stdout.strip('\n')
+                    device_mode = (res.stdout or '').strip()
                     debug(f"device_mode: {device_mode}")
                     state = 'adb'
+                    if device_mode in ('recovery', 'sideload', 'rescue'):
+                        mode = device_mode
                     device_is_found = True
-            if get_fastboot():
-                theCmd = f"\"{get_fastboot()}\" -s {device_id} devices"
-                debug(theCmd)
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0 and 'fastboot' in res.stdout:
-                    debug("device_mode: f.b")
-                    state = 'f.b'
-                    device_is_found = True
+                    detected_adb = True
+            if not detected_adb:
+                fastboot_path = get_fastboot()
+                if fastboot_path:
+                    debug(f"{fastboot_path} devices")
+                    res = run_cmd([fastboot_path, 'devices'], timeout=15)
+                    if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0 and res.stdout:
+                        fb_entries, _ = parse_fastboot_devices_l_output(res.stdout)
+                        if any(entry['id'] == device_id for entry in fb_entries):
+                            debug("device_mode: f.b")
+                            state = 'f.b'
+                            device_is_found = True
             debug(f"mode: None, state: {state}")
 
         if mode in ['recovery', 'sideload', 'rescue']:
             device = Device(device_id, 'adb', mode)
         else:
             device = Device(device_id, state)
-        device.init(state)
+        known_devices = load_devices_json() or {}
+        if state:
+            device.light_init(known_device_data=known_devices.get(device_id))
         device_details = device.get_device_details()
         print(f"Device: {device_details}")
 
@@ -5982,31 +7440,64 @@ def update_phones(device_id, mode=None):
 
 # ============================================================================
 #                               Function _init_device_parallel
-# Initialize a single device in parallel.
-# Returns (device_details, device, device_id) or None on error.
+# Initialize a single device in parallel using Option 1B lightweight probe.
+# Returns (idx, device_details, device, device_id, device_name, hardware, model, duration) or None on error.
 # ============================================================================
 def _init_device_parallel(device_info):
-    d_id, mode, true_mode, device_type = device_info
+    idx, d_id, mode, true_mode, device_type, meta, existing_device, known_data = device_info
     try:
         dev_init_start = time.time()
-        if device_type == 'adb':
-            device = Device(d_id, 'adb', true_mode)
-            device.init('adb')
-        else:  # fastboot
-            device = Device(d_id, 'f.b')
-            device.init('f.b')
+        reused = False
+        if (
+            existing_device is not None
+            and existing_device.mode == ('adb' if device_type == 'adb' else 'f.b')
+            and existing_device.true_mode == (true_mode or ('adb' if device_type == 'adb' else 'f.b'))
+            and (not meta.get('transport_id') or not existing_device.transport_id or existing_device.transport_id == meta.get('transport_id'))
+        ):
+            device = existing_device
+            # Refresh -l metadata and invalidate volatile caches while preserving per-boot static caches
+            if meta.get('product'):
+                device._adb_product = meta['product']
+            if meta.get('model'):
+                device._adb_model = meta['model']
+            if meta.get('device'):
+                device._adb_device = meta['device']
+            if meta.get('transport_id'):
+                device.transport_id = meta['transport_id']
+            device.invalidate_volatile_caches()
+            reused = True
+        else:
+            if device_type == 'adb':
+                device = Device(
+                    d_id,
+                    'adb',
+                    true_mode,
+                    product=meta.get('product', ''),
+                    model=meta.get('model', ''),
+                    device_codename=meta.get('device', ''),
+                    transport_id=meta.get('transport_id', ''),
+                )
+            else:
+                device = Device(
+                    d_id,
+                    'f.b',
+                    transport_id=meta.get('transport_id', ''),
+                )
+
+        device.light_init(known_device_data=known_data)
         device_details = device.get_device_details()
         dev_init_duration = time.time() - dev_init_start
 
-        # Extract device name and hardware for devices.json
-        device_name = getattr(device, 'hardware', '') or ''
         hardware = getattr(device, 'hardware', '') or ''
+        model = getattr(device, 'model', '') or ''
+        device_name = getattr(device, 'display_model', '') or hardware
 
-        return (device_details, device, d_id, device_name, hardware, dev_init_duration)
+        return (idx, device_details, device, d_id, device_name, hardware, model, dev_init_duration, reused)
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error initializing device {d_id}: {e}")
         traceback.print_exc()
         return None
+
 
 # ============================================================================
 #                               Function get_connected_devices
@@ -6014,108 +7505,126 @@ def _init_device_parallel(device_info):
 def get_connected_devices(respect_device_filter=True, scan_all=False):
     devices = []
     phones = []
-    all_detected_device_ids = []
-    devices_to_init = []  # List of (d_id, mode, true_mode, device_type) tuples
+    detected_devices_map = {}  # device_id -> {'hardware': ..., 'model': ..., 'device_name': ...}
+    devices_to_init = []
     scan_start = time.time()
     device_init_times = []
 
     try:
-        if get_adb():
-            theCmd = f"\"{get_adb()}\" devices"
-            debug(theCmd)
-            adb_start = time.time()
-            res = run_shell(theCmd, timeout=60)
-            adb_duration = time.time() - adb_start
-            debug(f"ADB devices command took {adb_duration:.2f}s")
-            if res and isinstance(res, subprocess.CompletedProcess):
-                debug(f"Return Code: {res.returncode}")
-                debug(f"Stdout: {res.stdout}")
-                debug(f"Stderr: {res.stderr}")
-                if res.stdout:
-                    device = ''
-                    for device in res.stdout.split('\n'):
-                        if any(keyword in device for keyword in ['device', 'recovery', 'sideload', 'rescue']):
-                            if device == "List of devices attached":
-                                continue
-                            try:
-                                d_id = device.split("\t")
-                                if len(d_id) != 2:
-                                    continue
-                                mode = d_id[1].strip()
-                                d_id = d_id[0].strip()
+        adb_path = get_adb()
+        fastboot_path = get_fastboot()
 
-                                # Track this device
-                                all_detected_device_ids.append(d_id)
+        # Load known devices.json ONCE and map existing Device objects for cache reuse
+        known_devices = load_devices_json() or {}
+        existing_by_id = {p.id: p for p in (get_phones() or []) if getattr(p, 'id', None)}
 
-                                # Add/update device in devices.json FIRST (before filtering)
-                                add_or_update_device(d_id, '', '', connected=True)
+        # Run `adb devices -l` and `fastboot devices -l` in parallel
+        def _query_adb():
+            if not adb_path:
+                return None, 0.0
+            t0 = time.time()
+            res = run_cmd([adb_path, 'devices', '-l'], timeout=60, encoding='utf-8')
+            return res, time.time() - t0
 
-                                # Check if device is enabled (unless scan_all is True)
-                                if not scan_all and respect_device_filter and not is_device_enabled(d_id):
-                                    print(f"Device {d_id} is disabled, skipping...")
-                                    continue
+        def _query_fastboot():
+            if not fastboot_path:
+                return None, 0.0
+            t0 = time.time()
+            res = run_cmd([fastboot_path, 'devices', '-l'], timeout=30, encoding='utf-8')
+            return res, time.time() - t0
 
-                                true_mode = None
-                                if mode in ('recovery', 'sideload', 'rescue'):
-                                    true_mode = mode
+        adb_res, adb_duration = None, 0.0
+        fb_res, fb_duration = None, 0.0
+        with ThreadPoolExecutor(max_workers=2) as list_exec:
+            f_adb = list_exec.submit(_query_adb) if adb_path else None
+            f_fb = list_exec.submit(_query_fastboot) if fastboot_path else None
+            if f_adb is not None:
+                adb_res, adb_duration = f_adb.result()
+            if f_fb is not None:
+                fb_res, fb_duration = f_fb.result()
 
-                                # Queue device for parallel initialization
-                                devices_to_init.append((d_id, mode, true_mode, 'adb'))
-                            except Exception as e:
-                                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error processing ADB device.")
-                                traceback.print_exc()
-                    else:
-                        if device.strip() != "":
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unknown device state: {device}\n")
+        # Process ADB devices
+        if adb_path:
+            debug(f"ADB command: {adb_path} devices -l (took {adb_duration:.2f}s)")
+            if adb_res and isinstance(adb_res, subprocess.CompletedProcess):
+                debug(f"Return Code: {adb_res.returncode}")
+                debug(f"Stdout: {adb_res.stdout}")
+                debug(f"Stderr: {adb_res.stderr}")
+                if adb_res.stdout:
+                    adb_entries, unknown_lines = parse_adb_devices_l_output(adb_res.stdout)
+                    for entry in adb_entries:
+                        d_id = entry['id']
+                        mode = entry['state']
+                        true_mode = entry['true_mode']
+                        adb_model_clean = entry['model'].replace('_', ' ') if entry['model'] else ''
+                        adb_hw = entry['device'] or entry['product'] or ''
+
+                        detected_devices_map[d_id] = {
+                            'hardware': adb_hw,
+                            'model': adb_model_clean,
+                            'device_name': format_device_model_display(adb_model_clean, adb_hw) or adb_hw,
+                        }
+
+                        if not scan_all and respect_device_filter and not is_device_enabled(d_id, devices=known_devices):
+                            print(f"Device {d_id} is filtered, skipping...")
+                            continue
+
+                        devices_to_init.append((
+                            len(devices_to_init),
+                            d_id,
+                            mode,
+                            true_mode,
+                            'adb',
+                            entry,
+                            existing_by_id.get(d_id),
+                            known_devices.get(d_id),
+                        ))
+                    for unknown_line in unknown_lines:
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unknown device state: {unknown_line}\n")
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while getting connected adb devices.")
         else:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: adb command is not found!")
 
-        if get_fastboot():
-            theCmd = f"\"{get_fastboot()}\" devices"
-            debug(theCmd)
-            res = run_shell(theCmd)
-            if res and isinstance(res, subprocess.CompletedProcess):
-                debug(f"Return Code: {res.returncode}")
-                debug(f"Stdout: {res.stdout}")
-                debug(f"Stderr: {res.stderr}")
-                if res.stdout:
-                    # debug(f"fastboot devices:\n{res.stdout}")
-                    for device in res.stdout.split('\n'):
-                        try:
-                            if 'no permissions' in device:
-                                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: No permissions to access fastboot device\nsee [http://developer.android.com/tools/device.html]")
-                                puml(":No permissions to access fastboot device;<<#red>>\n", True)
-                                continue
-                            if 'fastboot' in device:
-                                d_id = device.split("\t")
-                                d_id = d_id[0].strip()
+        # Process Fastboot devices
+        if fastboot_path:
+            debug(f"Fastboot command: {fastboot_path} devices -l (took {fb_duration:.2f}s)")
+            if fb_res and isinstance(fb_res, subprocess.CompletedProcess):
+                debug(f"Return Code: {fb_res.returncode}")
+                debug(f"Stdout: {fb_res.stdout}")
+                debug(f"Stderr: {fb_res.stderr}")
+                if fb_res.stdout:
+                    fb_entries, has_perm_error = parse_fastboot_devices_l_output(fb_res.stdout)
+                    if has_perm_error:
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: No permissions to access fastboot device\nsee [http://developer.android.com/tools/device.html]")
+                        puml(":No permissions to access fastboot device;<<#red>>\n", True)
+                    for entry in fb_entries:
+                        d_id = entry['id']
+                        detected_devices_map.setdefault(d_id, {'hardware': '', 'model': '', 'device_name': ''})
 
-                                # Track this device
-                                all_detected_device_ids.append(d_id)
+                        if not scan_all and respect_device_filter and not is_device_enabled(d_id, devices=known_devices):
+                            print(f"Device {d_id} is filtered, skipping...")
+                            continue
 
-                                # Add/update device in devices.json FIRST (before filtering)
-                                add_or_update_device(d_id, '', '', connected=True)
-
-                                # Check if device is enabled (unless scan_all is True)
-                                if not scan_all and respect_device_filter and not is_device_enabled(d_id):
-                                    print(f"Device {d_id} is disabled, skipping...")
-                                    continue
-
-                                # Queue device for parallel initialization
-                                devices_to_init.append((d_id, 'fastboot', None, 'fastboot'))
-                        except Exception as e:
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error processing fastboot device.")
-                            traceback.print_exc()
+                        devices_to_init.append((
+                            len(devices_to_init),
+                            d_id,
+                            'fastboot',
+                            None,
+                            'fastboot',
+                            entry,
+                            existing_by_id.get(d_id),
+                            known_devices.get(d_id),
+                        ))
         else:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while getting fastboot devices.")
 
-        # Initialize devices in parallel using ThreadPoolExecutor
+        # Initialize enabled devices in parallel using ThreadPoolExecutor
         if devices_to_init:
             parallel_start = time.time()
             print(f"Initializing {len(devices_to_init)} device(s) in parallel...")
-            with ThreadPoolExecutor(max_workers=min(len(devices_to_init), 4)) as executor:
+            ordered_results: list[Any] = [None] * len(devices_to_init)
+            with ThreadPoolExecutor(max_workers=min(len(devices_to_init), 8)) as executor:
                 future_to_device = {
                     executor.submit(_init_device_parallel, device_info): device_info for device_info in devices_to_init
                 }
@@ -6123,20 +7632,28 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
                 for future in as_completed(future_to_device):
                     result = future.result()
                     if result:
-                        device_details, device, d_id, device_name, hardware, duration = result
-                        devices.append(device_details)
-                        phones.append(device)
-                        device_init_times.append((d_id, duration))
-                        debug(f"Device {d_id} initialization took {duration:.2f}s")
+                        idx = result[0]
+                        ordered_results[idx] = result
 
-                        # Update device in devices.json
-                        add_or_update_device(d_id, device_name, hardware, connected=True)
+            for result in ordered_results:
+                if not result:
+                    continue
+                _idx, device_details, device, d_id, device_name, hardware, model, duration, reused = result
+                devices.append(device_details)
+                phones.append(device)
+                device_init_times.append((d_id, duration))
+                debug(f"Device {d_id} initialization ({'cached' if reused else 'fresh'}) took {duration:.2f}s")
+                detected_devices_map[d_id] = {
+                    'hardware': hardware,
+                    'model': model,
+                    'device_name': device_name,
+                }
 
             parallel_duration = time.time() - parallel_start
             print(f"Parallel device initialization completed in {parallel_duration:.2f}s")
 
-        # Update connection status for all known devices
-        update_all_devices_connection_status(all_detected_device_ids)
+        # Single batched load+save to devices.json for all detected & disconnected devices
+        sync_scanned_devices(detected_devices_map)
 
         set_phones(phones)
 

@@ -192,6 +192,10 @@ class AdvancedSettings(wx.Dialog):
         self.kb_index_cb = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Keybox Index"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.kb_index_cb.SetToolTip(_("This will enable keybox indexing.\nThis is useful if you process multiple keyboxes.\nWhich can be used to analyze keyboxes and compare them to previously processed ones.\nThis can help in identifying duplicate keyboxes"))
 
+        # Auto-detect connected devices
+        self.auto_detect_devices_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Auto-detect connected devices"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.auto_detect_devices_checkbox.SetToolTip(_("Automatically monitor for connected, disconnected, or mode-changed ADB/Fastboot devices while idle.\nAutomatically pauses during flashing, patching, and other operations."))
+
         # Force codepage
         self.force_codepage_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Force codepage to"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.force_codepage_checkbox.SetToolTip(_("Uses specified code page instead of system code page"))
@@ -293,6 +297,7 @@ class AdvancedSettings(wx.Dialog):
         self.show_custom_rom_options.SetValue(self.Parent.config.show_custom_rom_options)
         self.sanitize_support_files.SetValue(self.Parent.config.sanitize_support_files)
         self.kb_index_cb.SetValue(self.Parent.config.kb_index)
+        self.auto_detect_devices_checkbox.SetValue(getattr(self.Parent.config, 'auto_detect_devices', True))
         self.force_codepage_checkbox.SetValue(self.Parent.config.force_codepage)
         self.reboot_to_system_timeout.SetValue(str(self.Parent.config.reboot_to_system_timeout))
         self.delete_bundled_libs.SetValue(self.Parent.config.delete_bundled_libs)
@@ -336,6 +341,8 @@ class AdvancedSettings(wx.Dialog):
         fgs1.Add(self.show_custom_rom_options, 0, wx.EXPAND)
         fgs1.Add(self.sanitize_support_files, 0, wx.EXPAND)
         fgs1.Add(self.kb_index_cb, 0, wx.EXPAND)
+        fgs1.Add(self.auto_detect_devices_checkbox, 0, wx.EXPAND)
+        fgs1.Add((0, 0), 0, wx.EXPAND)
 
         for package_key in self.rooting_app_package_controls:
             fgs1.Add(self.rooting_app_package_labels[package_key], 0, wx.ALIGN_CENTER_VERTICAL)
@@ -554,6 +561,10 @@ class AdvancedSettings(wx.Dialog):
             if self.kb_index_cb.GetValue() != self.Parent.config.kb_index:
                 sys.stdout.write(f"Setting Keybox Indexing options to: {self.kb_index_cb.GetValue()}\n")
             self.Parent.config.kb_index = self.kb_index_cb.GetValue()
+
+            if self.auto_detect_devices_checkbox.GetValue() != getattr(self.Parent.config, 'auto_detect_devices', True):
+                sys.stdout.write(f"Setting Auto-detect connected devices to: {self.auto_detect_devices_checkbox.GetValue()}\n")
+            self.Parent.config.auto_detect_devices = self.auto_detect_devices_checkbox.GetValue()
 
             for package_key, package_control in self.rooting_app_package_controls.items():
                 package_name = package_control.GetValue().strip()

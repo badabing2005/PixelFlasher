@@ -48,6 +48,7 @@ import wx.lib.wxpTag
 import contextlib
 
 import images as images
+from message_box_ex import MessageBoxEx
 from runtime import *
 
 from datetime import datetime, timedelta
@@ -198,6 +199,8 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.abort = False
         self.show_system_apps = True
         self.show_user_apps = True
+        self.hide_unchecked = False
+        self.checked_packages = set()
         self.device = get_phone(True)
         self.aapt2_pushed_this_session = False
 
@@ -252,6 +255,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.show_user_apps = False
         else:
             self.user_apps_checkbox.SetValue(True)
+        self.hide_unchecked_checkbox = wx.CheckBox(panel1, wx.ID_ANY, _("Hide Unchecked"), wx.DefaultPosition, wx.DefaultSize)
 
         self.button_get_names = wx.Button( panel1, wx.ID_ANY, _("Get Application Names"), wx.DefaultPosition, wx.DefaultSize, 0 )
         self.button_get_names.SetToolTip(_("Extracts App names, and caches them for faster loading in the future.\nNOTE: This could take a while."))
@@ -261,6 +265,8 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         hSizer1.Add(self.system_apps_checkbox, 0, wx.EXPAND, 5)
         hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
         hSizer1.Add(self.user_apps_checkbox, 0, wx.EXPAND, 5)
+        hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
+        hSizer1.Add(self.hide_unchecked_checkbox, 0, wx.EXPAND, 5)
         hSizer1.Add( (0, 0), 1, wx.EXPAND, 5 )
         hSizer1.Add(self.searchCtrl, 1, wx.EXPAND)
         hSizer1.Add( (0, 0), 1, wx.EXPAND, 5 )
@@ -344,6 +350,10 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.export_list_button.SetToolTip(_("Export the package list in CSV format"))
             buttons_sizer.Add(self.export_list_button, 0, wx.ALL, 20)
 
+            self.load_preset_button = wx.Button(panel2, wx.ID_ANY, _("Load Preset"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.load_preset_button.SetToolTip(_("Select packages from a preset / debloat list file"))
+            buttons_sizer.Add(self.load_preset_button, 0, wx.ALL, 20)
+
             self.close_button = wx.Button(panel2, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(_("Closes this dialog"))
         buttons_sizer.Add(self.close_button, 0, wx.ALL, 20)
@@ -380,6 +390,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.install_apk_button.Bind(wx.EVT_BUTTON, self.OnInstallApk)
             self.download_apk_button.Bind(wx.EVT_BUTTON, self.OnDownloadApk)
             self.export_list_button.Bind(wx.EVT_BUTTON, self.OnExportList)
+            self.load_preset_button.Bind(wx.EVT_BUTTON, self.OnLoadPreset)
             # Enable checkboxes for full mode
             self.list.EnableCheckBoxes(enable=True)
             self.list.Bind(wx.EVT_LIST_ITEM_CHECKED, self.OnItemCheck)
@@ -389,8 +400,9 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             # Simplified mode: disable checkboxes, enable double-click
             self.list.EnableCheckBoxes(enable=False)
             self.list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self.OnItemActivated)
-            # Hide the "Check/Uncheck All" checkbox in simplified mode
+            # Hide the "Check/Uncheck All" and "Hide Unchecked" checkboxes in simplified mode
             self.all_checkbox.Show(False)
+            self.hide_unchecked_checkbox.Show(False)
             # Add missing packages for simplified mode
             self.add_missing_packages_for_simplified_mode("gms")
 
@@ -404,6 +416,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.list.Bind(wx.EVT_RIGHT_UP, self.OnRightClick)
         self.system_apps_checkbox.Bind(wx.EVT_CHECKBOX, self.OnSystemAppsCheckbox)
         self.user_apps_checkbox.Bind(wx.EVT_CHECKBOX, self.OnUserAppsCheckbox)
+        self.hide_unchecked_checkbox.Bind(wx.EVT_CHECKBOX, self.OnHideUncheckedCheckbox)
         self.Bind(wx.EVT_CLOSE, self.OnClose)
 
         self.Refresh()
@@ -462,6 +475,8 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
                 if query.lower() in alltext:
                     if data.type and ((data.type == 'System' and not self.show_system_apps) or (data.type == '3rd Party' and not self.show_user_apps)):
                         continue  # Skip this item
+                    if self.hide_unchecked and key not in self.checked_packages:
+                        continue  # Skip unchecked item
                     index = self.list.InsertItem(self.list.GetItemCount(), key)
                     if data.type:
                         itemDataMap[i + 1] = (key, data.type, data.installed, data.enabled, data.user0, data.magisk_denylist, data.uid, data.label)
@@ -485,6 +500,10 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItemData(index, i + 1)
                     # hide image
                     self.list.SetItemColumnImage(i, 0, -1)
+                    if not self.simplified_mode and key in self.checked_packages:
+                        self.Set_all_cb_clicked(True)
+                        self.list.CheckItem(index, True)
+                        self.Set_all_cb_clicked(False)
                     i += 1
             res = self.push_aapt2_if_needed()
             self.message_label.Label = _("%s / %s Packages") % (str(i), self.package_count)
@@ -561,14 +580,22 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         # Set this so that we skip processing OnItemChecked, OnItemUnchecked events
         self.Set_all_cb_clicked (True)
         itemcount = self.list.GetItemCount()
-        [self.list.CheckItem(item=i, check=state) for i in range(itemcount)]
+        for i in range(itemcount):
+            self.list.CheckItem(item=i, check=state)
+            pkg = self.list.GetItemText(i)
+            if state:
+                self.checked_packages.add(pkg)
+            else:
+                self.checked_packages.discard(pkg)
         if state:
             print("checking all Packages\n")
             self.EnableDisableButton(True)
         else:
             print("Unchecking all Packages\n")
-            self.EnableDisableButton(False)
+            self.EnableDisableButton(len(self.checked_packages) > 0)
         self.Set_all_cb_clicked (False)
+        if not state and self.hide_unchecked:
+            self.Refresh()
 
     # -----------------------------------------------
     #                  onSearch
@@ -616,12 +643,21 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.Refresh()
 
     # -----------------------------------------------
+    #                  OnHideUncheckedCheckbox
+    # -----------------------------------------------
+    def OnHideUncheckedCheckbox(self, event):
+        cb = event.GetEventObject()
+        self.hide_unchecked = cb.GetValue()
+        self.Refresh()
+
+    # -----------------------------------------------
     #                  OnItemChecked
     # -----------------------------------------------
     def OnItemCheck(self, event):
         if self.Get_all_cb_clicked():
             return
         print(f"{event.Item.Text} is checked")
+        self.checked_packages.add(event.Item.Text)
         self.Update_all_checkbox()
 
     # -----------------------------------------------
@@ -631,7 +667,11 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         if self.Get_all_cb_clicked():
             return
         print(f"{event.Item.Text} is unchecked")
-        self.Update_all_checkbox()
+        self.checked_packages.discard(event.Item.Text)
+        if self.hide_unchecked:
+            wx.CallAfter(self.Refresh)
+        else:
+            self.Update_all_checkbox()
 
     # -----------------------------------------------
     #         Function Get_all_cb_clicked
@@ -649,8 +689,11 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
     #          Function Update_all_checkbox
     # -----------------------------------------------
     def Update_all_checkbox(self):
+        if self.simplified_mode:
+            return
         i = 0
-        for index in range(self.list.GetItemCount()):
+        item_count = self.list.GetItemCount()
+        for index in range(item_count):
             if self.list.IsItemChecked(index):
                 # print(f"{self.list.GetItem(index).Text} item is checked")
                 i += 1
@@ -658,7 +701,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         if i == 0:
             self.all_checkbox.Set3StateValue(0)
             self.EnableDisableButton(False)
-        elif i == self.package_count:
+        elif item_count > 0 and i == item_count and i == self.package_count:
             self.all_checkbox.Set3StateValue(1)
             self.EnableDisableButton(True)
         else:
@@ -847,40 +890,183 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
     def OnExportList(self, e):
         if not self.device:
             return
-        self._on_spin('start')
-        start = time.time()
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Export List")
-        with wx.FileDialog(self, _("Export Package list"), '', f"packages_{self.device.hardware}.csv", wildcard="Package list (*.csv)|*.csv",
-                        style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+
+        total_count = self.list.GetItemCount()
+        checked_count = self.GetItemsCheckedCount()
+
+        columns = [
+            (0, _("Package"), "package"),
+            (1, _("Type"), "type"),
+            (2, _("Installed"), "installed"),
+            (3, _("Enabled"), "enabled"),
+            (4, _("User 0"), "user0"),
+            (5, _("Denylist"), "denylist"),
+            (6, _("UID"), "uid"),
+            (7, _("Name"), "name"),
+        ]
+        checkbox_labels = [col_label for _idx, col_label, _hdr in columns]
+        checkbox_initial_values = [True] * len(columns)
+
+        radio_labels = [
+            _("All items in the list (%s)") % total_count,
+            _("Selected (checked) items only (%s)") % checked_count,
+        ]
+        radio_initial_value = 1 if checked_count > 0 else 0
+        disable_radios = [2] if checked_count == 0 else None
+
+        dlg = MessageBoxEx(
+            parent=self,
+            title=_("Export Package List Options"),
+            message=_("Choose which items and fields to include in the export:"),
+            button_texts=[_("Export"), _("Cancel")],
+            default_button=1,
+            is_md=False,
+            checkbox_labels=checkbox_labels,
+            checkbox_initial_values=checkbox_initial_values,
+            radio_labels=radio_labels,
+            radio_initial_value=radio_initial_value,
+            disable_radios=disable_radios,
+            vertical_radios=False,
+        )
+        dlg.CentreOnParent(wx.BOTH)
+        result = dlg.ShowModal()
+        return_value = dlg.return_value
+        dlg.Destroy()
+
+        if result != 1 or not isinstance(return_value, dict):
+            return
+
+        selected_only = (return_value.get('radio', 0) == 1)
+        checkbox_values = return_value.get('checkboxes', checkbox_initial_values)
+        selected_columns = [
+            (col_idx, col_header)
+            for (col_idx, _col_label, col_header), is_checked in zip(columns, checkbox_values)
+            if is_checked
+        ]
+
+        if not selected_columns:
+            print("⚠️ No fields selected for export.")
+            return
+
+        with wx.FileDialog(self, _("Export Package list"), '', f"packages_{self.device.hardware}.csv",
+                            wildcard="Package list (*.csv)|*.csv|Text files (*.txt;*.list)|*.txt;*.list|All files (*.*)|*.*",
+                            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
             if fileDialog.ShowModal() == wx.ID_CANCEL:
                 return     # the user changed their mind
-            # save the current contents in the file
             pathname = fileDialog.GetPath()
-            content = "package,type,installed,enabled,user0,denylist,uid,name\n"
-            for i in range(self.list.GetItemCount()):
-                package = type = installed = enabled = user0 = denylist = uid = name = ''
-                with contextlib.suppress(Exception):
-                    package = self.list.GetItemText(i)
-                with contextlib.suppress(Exception):
-                    type = self.list.GetItemText(i, 1)
-                with contextlib.suppress(Exception):
-                    installed = self.list.GetItemText(i, 2)
-                with contextlib.suppress(Exception):
-                    enabled = self.list.GetItemText(i, 3)
-                with contextlib.suppress(Exception):
-                    user0 = self.list.GetItemText(i, 4)
-                with contextlib.suppress(Exception):
-                    denylist = self.list.GetItemText(i, 5)
-                with contextlib.suppress(Exception):
-                    uid = self.list.GetItemText(i, 6)
-                with contextlib.suppress(Exception):
-                    name = self.list.GetItemText(i, 7)
-                content += f"{package},{type},{installed},{enabled},{user0},{denylist},{uid},{name}\n"
+
+        self._on_spin('start')
+        start = time.time()
+        try:
+            include_header = len(selected_columns) > 1
+            lines = []
+            if include_header:
+                lines.append(",".join(col_header for _col_idx, col_header in selected_columns))
+
+            for i in range(total_count):
+                if selected_only and not self.list.IsItemChecked(i):
+                    continue
+                row_values = []
+                for col_idx, _col_header in selected_columns:
+                    val = ''
+                    with contextlib.suppress(Exception):
+                        val = self.list.GetItemText(i, col_idx)
+                    row_values.append(val)
+                lines.append(",".join(row_values))
+
             with open(pathname, "w", encoding="utf-8", newline="\n") as f:
-                f.write(content)
-        end = time.time()
-        print(f"Export Package List time: {math.ceil(end - start)} seconds")
-        self._on_spin('stop')
+                f.write("\n".join(lines) + ("\n" if lines else ""))
+
+            end = time.time()
+            print(f"Export Package List time: {math.ceil(end - start)} seconds")
+        except Exception:
+            traceback.print_exc()
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to export package list to '{pathname}'.")
+        finally:
+            self._on_spin('stop')
+
+    # -----------------------------------------------
+    #                  OnLoadPreset
+    # -----------------------------------------------
+    def OnLoadPreset(self, e):
+        if not self.device:
+            return
+        print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Load Preset")
+        with wx.FileDialog(self, _("Select a preset packages / debloat list"), '', '',
+                            wildcard="Preset files (*.txt;*.list;*.csv;*.json)|*.txt;*.list;*.csv;*.json|All files (*.*)|*.*",
+                            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+            if fileDialog.ShowModal() == wx.ID_CANCEL:
+                return
+            pathname = fileDialog.GetPath()
+
+        self._on_spin('start')
+        try:
+            with open(pathname, "r", encoding="utf-8", errors="replace") as f:
+                raw_content = f.read()
+
+            preset_packages = []
+            parsed_as_json = False
+
+            # 1. Check if the file is a Canta JSON (or JSON array/object)
+            stripped_content = raw_content.strip()
+            if stripped_content.startswith('{') or stripped_content.startswith('['):
+                with contextlib.suppress(Exception):
+                    json_data = json.loads(stripped_content)
+                    if isinstance(json_data, dict) and isinstance(json_data.get("apps"), list):
+                        for app in json_data["apps"]:
+                            if isinstance(app, dict) and app.get("packageName"):
+                                preset_packages.append(str(app["packageName"]).strip())
+                            elif isinstance(app, str) and app.strip():
+                                preset_packages.append(app.strip())
+                        parsed_as_json = True
+                    elif isinstance(json_data, list):
+                        for app in json_data:
+                            if isinstance(app, dict) and app.get("packageName"):
+                                preset_packages.append(str(app["packageName"]).strip())
+                            elif isinstance(app, str) and app.strip():
+                                preset_packages.append(app.strip())
+                        parsed_as_json = True
+
+            # 2. Otherwise parse line by line (supports plain text package list or PixelFlasher CSV)
+            if not parsed_as_json:
+                known_headers = {"package", "type", "installed", "enabled", "user0", "denylist", "uid", "name"}
+                for idx_line, line in enumerate(raw_content.splitlines()):
+                    line = line.strip()
+                    if not line or line.startswith('#'):
+                        continue
+                    # Extract first column if CSV
+                    first_col = line.split(',', 1)[0].strip().strip('"').strip("'")
+                    if not first_col:
+                        continue
+                    # Skip CSV header row if present
+                    if idx_line == 0 and first_col.lower() in known_headers:
+                        continue
+                    preset_packages.append(first_col)
+
+            # Map currently displayed list items: package_name -> list_index
+            list_pkg_map = {self.list.GetItemText(i): i for i in range(self.list.GetItemCount())}
+
+            self.Set_all_cb_clicked(True)
+            matched_count = 0
+            for pkg in preset_packages:
+                if pkg in list_pkg_map:
+                    idx = list_pkg_map[pkg]
+                    self.list.CheckItem(item=idx, check=True)
+                    self.checked_packages.add(pkg)
+                    matched_count += 1
+                elif pkg in self.packages:
+                    print(f"Filtered (hidden by current filter): {pkg} not checked, but exists in device packages.")
+                else:
+                    print(f"Missing: {pkg}")
+            self.Set_all_cb_clicked(False)
+            self.Update_all_checkbox()
+            print(f"Preset loaded: {matched_count} package(s) selected.")
+        except Exception:
+            traceback.print_exc()
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to load preset file '{pathname}'.")
+        finally:
+            self._on_spin('stop')
 
     # -----------------------------------------------
     #                  OnDownloadApk
@@ -1215,6 +1401,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
     def RefreshPackages(self):
         if not self.device:
             return
+        self.checked_packages.clear()
         res = self.device.get_detailed_packages()
         if res == 0:
             self.packages = self.device.packages
@@ -1241,6 +1428,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         itemDataMap = self.PopulateList()
         if itemDataMap != -1:
             self.itemDataMap = itemDataMap
+        self.Update_all_checkbox()
         self._on_spin('stop')
         self.list.Thaw()
 

@@ -45,10 +45,14 @@ DEFAULT_ROOTING_APP_PACKAGES = {
     'magisk': 'com.topjohnwu.magisk',
     'kernelsu': 'me.weishu.kernelsu',
     'ksu_next': 'com.rifsxd.ksunext',
-    'sukisu': 'com.sukisu.ultra',
+    'sukisu': 'com.sukisu.nova',
     'wild_ksu': 'com.twj.wksu',
     'apatch': 'me.bmax.apatch',
     'apatch_next': 'me.garfieldhan.apatch.next'
+}
+
+LEGACY_ROOTING_APP_PACKAGES = {
+    'sukisu': ('com.sukisu.ultra',),
 }
 
 # ============================================================================
@@ -138,6 +142,7 @@ class Config():
         self.pif_chunk_overlap = 200        # 200 bytes default
         self.canary_miner_channel = 'stable'  # can be 'stable' or 'main', default to 'stable'
         self.reboot_to_system_timeout = 90
+        self.auto_detect_devices = True
 
         self.toolbar = {
             'tb_position': 'top',
@@ -374,6 +379,8 @@ class Config():
                     conf.canary_miner_channel = data['canary_miner_channel']
                 with contextlib.suppress(KeyError):
                     conf.reboot_to_system_timeout = data['reboot_to_system_timeout']
+                with contextlib.suppress(KeyError):
+                    conf.auto_detect_devices = data['auto_detect_devices']
 
                 # read the toolbar section
                 with contextlib.suppress(KeyError):
@@ -573,7 +580,8 @@ class Config():
             'pif_chunk_size': self.pif_chunk_size,
             'pif_chunk_overlap': self.pif_chunk_overlap,
             'canary_miner_channel': self.canary_miner_channel,
-            'reboot_to_system_timeout': self.reboot_to_system_timeout
+            'reboot_to_system_timeout': self.reboot_to_system_timeout,
+            'auto_detect_devices': self.auto_detect_devices
         }
         with open(file_path, 'w', encoding="ISO-8859-1", errors="replace", newline='\n') as f:
             json.dump(data, f, indent=4)

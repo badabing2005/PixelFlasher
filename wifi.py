@@ -321,7 +321,7 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
     # ============================================================================
     #                               Function wifi_adb_action
     # ============================================================================
-    def wifi_adb_action(self, ip, port = "5555", disconnect = False, pairing_code = ''):
+    def wifi_adb_action(self, ip, port = "5555", disconnect = False, pairing_code = '', auto_select = True):
         if disconnect:
             command = 'disconnect'
         elif pairing_code != '':
@@ -342,8 +342,13 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                 print(f"ADB {command}ed: {ip}:{port}")
                 puml(f":Succeeded;<<#palegreen>>\n")
                 if command != 'pair':
-                    self.Parent.device_choice.SetItems(get_connected_devices())
-                    self.Parent._select_configured_device()
+                    connected_devices = get_connected_devices()
+                    if hasattr(self.Parent, '_set_device_choice_items'):
+                        self.Parent._set_device_choice_items(connected_devices)
+                    else:
+                        self.Parent.device_choice.SetItems(connected_devices)
+                    if auto_select:
+                        self.Parent._select_configured_device()
                     print(f"Please select the device: {ip}:{port}")
                 return
             else:
@@ -360,7 +365,7 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         try:
             if self.ip_ctrl.Value:
                 self._on_spin('start')
-                res = self.wifi_adb_action(self.ip_ctrl.Value, self.port.Value)
+                res = self.wifi_adb_action(self.ip_ctrl.Value, self.port.Value, auto_select=False)
                 if res:
                     self.add_to_history(action='connect', status="Failed", note=res)
                 else:
@@ -371,7 +376,7 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                     device_id = f"{self.ip_ctrl.Value}:{port}"
                     set_phone_id(device_id)
                     self.Parent.config.device = device_id
-                    self.Parent.refresh_device(device_id)
+                    self.Parent._select_configured_device()
                 self._on_spin('stop')
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while wifi connecting")

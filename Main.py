@@ -90,7 +90,7 @@ from pf_modules import (adb_kill_server, auto_resize_boot_list,
     get_all_dialog_values, ensure_firmware_bootloader_metadata)
 from package_manager import PackageManager
 from partition_manager import PartitionManager
-from phone import get_connected_devices, update_phones
+from phone import DeviceMonitor, get_connected_devices, update_phones
 from runtime import *
 from my_tools import MyToolsDialog
 from logcat import LogcatDialog
@@ -688,6 +688,8 @@ class PixelFlasher(wx.Frame):
         config_file = get_config_file_path()
         self.config = Config.load(config_file)
         self.init_complete = False
+        self.device_monitor: DeviceMonitor | None = None
+        self._last_disconnected_selected_id: str | None = None
         self.wipe = False
         self.downgrade = False
         self.tools = []
@@ -752,6 +754,7 @@ class PixelFlasher(wx.Frame):
     #                  initialize
     # -----------------------------------------------
     def initialize(self):
+        set_operation_busy(True)
         try:
             profiler = None
             if do_profiling:
@@ -991,7 +994,7 @@ class PixelFlasher(wx.Frame):
                     debug("Populate device list")
                     connected_devices = get_connected_devices()
                     print(f"Discovered {len(connected_devices)} device(s) connected.")
-                    self.device_choice.AppendItems(connected_devices)
+                    self._set_device_choice_items(connected_devices)
                     d_list_string = '\n'.join(connected_devices)
                     puml(f"note right\n{d_list_string}\nend note\n")
 
@@ -1002,6 +1005,8 @@ class PixelFlasher(wx.Frame):
 
                     # Refresh the Devices menu to show detected devices
                     wx.CallAfter(self._build_devices_menu)
+                if not getattr(self, '_google_images_menu_built', False):
+                    self.update_google_images_menu(update_icons_only=False)
             except Exception as e:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while checking for connected devices during initialization.")
                 traceback.print_exc()
@@ -1048,6 +1053,7 @@ class PixelFlasher(wx.Frame):
             self.spinner.Hide()
             self.spinner_label.Hide()
             self.init_complete = True
+            self._sync_device_monitor_state()
 
             if do_profiling and profiler:
                 profiler.disable()
@@ -1056,6 +1062,9 @@ class PixelFlasher(wx.Frame):
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error during initialization.")
             traceback.print_exc()
+        finally:
+            self.init_complete = True
+            set_operation_busy(False)
 
     # -----------------------------------------------
     #           change_logfile
@@ -1979,8 +1988,9 @@ class PixelFlasher(wx.Frame):
         self.menuBar.Append(self.my_tools_menu, _("&My Tools"))
         # Add the Devices management menu to the menu bar
         self.menuBar.Append(self.devices_menu, _("&Devices"))
-        # Create an instance of GoogleImagesMenu
-        self.google_images_menu = GoogleImagesMenu(self)
+        # Placeholder for GoogleImagesMenu — built once after initial device scan
+        self._google_images_menu_built = False
+        self.google_images_menu: wx.Menu | GoogleImagesMenu = wx.Menu()
         # Append GoogleImagesMenu to the menu bar
         self.menuBar.Append(self.google_images_menu, _("&Google Images"))
         # Add the Toolbar menu to the menu bar
@@ -2167,7 +2177,7 @@ class PixelFlasher(wx.Frame):
                 connected = device_data.get('connected', False)
 
                 # Build display name using get_device_display_name
-                display_name = get_device_display_name(device_id)
+                display_name = get_device_display_name(device_id, devices=devices)
 
                 # Add visual indicator for connected devices
                 if connected:
@@ -2275,6 +2285,7 @@ class PixelFlasher(wx.Frame):
             self.toolbar_flags = self.get_toolbar_config()
             # Rebuild the toolbar with the updated flags
             self._build_toolbar(self.toolbar_flags, True)
+            self._sync_device_monitor_state()
             self.update_widget_states()
             # save config
             self.config.save(get_config_file_path())
@@ -2437,6 +2448,10 @@ class PixelFlasher(wx.Frame):
     #                  _on_close
     # -----------------------------------------------
     def _on_close(self, event):
+        with contextlib.suppress(Exception):
+            monitor = getattr(self, 'device_monitor', None)
+            if monitor is not None:
+                monitor.stop()
         try:
             set_console_widget(None)
         except Exception:
@@ -3299,6 +3314,7 @@ class PixelFlasher(wx.Frame):
     def _on_spin(self, state):
         wx.YieldIfNeeded()
         if state == 'start':
+            set_operation_busy(True)
             self.spinner.Show()
             self.spinner_label.Show()
             self.support_button.Hide()
@@ -3312,6 +3328,8 @@ class PixelFlasher(wx.Frame):
             self.support_button.Show()
             self.spinner.Refresh()
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+            if getattr(self, 'init_complete', False):
+                set_operation_busy(False)
 
     # -----------------------------------------------
     #                  _refresh_ui
@@ -3330,12 +3348,70 @@ class PixelFlasher(wx.Frame):
         self.Refresh()
 
     # -----------------------------------------------
+    #                  _set_device_choice_items
+    # -----------------------------------------------
+    def _set_device_choice_items(self, device_strings=None):
+        """Populate device_choice storing device.id in clientData for each entry."""
+        self.device_choice.Clear()
+        phones = get_phones() or []
+        if phones:
+            for dev in phones:
+                if dev:
+                    self.device_choice.Append(dev.get_device_details(), dev.id)
+        elif device_strings:
+            for item in device_strings:
+                d_id = None
+                parts = item.split()
+                if len(parts) >= 3:
+                    d_id = parts[2]
+                self.device_choice.Append(item, d_id)
+
+    # -----------------------------------------------
+    #                  _get_selected_device_id
+    # -----------------------------------------------
+    def _get_selected_device_id(self):
+        sel = self.device_choice.GetSelection()
+        if sel != wx.NOT_FOUND:
+            with contextlib.suppress(Exception):
+                data = self.device_choice.GetClientData(sel)
+                if data:
+                    return data
+        text = self.device_choice.StringSelection
+        if text:
+            parts = text.split()
+            if len(parts) >= 3:
+                return parts[2]
+        return None
+
+    # -----------------------------------------------
     #                  _print_device_details
     # -----------------------------------------------
-    def _print_device_details(self, device):
+    def _print_device_details(self, device, generation=None):
         m_version = 0
         m_app_version = 0
         start = time.time()
+        if generation is None:
+            generation = get_selection_generation()
+
+        # Gather full device properties and lightweight selection probes in 1 bundled call
+        if device.true_mode == 'adb':
+            device.collect_selection_bundle()
+        else:
+            device.ensure_full_init()
+
+        # Refresh dropdown label for the selected device if full init refined its details
+        with contextlib.suppress(Exception):
+            sel_idx = self.device_choice.GetSelection()
+            if sel_idx != wx.NOT_FOUND and self._get_selected_device_id() == device.id:
+                updated_label = device.get_device_details()
+                if updated_label and updated_label != self.device_choice.GetString(sel_idx):
+                    self.device_choice.SetString(sel_idx, updated_label)
+                    self.device_choice.Select(sel_idx)
+
+        rooting_apps_info = None
+        if device.true_mode == 'adb' and device.rooted:
+            # Query rooting app packages once upfront so device.magisk_app_version reuses cached data
+            rooting_apps_info = device.get_rooting_app_packages_info()
 
         print('')
         message = '=======================================\n'
@@ -3345,7 +3421,7 @@ class PixelFlasher(wx.Frame):
         message += f"    Device ID:                       {device.id}\n"
         message += f"    Device Mode:                     {device.true_mode}\n"
         if device.mode == 'f.b' or device.true_mode == 'adb':
-            message += f"    Device Model:                    {device.hardware}\n"
+            message += f"    Device Model:                    {device.display_model or device.hardware}\n"
             message += f"    Device Active Slot:              {device.active_slot}\n"
             with contextlib.suppress(Exception):
                 android_devices = get_android_devices()
@@ -3369,12 +3445,6 @@ class PixelFlasher(wx.Frame):
                     if is_bootloader_version_older(actual_bootloader_version, min_safe_version):
                         message += _("      ⚠️ WARNING: Bootloader version %s is older than the minimum ARB safe version %s\n") % (d_bootloader_version, min_safe_version)
                         self.toast(_("WARNING! ARB Affected"), _("⚠️ Bootloader version: %s is older than the minimum ARB safe version: %s") % (d_bootloader_version, min_safe_version))
-            # if device.rooted:
-            #     abl_a, abl_b = device.get_bootloader_versions()
-            #     if abl_a:
-            #         message += f"    Device Bootloader abl_a Version: {abl_a}\n"
-            #     if abl_b:
-            #         message += f"    Device Bootloader abl_b Version: {abl_b}\n"
 
         wx.Yield()
         if device.true_mode == 'adb':
@@ -3389,10 +3459,11 @@ class PixelFlasher(wx.Frame):
             message += f"    Device API Level:                {device.api_level}\n"
             with contextlib.suppress(Exception):
                 android_versions = get_android_versions()
-                launch_version = android_versions[ro_product_first_api_level]
-                message += f"    Launch Version:                  {launch_version['Name']}\n"
-                message += f"    Attestation Version:             {launch_version['Attestation Version']}\n"
-                if device.api_level and device.api.level is not None:
+                if ro_product_first_api_level in android_versions:
+                    launch_version = android_versions[ro_product_first_api_level]
+                    message += f"    Launch Version:                  {launch_version['Name']}\n"
+                    message += f"    Attestation Version:             {launch_version['Attestation Version']}\n"
+                if device.api_level and device.api_level in android_versions:
                     android_version = android_versions[device.api_level]
                     message += f"    Android Version:                 {android_version['Version']}\n"
                     message += f"    Android Name:                    {android_version['Name']}\n"
@@ -3419,16 +3490,12 @@ class PixelFlasher(wx.Frame):
                 message += f"    sys_oem_unlock_allowed:          {device.get_prop('sys.oem_unlock_allowed')}\n"
                 message += f"    ro.boot.flash.locked:            {device.ro_boot_flash_locked}\n"
                 message += f"    ro.boot.vbmeta.device_state:     {device.ro_boot_vbmeta_device_state}\n"
-                # message += f"    vendor.boot.vbmeta.device_state: {device.get_prop('vendor.boot.vbmeta.device_state')}\n"
                 message += f"    ro.product.first_api_level:      {ro_product_first_api_level}\n"
-                # message += f"    ro.boot.warranty_bit:            {device.get_prop('ro.boot.warranty_bit')}\n"
                 message += f"    ro.boot.veritymode:              {device.get_prop('ro.boot.veritymode')}\n"
                 message += f"    ro.boot.verifiedbootstate:       {device.ro_boot_verifiedbootstate}\n"
                 message += f"    PF Bootloader Status:            {device.get_bl_status().upper()}\n"
                 message += f"    ro.build.version.security_patch: {device.get_prop('ro.build.version.security_patch')}\n"
                 message += f"    ro.vendor.build.security_patch:  {device.get_prop('ro.vendor.build.security_patch')}\n"
-                # message += f"    vendor.boot.verifiedbootstate:   {device.get_prop('vendor.boot.verifiedbootstate')}\n"
-                # message += f"    ro.warranty_bit:                 {device.get_prop('ro.warranty_bit')}\n"
                 message += f"    ro.secure:                       {device.get_prop('ro.secure')}\n"
                 message += f"    ro.zygote:                       {device.get_prop('ro.zygote')}\n"
                 message += f"    ro.vendor.product.cpu.abilist:   {device.get_prop('ro.vendor.product.cpu.abilist')}\n"
@@ -3441,32 +3508,7 @@ class PixelFlasher(wx.Frame):
                 m_app_version = device.magisk_app_version
                 if m_app_version:
                     message += f"    Magisk Manager Version:          {m_app_version}\n"
-                    # message += f"    Magisk Path:                     {device.magisk_path}\n"
                     message += f"      Checked for Package:           {get_rooting_app_package('magisk')}\n"
-                # k_app_version = device.ksu_app_version
-                # wx.Yield()
-                # if k_app_version:
-                #     message += f"    KernelSU App Version:            {k_app_version}\n"
-                # s_app_version = device.sukisu_app_version
-                # wx.Yield()
-                # if s_app_version:
-                #     message += f"    SukiSU App Version:              {s_app_version}\n"
-                # w_app_version = device.wild_ksu_app_version
-                # wx.Yield()
-                # if w_app_version:
-                #     message += f"    Wild_KSU App Version:            {w_app_version}\n"
-                # k_next_app_version = device.ksu_next_app_version
-                # wx.Yield()
-                # if k_next_app_version:
-                #     message += f"    KernelSU Next App Version:       {k_next_app_version}\n"
-                # a_app_version = device.apatch_app_version
-                # wx.Yield()
-                # if a_app_version:
-                #     message += f"    APatch App Version:              {a_app_version}\n"
-                # a_next_app_version = device.apatch_next_app_version
-                # wx.Yield()
-                # if a_next_app_version:
-                #     message += f"    APatch Next App Version:         {a_next_app_version}\n"
         elif device.mode == 'f.b':
             wx.Yield()
             message += f"    Device Unlocked:                 {device.unlocked}\n"
@@ -3482,6 +3524,8 @@ class PixelFlasher(wx.Frame):
             message += f"    ap-ar-ns:                        {device.get_prop('ap-ar-ns')}\n"
             message += f"    PF Bootloader Status:            {device.get_bl_status().upper()}\n"
         wx.Yield()
+        launch_async_pluck = False
+        launch_async_mod_updates = False
         if device.rooted:
             message += f"    Device Rooted with:              {device.su_version}\n"
             message += f"    SU Version:                      {device.root_version}\n"
@@ -3493,7 +3537,7 @@ class PixelFlasher(wx.Frame):
                 modules = device.apatch_modules_summary
                 message += f"{modules}"
                 wx.Yield()
-            elif "kernelsu" in device.su_version.lower():
+            elif "kernelsu" in device.su_version.lower() or "sukisu" in device.su_version.lower():
                 k_version = device.ksu_version
                 message += f"      KSUd Version:                  {k_version}\n"
                 message += "      KSUd Modules:\n"
@@ -3513,43 +3557,33 @@ class PixelFlasher(wx.Frame):
             if "lsposed" in modules.lower():
                 message += "      LSPosed Modules:\n"
                 message += f"{device.lsposed_modules_summary}"
-            metadata = device.get_bootloader_metadata()
-            if metadata is None:
-                message += "    Bootloader metadata is unavailable for this device.\n"
+            # Bootloader metadata: print inline if already cached, else gather asynchronously
+            cached_bl_meta = getattr(device, '_bootloader_metadata', None)
+            if cached_bl_meta is not None:
+                message += device.format_bootloader_metadata(cached_bl_meta)
+            elif device.architecture in ('arm64-v8a', 'aarch64') and device.has_bootloader_metadata_partitions():
+                message += "    Bootloader metadata:             Loading in background ...\n"
+                launch_async_pluck = True
             else:
-                for group_name, group in (
-                    ('AVB properties', metadata.avb_props),
-                    ('Bootloader image AR', metadata.bootloader_image_ar),
-                    ('Bootloader versions', metadata.bootloader_versions),
-                ):
-                    message += f"    {group_name}:\n"
-                    if not group:
-                        message += "      (none)\n"
-                        continue
-                    for partition, values in group.items():
-                        message += f"      {partition}:\n"
-                        if isinstance(values, dict):
-                            if not values:
-                                message += "        (no values)\n"
-                            for key, value in values.items():
-                                message += f"        {key}={value}\n"
-                        else:
-                            message += f"        {values}\n"
-                message += "    Slot comparison:\n"
-                for name, result in metadata.slot_comparison.items():
-                    message += f"      {name:<22}: {result or 'Unavailable'}\n"
-            # Check for rooting apps
-            result = device.get_rooting_app_packages_info()
+                message += "    Bootloader metadata is unavailable for this device.\n"
+
+            # Check if module updates should be fetched asynchronously
+            if getattr(self.config, 'check_module_updates', False) and not getattr(device, '_module_updates_checked', False):
+                active_mods = device.get_active_root_modules()
+                if any(getattr(m, 'updateJson', '') for m in active_mods):
+                    launch_async_mod_updates = True
+
+            # Check for rooting apps (reuses upfront result)
+            result = rooting_apps_info if rooting_apps_info is not None else device.get_rooting_app_packages_info()
             message += "    Rooting app packages info:\n"
-            # debug(json.dumps(result, indent=2))
             for _key, _info in (result or {}).items():
                 _name = _info.get('name') or _info.get('app_name') or _info.get('package', '')
                 if _info.get('installed'):
-                    _version_versionCode = f"{_info.get('version', '')}:{_info.get('versionCode', '')}"
+                    _vc = _info.get('version_code', '') or _info.get('versionCode', '')
+                    _version_versionCode = f"{_info.get('version', '')}:{_vc}"
                     message += f"      {_key:<15} {_name:<20} {_version_versionCode:<16} [{_info.get('package', '')}]\n"
                 else:
                     message += f"      {_key:<15} Not Installed                         [{_info.get('package', '')}]\n"
-            # message += "\n"
             # Check for battery details
             _battery_details = device.get_battery_details()
             if _battery_details:
@@ -3565,6 +3599,61 @@ class PixelFlasher(wx.Frame):
         end = time.time()
         print(f"Device Load time: {math.ceil(end - start)} seconds")
         wx.Yield()
+
+        # Launch async background tasks (non-interlacing via emit_or_defer_console)
+        if launch_async_pluck:
+            dev_label = device.display_model or device.hardware or device.id
+            def _on_bl_meta_done(metadata, _dev_id=device.id, _dev_label=dev_label, _gen=generation):
+                title = f"Bootloader Metadata ({_dev_id} - {_dev_label}):"
+                border = "=" * len(title)
+                header = f"\n{border}\n{title}\n{border}\n"
+                body = device.format_bootloader_metadata(metadata)
+                full_msg = header + body
+                emit_or_defer_console(
+                    full_msg,
+                    puml_note=f"note right\n{full_msg}\nend note\n",
+                    device_id=_dev_id,
+                    generation=_gen,
+                )
+            device.start_bootloader_metadata_async(on_complete=_on_bl_meta_done)
+
+        if launch_async_mod_updates:
+            dev_label = device.display_model or device.hardware or device.id
+            def _on_mod_updates_done(summary, _dev_id=device.id, _dev_label=dev_label, _gen=generation):
+                if not summary:
+                    return
+                updates = summary.get('updates') or []
+                errors = summary.get('errors') or []
+                checked = summary.get('checked', 0)
+                if not updates and not errors and checked == 0:
+                    return
+                title = f"Module Update Check ({_dev_id} - {_dev_label}):"
+                border = "=" * len(title)
+                lines = [
+                    "",
+                    border,
+                    title,
+                    border,
+                ]
+                if updates:
+                    for mod in updates:
+                        new_ver = getattr(mod.updateDetails, 'version', '') if mod.updateDetails else ''
+                        new_vc = getattr(mod.updateDetails, 'versionCode', '') if mod.updateDetails else ''
+                        lines.append(f"    ⬆️ {mod.name:<36} {mod.version} ({mod.versionCode}) → {new_ver} ({new_vc}) [Update Available]")
+                else:
+                    lines.append(f"    ✅ All {checked} checked module(s) are up to date.")
+                if errors:
+                    for mod, err_url in errors:
+                        mod_name = getattr(mod, 'name', '') or getattr(mod, 'id', '') or 'Unknown'
+                        lines.append(f"    ⚠️ Could not check updates for {mod_name}: {err_url}")
+                full_msg = '\n'.join(lines) + '\n'
+                emit_or_defer_console(
+                    full_msg,
+                    puml_note=f"note right\n{full_msg}\nend note\n",
+                    device_id=_dev_id,
+                    generation=_gen,
+                )
+            device.start_module_updates_async(on_complete=_on_mod_updates_done)
 
     # -----------------------------------------------
     #                  get_vbmeta
@@ -3700,6 +3789,7 @@ class PixelFlasher(wx.Frame):
     # -----------------------------------------------
     def _select_configured_device(self, is_init=False):
         try:
+            gen = next_selection_generation()
             if self.config.device:
                 count = 0
                 for device in get_phones():
@@ -3708,23 +3798,20 @@ class PixelFlasher(wx.Frame):
                         self.device_choice.Select(count)
                         set_phone_id(device.id)
                         puml(f":Select Device;\n", True)
-                        self._print_device_details(device)
+                        self._print_device_details(device, generation=gen)
                         self.update_google_images_menu(update_icons_only=not is_init)
                     count += 1
             elif self.device_choice.StringSelection:
-                device = self.device_choice.StringSelection
-                # replace multiple spaces with a single space and then split on space
-                id = ' '.join(device.split())
-                id = id.split()
-                id = id[2]
-                self.config.device = id
-                for device in get_phones():
-                    wx.Yield()
-                    if device.id == id:
-                        set_phone_id(device.id)
-                        puml(f":Select Device;\n", True)
-                        self._print_device_details(device)
-                        self.update_google_images_menu(update_icons_only=not is_init)
+                d_id = self._get_selected_device_id()
+                if d_id:
+                    self.config.device = d_id
+                    for device in get_phones():
+                        wx.Yield()
+                        if device.id == d_id:
+                            set_phone_id(device.id)
+                            puml(f":Select Device;\n", True)
+                            self._print_device_details(device, generation=gen)
+                            self.update_google_images_menu(update_icons_only=not is_init)
             else:
                 set_phone_id(None)
                 self.device_label.Label = _("ADB Connected Devices")
@@ -3741,6 +3828,115 @@ class PixelFlasher(wx.Frame):
             traceback.print_exc()
 
     # -----------------------------------------------
+    #             _sync_device_monitor_state
+    # -----------------------------------------------
+    def _sync_device_monitor_state(self):
+        """Start or stop background DeviceMonitor based on settings and SDK availability."""
+        enabled = bool(getattr(self.config, 'auto_detect_devices', True))
+        if enabled and get_sdk_state():
+            if self.device_monitor is None:
+                self.device_monitor = DeviceMonitor(
+                    on_change=lambda added, removed, mode_changed: wx.CallAfter(
+                        self._on_monitor_devices_changed, added, removed, mode_changed
+                    )
+                )
+            if not self.device_monitor.is_running:
+                self.device_monitor.start()
+        elif self.device_monitor is not None and self.device_monitor.is_running:
+            self.device_monitor.stop()
+
+    # -----------------------------------------------
+    #          _on_monitor_devices_changed
+    # -----------------------------------------------
+    def _on_monitor_devices_changed(self, added, removed, mode_changed):
+        """Handle dynamic device attach/detach/mode-change events on the UI thread."""
+        try:
+            if not getattr(self, 'init_complete', False) or is_operation_busy():
+                return
+
+            now_ts = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+            current_selected_id = self.config.device
+            selected_was_removed = False
+            selected_changed_mode = False
+
+            log_lines = []
+            for dev in removed:
+                label = dev.display_model or dev.hardware or dev.id
+                log_lines.append(f"➖ {now_ts} Device disconnected: {dev.id} - {label} ({dev.true_mode})")
+                if current_selected_id and dev.id == current_selected_id:
+                    selected_was_removed = True
+                    self._last_disconnected_selected_id = dev.id
+                    self.config.device = None
+                    set_phone_id(None)
+                    next_selection_generation()
+
+            for dev in added:
+                label = dev.display_model or dev.hardware or dev.id
+                log_lines.append(f"➕ {now_ts} Device connected: {dev.id} - {label} ({dev.true_mode})")
+
+            mode_changed_ids = set()
+            for old_mode, dev in mode_changed:
+                label = dev.display_model or dev.hardware or dev.id
+                log_lines.append(f"🔄 {now_ts} Device mode changed: {dev.id} - {label} ({old_mode} → {dev.true_mode})")
+                mode_changed_ids.add(dev.id)
+                if current_selected_id and dev.id == current_selected_id:
+                    selected_changed_mode = True
+
+            if log_lines:
+                emit_or_defer_console("\n" + "\n".join(log_lines))
+
+            # Rebuild dropdown and Devices menu from updated global phones list
+            self._set_device_choice_items()
+            self._build_devices_menu()
+
+            # Check if a previously selected device that disconnected (e.g. reboot) just came back
+            auto_reselect_id = None
+            if not self.config.device and self._last_disconnected_selected_id:
+                incoming_ids = {d.id for d in added} | mode_changed_ids
+                if self._last_disconnected_selected_id in incoming_ids:
+                    auto_reselect_id = self._last_disconnected_selected_id
+                    self._last_disconnected_selected_id = None
+
+            if selected_changed_mode and current_selected_id:
+                # Re-select and run full mode-appropriate data grab (ADB bundle or Fastboot getvar all)
+                self._on_spin('start')
+                try:
+                    self.config.device = current_selected_id
+                    self._select_configured_device()
+                finally:
+                    self._on_spin('stop')
+            elif auto_reselect_id:
+                # Automatically restore selection and run full data grab for whatever mode it booted into
+                self._on_spin('start')
+                try:
+                    self.config.device = auto_reselect_id
+                    self._select_configured_device()
+                finally:
+                    self._on_spin('stop')
+            elif self.config.device:
+                # Preserve existing selection silently without interrupting the user
+                restored = False
+                for idx in range(self.device_choice.GetCount()):
+                    if self.device_choice.GetClientData(idx) == self.config.device:
+                        self.device_choice.Select(idx)
+                        restored = True
+                        break
+                if not restored:
+                    self.device_choice.Select(-1)
+                    self.config.device = None
+                    set_phone_id(None)
+                    self.device_label.Label = _("ADB Connected Devices")
+                    self._reflect_slots()
+                    self.update_widget_states()
+            elif selected_was_removed:
+                self.device_choice.Select(-1)
+                self.device_label.Label = _("ADB Connected Devices")
+                self._reflect_slots()
+                self.update_widget_states()
+        except Exception:
+            traceback.print_exc()
+
+    # -----------------------------------------------
     #                  refresh_device
     # -----------------------------------------------
     def refresh_device(self, look_for_device=None):
@@ -3753,26 +3949,24 @@ class PixelFlasher(wx.Frame):
             debug(f"Checking a previous device choice: [{selected_device}]")
             selected_device_id = None
             if selected_device:
-                # selected_device_id = selected_device.split()[2]
-                selected_device_id = self.config.device
+                selected_device_id = self._get_selected_device_id() or self.config.device
                 debug(f"Looking for previously selected device: {selected_device_id}")
-        self.device_choice.Clear()
-        phones = get_phones()
+        self._set_device_choice_items()
         found_device = False
-        for device in phones:
-            if device:
-                device_details = device.get_device_details()
-                self.device_choice.Append(device_details)
-                if selected_device_id and device.id == selected_device_id:
-                    debug(f"Found device: {selected_device_id}, selecting it ...")
-                    found_device = True
-                    self.device_choice.SetStringSelection(device_details)  # Select the matching device ID
-                    self._select_configured_device()
+        for idx in range(self.device_choice.GetCount()):
+            dev_id = self.device_choice.GetClientData(idx)
+            if selected_device_id and dev_id == selected_device_id:
+                debug(f"Found device: {selected_device_id}, selecting it ...")
+                found_device = True
+                self._last_disconnected_selected_id = None
+                self.config.device = selected_device_id
+                self.device_choice.Select(idx)
+                self._select_configured_device()
+                break
         if not found_device:
+            if selected_device_id:
+                self._last_disconnected_selected_id = selected_device_id
             self.clear_device_selection()
-        else:
-            self._reflect_slots()
-            self.update_widget_states()
 
     # -----------------------------------------------
     #                  clear_device_selection
@@ -3780,12 +3974,11 @@ class PixelFlasher(wx.Frame):
     def clear_device_selection(self):
         device_id = self.config.device
         self.config.device = None
+        next_selection_generation()
         selected_index = self.device_choice.GetSelection()
         debug(f"ℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Clearing device selection {self.device_choice.GetStringSelection()} ...")
         if selected_index != wx.NOT_FOUND:
-            items = self.device_choice.GetItems()
-            del items[selected_index]
-            self.device_choice.SetItems(items)
+            self.device_choice.Delete(selected_index)
             self.device_choice.Select(-1)
             set_phone_id(None)
             debug(f"ℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Cleared device selection {self.device_choice.GetStringSelection()}")
@@ -4148,9 +4341,7 @@ class PixelFlasher(wx.Frame):
                 # Set the state of the widget
                 if isinstance(widget, int):
                     # Check if the widget is a toolbar tool ID
-                    tool_id = widget
-                    enable_tool = all(self.evaluate_condition(condition) for condition in conditions)
-                    self.tb.EnableTool(tool_id, enable_tool)
+                    self.tb.EnableTool(widget, enable_widget)
                 elif isinstance(widget, str):
                     # Handle special case for Flash Mode Radio Button Widget
                     if widget.startswith('mode_radio_button'):
@@ -4170,20 +4361,17 @@ class PixelFlasher(wx.Frame):
     def _on_select_device(self, event):
         try:
             self._on_spin('start')
-            choice = event.GetEventObject()
-            device = choice.GetString(choice.GetSelection())
-            # replace multiple spaces with a single space and then split on space
-            d_id = ' '.join(device.split())
+            d_id = self._get_selected_device_id()
             if d_id:
-                d_id = d_id.split()
-                d_id = d_id[2]
+                self._last_disconnected_selected_id = None
+                gen = next_selection_generation()
                 self.config.device = d_id
                 for device in get_phones():
                     wx.YieldIfNeeded()
                     if device.id == d_id:
                         set_phone_id(device.id)
                         self.config.device = device.id
-                        self._print_device_details(device)
+                        self._print_device_details(device, generation=gen)
                         self.update_google_images_menu(update_icons_only=True)
                 self._reflect_slots()
             self.update_widget_states()
@@ -4227,7 +4415,7 @@ class PixelFlasher(wx.Frame):
                 else:
                     connected_devices = get_connected_devices(respect_device_filter=True)
 
-                self.device_choice.SetItems(connected_devices)
+                self._set_device_choice_items(connected_devices)
                 d_list_string = '\n'.join(connected_devices)
                 puml(f"note right\n{d_list_string}\nend note\n")
 
@@ -4291,6 +4479,7 @@ class PixelFlasher(wx.Frame):
                 self.platform_tools_label.SetLabel(_("Android Platform Tools\nVersion %s") % get_sdk_version())
             else:
                 self.platform_tools_label.SetLabel(_("Android Platform Tools"))
+            self._sync_device_monitor_state()
             self.update_widget_states()
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while selecting platform tools")
@@ -4573,7 +4762,7 @@ class PixelFlasher(wx.Frame):
             if metadata:
                 ar_mismatches = [
                     name for name in ('sec_ar', 'nonsec_ar')
-                    if metadata.slot_comparison.get(name) == 'Different'
+                    if (metadata.slot_comparison.get(name) or '').startswith('Different')
                 ]
             if ar_mismatches:
                 mismatch_text = ', '.join(ar_mismatches)
@@ -5266,7 +5455,7 @@ class PixelFlasher(wx.Frame):
             if device:
                 device.disable_magisk_modules()
             time.sleep(5)
-            self.device_choice.SetItems(get_connected_devices())
+            self._set_device_choice_items(get_connected_devices())
             self._select_configured_device()
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error in SOS function")
@@ -7350,7 +7539,9 @@ class PixelFlasher(wx.Frame):
     # -----------------------------------------------
     def update_google_images_menu(self, update_icons_only=False):
         try:
-            if update_icons_only:
+            if not getattr(self, '_google_images_menu_built', False):
+                update_icons_only = False
+            if update_icons_only and isinstance(self.google_images_menu, GoogleImagesMenu):
                 device = get_phone()
                 device_icon = images.star_green_24.GetBitmap()
                 empty_bitmap =wx.NullBitmap
@@ -7369,11 +7560,13 @@ class PixelFlasher(wx.Frame):
                         if current_device in item.GetItemLabelText():
                             item.SetBitmap(device_icon)
             else:
-                self.google_images_menu.reset_menu_id()
+                if isinstance(self.google_images_menu, GoogleImagesMenu):
+                    self.google_images_menu.reset_menu_id()
                 menu_index = self.menuBar.FindMenu(_("&Google Images"))
                 if menu_index is not None and menu_index != -1:
                     self.menuBar.Remove(menu_index)
                     self.google_images_menu = GoogleImagesMenu(self)
+                    self._google_images_menu_built = True
                     self.menuBar.Insert(menu_index, self.google_images_menu, _("&Google Images"))
                 else:
                     print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Couldn't find Google Images Menu")

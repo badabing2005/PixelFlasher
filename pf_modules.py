@@ -158,7 +158,7 @@ def _confirm_slot_partition_mismatch(device, partitions):
         return True
     mismatches = [
         partition for partition in partitions
-        if metadata.slot_comparison.get(partition) == 'Different'
+        if (metadata.slot_comparison.get(partition) or '').startswith('Different')
     ]
     if not mismatches:
         return True
@@ -940,6 +940,8 @@ def get_flash_settings(self):
 def adb_kill_server(self):
     try:
         if get_adb():
+            if getattr(self, 'device_monitor', None) is not None:
+                self.device_monitor.pause_for_adb_kill()
             print("Invoking adb kill-server ...")
             puml(":adb kill-server;\n", True)
             theCmd = f"\"{get_adb()}\" kill-server"
@@ -947,7 +949,11 @@ def adb_kill_server(self):
             if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
                 print("returncode: 0")
                 puml(f":Succeeded;<<#palegreen>>\n")
-                self.device_choice.SetItems(get_connected_devices())
+                connected_devices = get_connected_devices()
+                if hasattr(self, '_set_device_choice_items'):
+                    self._set_device_choice_items(connected_devices)
+                else:
+                    self.device_choice.SetItems(connected_devices)
                 self._select_configured_device()
                 return 0
             else:
@@ -2890,9 +2896,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             app_name = "APatch"
             package_key = 'apatch'
         elif app_type == 'SukiSU':
-            repo_user = 'SukiSU-Ultra'
-            repo_name = 'SukiSU-Ultra'
-            pattern = r'(?i)^SukiSU_.*\.apk$'
+            repo_user = 'SukiSU-Nova'
+            repo_name = 'SukiSU-Nova'
+            pattern = r'(?i)^SukiSU.*\.apk$'
             path_getter = lambda: device.sukisu_path  # type: ignore[union-attr]
             app_name = "SukiSU"
             package_key = 'sukisu'
@@ -2923,7 +2929,8 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         # Check if app is already installed
         app_path = path_getter()
         if app_path:
-            version, version_code = device.get_app_version(package_name)
+            resolved_package = device.sukisu_package if app_type == 'SukiSU' else package_name
+            version, version_code = device.get_app_version(resolved_package)
             return True, app_path, None, version, version_code
 
         # Fetch the latest release to discover available APK variants (regular + spoofed)
@@ -2938,7 +2945,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 
         # Ask how to provide the app when the configured package is not installed.
         title = f"Select {app_name} Application"
-        message = f"**{app_name} ({package_name}) is not installed.**<br/>\n\n"
+        checked_packages = get_rooting_app_package_candidates(package_key) if app_type == 'SukiSU' else ([package_name] if package_name else [])
+        checked_packages_display = ', '.join(checked_packages) if checked_packages else package_name
+        message = f"**{app_name} ({checked_packages_display}) is not installed.**<br/>\n\n"
         message += f"If you have the {app_name} already installed but PixelFlasher did not detect it, "
         message += "this is probably because the package name is either spoofed or not correctly set, "
         message += "in which case you should cancel out of this dialog and go to Settings and set the App's package name.<br/>\n\n"
@@ -2954,7 +2963,14 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 
         radio_labels = [a['name'] for a in apk_assets]
         single = len(apk_assets) == 1
-        radio_initial_value = 0 if single else 0
+        radio_initial_value = 0
+        if not single and getattr(device, 'architecture', None):
+            arch_lower = device.architecture.lower()
+            for idx, a in enumerate(apk_assets):
+                name_lower = a['name'].lower()
+                if arch_lower in name_lower and 'spoofed' not in name_lower:
+                    radio_initial_value = idx
+                    break
         radio_default_none = False
 
         clean_message = message.replace("<br/>", "")
@@ -3028,6 +3044,8 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 
                 self.config.rooting_app_packages[package_key] = package_name
                 set_rooting_app_packages(self.config.rooting_app_packages)
+                if package_key == 'sukisu':
+                    device._sukisu_package = package_name
                 self.config.save(get_config_file_path())
                 version, version_code = device.get_app_version(package_name)
                 return True, app_path, None, version, version_code
@@ -3079,6 +3097,8 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 
                     self.config.rooting_app_packages[package_key] = package_name
                     set_rooting_app_packages(self.config.rooting_app_packages)
+                    if package_key == 'sukisu':
+                        device._sukisu_package = package_name
                     self.config.save(get_config_file_path())
                     version, version_code = device.get_app_version(package_name)
                     print(f"Installed {sanitized_name} ({package_name}) version {version} ({version_code})")
@@ -3650,15 +3670,11 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             if result == 4:
                 print("⚠️ User cancelled, Aborting ...")
                 return -1, ""
-        elif patch_flavor == 'SukiSU_LKM' and version_code_int < 40000:
-            # as of SukiSU 4.0.0 (version code 40000), zakozako and zakoboot are replaced with ksud and magiskboot
-            ksud_mount = "zakozako"
-            magiskboot = "zakoboot"
         else:
             ksud_mount = "ksud"
             magiskboot = "magiskboot"
-        if patch_flavor == 'SukiSU_LKM' and version_code_int >= 40796:
-            # as of SukiSU 4.1.3 (version code 40796), magiskboot flag is not accepted
+        if patch_flavor == 'SukiSU_LKM' and (device.sukisu_package == 'com.sukisu.nova' or version_code_int >= 40796):
+            # SukiSU Nova (com.sukisu.nova) and SukiSU Ultra >= 4.1.3 (version code 40796) do not accept --magiskboot
             skip_magiskboot = True
         if patch_flavor == 'KernelSU_LKM' and version_code_int >= 32525:
             # as of KernelSU 3.2.5 (version code 32525), magiskboot flag is not accepted
@@ -3680,13 +3696,14 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += f"ARCH={device.architecture}\n"
             data += f"cp {flavor_path} /data/local/tmp/pf.zip\n"
             data += "cd /data/local/tmp\n"
-            data += f"if [ -f\"/data/local/tmp/pf_patch.log\" ]; then\n"
-            data += f"    rm -f \"/data/local/tmp/pf_patch.log\"\n"
+            data += "if [ -f \"/data/local/tmp/pf_patch.log\" ]; then\n"
+            data += "    rm -f \"/data/local/tmp/pf_patch.log\"\n"
             data += "fi\n"
             data += "rm -rf pf || { echo 'ERROR: Failed to remove directory pf'; exit 1; }\n"
             data += "mkdir pf || { echo 'ERROR: Failed to create directory pf'; exit 1; }\n"
             data += "cd pf\n"
             data += "../busybox unzip -o ../pf.zip\n"
+            data += "mkdir -p assets\n"
             data += "cd assets\n"
             data += "for FILE in ../lib/$ARCH/lib*.so; do\n"
             data += r"    NEWNAME=$(echo $FILE | toybox sed -En 's/.*\/lib(.*)\.so/\1/p')"
@@ -3694,14 +3711,30 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += "    echo \"Copying [$FILE] to [$NEWNAME]\"\n"
             data += "    cp $FILE $NEWNAME\n"
             data += "done\n"
-            data += "if [[ ! -f ksud ]]; then\n"
-            data += "    KSUD_SOURCE=$(ls -S ../lib/$ARCH/lib*.so 2>/dev/null | head -n 1)\n"
-            data += "    if [[ -z \"$KSUD_SOURCE\" ]]; then echo 'ERROR: No native libraries found in the selected app'; exit 1; fi\n"
-            data += "    echo \"Copying [$KSUD_SOURCE] to [ksud]\"\n"
-            data += "    cp \"$KSUD_SOURCE\" ksud\n"
-            data += "fi\n"
+            data += f"KSUD_BIN=\"{ksud_mount}\"\n"
+            data += f"MAGISKBOOT_BIN=\"{magiskboot}\"\n"
+            if patch_flavor == 'SukiSU_LKM' and ksud_mount == 'ksud':
+                data += "if [ -f zakozako ]; then\n"
+                data += "    # Legacy SukiSU Ultra (< 4.0.0) bundles zakozako/zakoboot\n"
+                data += "    KSUD_BIN=\"zakozako\"\n"
+                data += "    if [ -f zakoboot ]; then\n"
+                data += "        MAGISKBOOT_BIN=\"zakoboot\"\n"
+                data += "    fi\n"
+                data += "elif [ ! -f \"$KSUD_BIN\" ]; then\n"
+                data += "    KSUD_SOURCE=$(ls -S ../lib/$ARCH/lib*.so 2>/dev/null | head -n 1)\n"
+                data += "    if [ -z \"$KSUD_SOURCE\" ]; then echo 'ERROR: No native libraries found in the selected app'; exit 1; fi\n"
+                data += "    echo \"Copying [$KSUD_SOURCE] to [$KSUD_BIN]\"\n"
+                data += "    cp \"$KSUD_SOURCE\" \"$KSUD_BIN\"\n"
+                data += "fi\n"
+            else:
+                data += "if [ ! -f \"$KSUD_BIN\" ]; then\n"
+                data += "    KSUD_SOURCE=$(ls -S ../lib/$ARCH/lib*.so 2>/dev/null | head -n 1)\n"
+                data += "    if [ -z \"$KSUD_SOURCE\" ]; then echo 'ERROR: No native libraries found in the selected app'; exit 1; fi\n"
+                data += "    echo \"Copying [$KSUD_SOURCE] to [$KSUD_BIN]\"\n"
+                data += "    cp \"$KSUD_SOURCE\" \"$KSUD_BIN\"\n"
+                data += "fi\n"
             data += "chmod 755 *\n"
-            data += f"PATCHING_{VERSION_VAR}=$(/data/local/tmp/pf/assets/{ksud_mount} -V)\n"
+            data += f"PATCHING_{VERSION_VAR}=$(/data/local/tmp/pf/assets/$KSUD_BIN -V)\n"
             data += f"echo \"PATCHING_{VERSION_VAR}: $PATCHING_{VERSION_VAR}\"\n"
 
             data += "echo -------------------------\n"
@@ -3713,9 +3746,22 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 data += "echo \"Overriding KMI ...\"\n"
             data += "NEWEST_FILE1=$(ls -t | head -n 1)\n"
             if skip_magiskboot:
-                data += f"./{ksud_mount} boot-patch -b {self.config.phone_path}/{boot_img} {kmi_override} | tee temp_file\n"
+                data += f"./\"$KSUD_BIN\" boot-patch -b {self.config.phone_path}/{boot_img} {kmi_override} | tee temp_file\n"
             else:
-                data += f"./{ksud_mount} boot-patch -b {self.config.phone_path}/{boot_img} --magiskboot {magiskboot} {kmi_override} | tee temp_file\n"
+                data += "USE_MAGISKBOOT=0\n"
+                data += "if [ -f \"./$MAGISKBOOT_BIN\" ]; then\n"
+                data += "    BOOT_PATCH_HELP=$(./\"$KSUD_BIN\" boot-patch --help 2>&1)\n"
+                data += "    case \"$BOOT_PATCH_HELP\" in\n"
+                data += "        *--magiskboot*)\n"
+                data += "            USE_MAGISKBOOT=1\n"
+                data += "            ;;\n"
+                data += "    esac\n"
+                data += "fi\n"
+                data += "if [ \"$USE_MAGISKBOOT\" -eq 1 ]; then\n"
+                data += f"    ./\"$KSUD_BIN\" boot-patch -b {self.config.phone_path}/{boot_img} --magiskboot \"$MAGISKBOOT_BIN\" {kmi_override} | tee temp_file\n"
+                data += "else\n"
+                data += f"    ./\"$KSUD_BIN\" boot-patch -b {self.config.phone_path}/{boot_img} {kmi_override} | tee temp_file\n"
+                data += "fi\n"
 
             data += "OUTPUT_FILE=$(grep -o '/data/local/tmp/pf/assets/[^ ]*' \"temp_file\" | tail -n 1 | xargs basename)\n"
             data += "echo \"OUTPUT_FILE: [${OUTPUT_FILE}]\"\n"
@@ -3726,17 +3772,17 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += "    echo \"       NEWEST_FILE:    [${NEWEST_FILE2}]\"\n"
             data += "else\n"
             data += "    echo \"Found ${NEWEST_FILE2} continuing ...\"\n"
-            data += f"    if [ -f ./{magiskboot} ]; then\n"
-            data += f"        PATCH_SHA1=$(./{magiskboot} sha1 ${{NEWEST_FILE2}} | cut -c-8)\n"
+            data += "    if [ -f \"./$MAGISKBOOT_BIN\" ]; then\n"
+            data += "        PATCH_SHA1=$(./\"$MAGISKBOOT_BIN\" sha1 \"${NEWEST_FILE2}\" | cut -c-8)\n"
             data += "    elif command -v sha1sum >/dev/null 2>&1; then\n"
-            data += "        PATCH_SHA1=$(sha1sum ${NEWEST_FILE2} | cut -c-8)\n"
+            data += "        PATCH_SHA1=$(sha1sum \"${NEWEST_FILE2}\" | cut -c-8)\n"
             data += "    else\n"
-            data += "        PATCH_SHA1=$(/data/local/tmp/busybox sha1sum ${NEWEST_FILE2} | cut -c-8)\n"
+            data += "        PATCH_SHA1=$(/data/local/tmp/busybox sha1sum \"${NEWEST_FILE2}\" | cut -c-8)\n"
             data += "    fi\n"
             data += "    echo \"PATCH_SHA1:     $PATCH_SHA1\"\n"
             data += f"    PATCH_FILENAME={patch_name}_${{{VERSION_VAR}}}_${{STOCK_SHA1}}_${{PATCH_SHA1}}.img\n"
             data += "    echo \"PATCH_FILENAME: $PATCH_FILENAME\"\n"
-            data += f"    if [ -f\"${{NEWEST_FILE2}}\" ]; then\n"
+            data += "    if [ -f \"${NEWEST_FILE2}\" ]; then\n"
             data += f"        cp \"${{NEWEST_FILE2}}\" \"{self.config.phone_path}/${{PATCH_FILENAME}}\"\n"
             data += "    fi\n"
             data += f"    if [[ -s \"{self.config.phone_path}/${{PATCH_FILENAME}}\" ]]; then\n"

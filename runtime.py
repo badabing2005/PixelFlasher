@@ -84,7 +84,7 @@ from i18n import _, set_language
 import lz4.frame
 import requests
 import wx
-from typing import Any, TYPE_CHECKING, Optional, cast
+from typing import Any, Literal, TYPE_CHECKING, Optional, cast, overload
 if TYPE_CHECKING:
     from config import Config
 from packaging.version import parse
@@ -153,9 +153,19 @@ _config: Any = {}
 _config_file_path = ''
 _unlocked_devices = []
 _window_shown = False
+_console_widget = None
 _puml_enabled = True
 _rooting_app_apks = None
 _selected_boot_partition = None
+_async_console_lock = threading.RLock()
+_operation_busy = False
+_selection_generation = 0
+_deferred_console_queue = []
+_busy_state_listeners = []
+
+ROOTING_APP_PACKAGE_FALLBACKS = {
+    'sukisu': ('com.sukisu.nova', 'com.sukisu.ultra'),
+}
 
 
 # ============================================================================
@@ -254,10 +264,10 @@ class Coords:
 class ModuleUpdate():
     def __init__(self, url):
         self.url = url
-        self.version = None
-        self.versionCode = None
-        self.zipUrl = None
-        self.changelog = None
+        self.version: str | None = None
+        self.versionCode: str | int | None = None
+        self.zipUrl: str | None = None
+        self.changelog: str | None = None
 
 
 # ============================================================================
@@ -380,15 +390,76 @@ def set_console_widget(widget) -> None:
     _console_widget = widget
 
 
+def _is_main_thread() -> bool:
+    return threading.current_thread() is threading.main_thread()
+
+
+# ============================================================================
+#                Function update_stc_horizontal_scrollbar
+# ============================================================================
+def update_stc_horizontal_scrollbar(stc_ctrl) -> None:
+    """Show a wx.stc.StyledTextCtrl horizontal scrollbar only when the longest line
+    exceeds the visible width, accounting for margins and vertical scrollbar width."""
+    if not stc_ctrl:
+        return
+    try:
+        import wx.stc as stc
+        text = stc_ctrl.GetText()
+        if not text:
+            stc_ctrl.SetScrollWidth(1)
+            stc_ctrl.SetUseHorizontalScrollBar(False)
+            stc_ctrl.SetXOffset(0)
+            return
+
+        tab_spaces = ' ' * max(1, stc_ctrl.GetTabWidth())
+        max_line_w = 0
+        for line in text.splitlines():
+            if line:
+                w = stc_ctrl.TextWidth(stc.STC_STYLE_DEFAULT, line.replace('\t', tab_spaces))
+                if w > max_line_w:
+                    max_line_w = w
+
+        # Sum all Scintilla margins (e.g. line numbers) plus internal left/right text padding
+        margins_w = sum(stc_ctrl.GetMarginWidth(i) for i in range(5))
+        margins_w += stc_ctrl.GetMarginLeft() + stc_ctrl.GetMarginRight()
+
+        client_w = stc_ctrl.GetClientSize().GetWidth()
+        total_w = stc_ctrl.GetSize().GetWidth()
+        lines_on_screen = stc_ctrl.LinesOnScreen()
+        needs_vscroll = lines_on_screen > 0 and stc_ctrl.GetLineCount() > lines_on_screen
+        vscroll_w = wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X) if needs_vscroll else 0
+        if vscroll_w < 0:
+            vscroll_w = 0
+
+        # If client_w hasn't already subtracted the vertical scrollbar width, subtract it explicitly
+        if needs_vscroll and (total_w - client_w) < vscroll_w:
+            available_w = client_w - vscroll_w - margins_w
+        else:
+            available_w = client_w - margins_w
+
+        needed_w = max_line_w + 16
+        if available_w > 0 and needed_w > available_w:
+            stc_ctrl.SetScrollWidth(needed_w)
+            stc_ctrl.SetUseHorizontalScrollBar(True)
+        else:
+            stc_ctrl.SetScrollWidth(1)
+            stc_ctrl.SetUseHorizontalScrollBar(False)
+            stc_ctrl.SetXOffset(0)
+    except Exception:
+        pass
+
+
 # ============================================================================
 #                               Function flush_output
 # ============================================================================
 def flush_output():
     global _console_widget
-    if get_window_shown():
+    is_main = _is_main_thread()
+    if get_window_shown() and is_main:
         wx.YieldIfNeeded()
     if _console_widget:
-        sys.stdout.flush()
+        with contextlib.suppress(Exception):
+            sys.stdout.flush()
         def _safe_update(widget):
             try:
                 if widget:
@@ -397,9 +468,186 @@ def flush_output():
                 # Widget may have been destroyed; ignore update errors
                 pass
 
-        wx.CallAfter(_safe_update, _console_widget)
-        if get_window_shown():
+        with contextlib.suppress(Exception):
+            wx.CallAfter(_safe_update, _console_widget)
+        if get_window_shown() and is_main:
             wx.YieldIfNeeded()
+
+
+# ============================================================================
+#                  Function is_operation_busy
+# ============================================================================
+def is_operation_busy() -> bool:
+    with _async_console_lock:
+        return _operation_busy
+
+
+# ============================================================================
+#                  Function register_busy_state_listener
+# ============================================================================
+def register_busy_state_listener(listener) -> None:
+    with _async_console_lock:
+        if listener not in _busy_state_listeners:
+            _busy_state_listeners.append(listener)
+
+
+# ============================================================================
+#                  Function unregister_busy_state_listener
+# ============================================================================
+def unregister_busy_state_listener(listener) -> None:
+    with _async_console_lock:
+        with contextlib.suppress(ValueError):
+            _busy_state_listeners.remove(listener)
+
+
+# ============================================================================
+#                  Function set_operation_busy
+# ============================================================================
+def set_operation_busy(busy: bool) -> None:
+    global _operation_busy
+    should_flush = False
+    listeners = []
+    changed = False
+    with _async_console_lock:
+        was_busy = _operation_busy
+        _operation_busy = bool(busy)
+        changed = (was_busy != _operation_busy)
+        if changed:
+            listeners = list(_busy_state_listeners)
+        if was_busy and not _operation_busy and _deferred_console_queue:
+            should_flush = True
+        elif not _operation_busy and _deferred_console_queue:
+            should_flush = True
+    if should_flush:
+        _schedule_deferred_console_flush()
+    if changed:
+        for listener in listeners:
+            with contextlib.suppress(Exception):
+                listener(_operation_busy)
+
+
+# ============================================================================
+#                  Function next_selection_generation
+# ============================================================================
+def next_selection_generation() -> int:
+    global _selection_generation
+    with _async_console_lock:
+        _selection_generation += 1
+        current_gen = _selection_generation
+        # Drop any queued messages tied to an older device selection
+        if _deferred_console_queue:
+            _deferred_console_queue[:] = [
+                entry for entry in _deferred_console_queue
+                if entry.get('generation') is None or entry.get('generation') == current_gen
+            ]
+        return current_gen
+
+
+# ============================================================================
+#                  Function get_selection_generation
+# ============================================================================
+def get_selection_generation() -> int:
+    with _async_console_lock:
+        return _selection_generation
+
+
+# ============================================================================
+#                  Function _schedule_deferred_console_flush
+# ============================================================================
+def _schedule_deferred_console_flush() -> None:
+    try:
+        app = wx.App.Get()
+    except Exception:
+        app = None
+    if app is None:
+        flush_deferred_console_output()
+        return
+    try:
+        if _is_main_thread():
+            flush_deferred_console_output()
+        else:
+            wx.CallAfter(flush_deferred_console_output)
+    except Exception:
+        flush_deferred_console_output()
+
+
+# ============================================================================
+#                  Function emit_or_defer_console
+# ============================================================================
+def emit_or_defer_console(message: str, puml_note: str | None = None, device_id: str | None = None, generation: int | None = None, callback=None) -> bool:
+    """Queue console output from a background task and emit it only when no operation is active.
+
+    If `generation` is provided and no longer matches the current selection generation,
+    the output is silently discarded so stale background tasks never pollute a newer selection.
+    """
+    should_flush = False
+    with _async_console_lock:
+        if generation is not None and generation != _selection_generation:
+            return False
+        _deferred_console_queue.append({
+            'message': message,
+            'puml_note': puml_note,
+            'device_id': device_id,
+            'generation': generation,
+            'callback': callback,
+        })
+        if not _operation_busy:
+            should_flush = True
+    if should_flush:
+        _schedule_deferred_console_flush()
+    return True
+
+
+# ============================================================================
+#                  Function flush_deferred_console_output
+# ============================================================================
+def flush_deferred_console_output() -> int:
+    """Flush queued async console output on the main thread when no operation is busy."""
+    try:
+        app = wx.App.Get()
+    except Exception:
+        app = None
+    if app is not None:
+        try:
+            if not _is_main_thread():
+                wx.CallAfter(flush_deferred_console_output)
+                return 0
+        except Exception:
+            pass
+
+    entries_to_emit = []
+    with _async_console_lock:
+        if _operation_busy or not _deferred_console_queue:
+            return 0
+        current_gen = _selection_generation
+        current_phone_id = get_phone_id()
+        for entry in _deferred_console_queue:
+            gen = entry.get('generation')
+            if gen is not None and gen != current_gen:
+                continue
+            dev_id = entry.get('device_id')
+            if dev_id is not None and current_phone_id is not None and dev_id != current_phone_id:
+                continue
+            entries_to_emit.append(entry)
+        _deferred_console_queue.clear()
+
+    emitted = 0
+    for entry in entries_to_emit:
+        msg = entry.get('message')
+        if msg:
+            print(msg)
+        puml_note = entry.get('puml_note')
+        if puml_note:
+            with contextlib.suppress(Exception):
+                puml(puml_note)
+        cb = entry.get('callback')
+        if callable(cb):
+            with contextlib.suppress(Exception):
+                cb()
+        emitted += 1
+    if emitted:
+        flush_output()
+    return emitted
 
 
 # ============================================================================
@@ -843,12 +1091,31 @@ def get_rooting_app_package(package_key) -> str:
 
 
 # ============================================================================
+#               Function get_rooting_app_package_candidates
+# ============================================================================
+def get_rooting_app_package_candidates(package_key) -> list[str]:
+    candidates = []
+    configured = get_rooting_app_package(package_key)
+    if configured:
+        candidates.append(configured)
+    for fallback_pkg in ROOTING_APP_PACKAGE_FALLBACKS.get(package_key, ()):
+        if fallback_pkg and fallback_pkg not in candidates:
+            candidates.append(fallback_pkg)
+    return candidates
+
+
+# ============================================================================
 #                     Function set_rooting_app_packages
 # ============================================================================
 def set_rooting_app_packages(packages) -> None:
     global _rooting_app_packages, _rooting_app_apks
     _rooting_app_packages = dict(packages or {})
     _rooting_app_apks = None
+    for phone in _phones or []:
+        if hasattr(phone, '_sukisu_package'):
+            phone._sukisu_package = None
+        if hasattr(phone, '_rooting_app_packages_info'):
+            phone._rooting_app_packages_info = None
 
 
 # ============================================================================
@@ -857,6 +1124,7 @@ def set_rooting_app_packages(packages) -> None:
 def get_rooting_app_package_key(channel):
     if channel.startswith('Magisk'):
         return 'magisk'
+    base_channel = channel.removesuffix(' Spoofed').strip()
     return {
         'KernelSU': 'kernelsu',
         'KernelSU-Next': 'ksu_next',
@@ -864,7 +1132,7 @@ def get_rooting_app_package_key(channel):
         'Wild_KSU': 'wild_ksu',
         'APatch': 'apatch',
         'APatch Next': 'apatch_next'
-    }.get(channel)
+    }.get(base_channel)
 
 
 # ============================================================================
@@ -1345,7 +1613,7 @@ def init_db():
                 _db.execute("ALTER TABLE BOOT ADD COLUMN is_init_boot INTEGER;")
             if 'patch_source_sha1' not in column_names:
                 # Add the patch_source_sha1 column to the BOOT table
-                _db.execute("ALTER TABLE BOOT ADD COLUMN patch_source_sha1 INTEGER;")
+                _db.execute("ALTER TABLE BOOT ADD COLUMN patch_source_sha1 TEXT;")
 
             # Check if the full_ota column already exists in the PACKAGE table
             # Added in version 5.8
@@ -1541,9 +1809,23 @@ def save_devices_json(devices_data):
 
 
 # ============================================================================
+#                  Function format_device_model_display
+# ============================================================================
+def format_device_model_display(model='', hardware='') -> str:
+    """Format human-friendly device model + codename string, e.g. 'Pixel 7 Pro (cheetah)'."""
+    model_str = (model or '').strip()
+    hw_str = (hardware or '').strip()
+    if model_str and hw_str:
+        if model_str.lower() == hw_str.lower() or f"({hw_str.lower()})" in model_str.lower():
+            return model_str
+        return f"{model_str} ({hw_str})"
+    return model_str or hw_str or ''
+
+
+# ============================================================================
 #                    Function add_or_update_device
 # ============================================================================
-def add_or_update_device(device_id, device_name='', hardware='', connected=True):
+def add_or_update_device(device_id, device_name='', hardware='', connected=True, model=''):
     try:
         devices = load_devices_json()
         now = datetime.now().isoformat()
@@ -1552,14 +1834,16 @@ def add_or_update_device(device_id, device_name='', hardware='', connected=True)
             # New device - add with enabled=True by default
             devices[device_id] = {
                 'enabled': True,
-                'device_name': device_name,
+                'device_name': device_name or format_device_model_display(model, hardware) or hardware,
                 'hardware': hardware,
+                'model': model,
                 'custom_label': '',  # Empty by default, user can set via Manage Devices
                 'first_detected': now,
                 'last_seen': now,
                 'connected': connected
             }
-            print(f"New device detected and added to devices.json: {device_id} ({device_name})")
+            label_info = format_device_model_display(model, hardware) or device_name
+            print(f"New device detected and added to devices.json: {device_id} ({label_info})")
         else:
             # Update existing device
             devices[device_id]['last_seen'] = now
@@ -1568,6 +1852,8 @@ def add_or_update_device(device_id, device_name='', hardware='', connected=True)
                 devices[device_id]['device_name'] = device_name
             if hardware:
                 devices[device_id]['hardware'] = hardware
+            if model:
+                devices[device_id]['model'] = model
 
         save_devices_json(devices)
         return True
@@ -1577,11 +1863,72 @@ def add_or_update_device(device_id, device_name='', hardware='', connected=True)
 
 
 # ============================================================================
+#                    Function sync_scanned_devices
+# ============================================================================
+def sync_scanned_devices(detected_devices: dict) -> list:
+    """Batch-sync all detected devices and connection flags to devices.json in one load+save.
+
+    Args:
+        detected_devices: Mapping of device_id -> dict with optional keys:
+            'device_name', 'hardware', 'model'.
+
+    Returns:
+        List of (device_id, label) tuples for newly added devices.
+    """
+    newly_added = []
+    try:
+        devices = dict(load_devices_json() or {})
+        now = datetime.now().isoformat()
+        detected_ids = set(detected_devices.keys())
+
+        for device_id, info in detected_devices.items():
+            info = info or {}
+            hardware = (info.get('hardware') or '').strip()
+            model = (info.get('model') or '').strip()
+            device_name = (info.get('device_name') or '').strip() or format_device_model_display(model, hardware) or hardware
+
+            if device_id not in devices:
+                devices[device_id] = {
+                    'enabled': True,
+                    'device_name': device_name,
+                    'hardware': hardware,
+                    'model': model,
+                    'custom_label': '',
+                    'first_detected': now,
+                    'last_seen': now,
+                    'connected': True
+                }
+                newly_added.append((device_id, device_name))
+            else:
+                entry = devices[device_id]
+                entry['last_seen'] = now
+                entry['connected'] = True
+                if device_name:
+                    entry['device_name'] = device_name
+                if hardware:
+                    entry['hardware'] = hardware
+                if model:
+                    entry['model'] = model
+
+        for device_id in devices:
+            if device_id not in detected_ids:
+                devices[device_id]['connected'] = False
+
+        save_devices_json(devices)
+        for device_id, label in newly_added:
+            print(f"New device detected and added to devices.json: {device_id} ({label})")
+    except Exception as e:
+        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error syncing scanned devices: {e}")
+    return newly_added
+
+
+# ============================================================================
 #                     Function is_device_enabled
 # ============================================================================
-def is_device_enabled(device_id):
+def is_device_enabled(device_id, devices=None):
     try:
-        devices = load_devices_json()
+        if devices is None:
+            devices = load_devices_json()
         if device_id in devices:
             return devices[device_id].get('enabled', True)
         # If device not in file, it's considered enabled (will be added as enabled)
@@ -1611,30 +1958,36 @@ def toggle_device_enabled(device_id):
 # ============================================================================
 #                     Function get_device_display_name
 # ============================================================================
-def get_device_display_name(device_id, device_info=None):
-    # Get display name for a device. Format: device_id : custom_label or device_id : hardware
-    # Priority: custom_label > hardware > device_name > device_id
+def get_device_display_name(device_id, device_info=None, devices=None):
+    # Get display name for a device. Format: device_id : custom_label or device_id : Model (codename)
+    # Priority: custom_label > Model (codename) > hardware > device_name > device_id
     try:
-        devices = load_devices_json()
+        if devices is None:
+            devices = load_devices_json()
         if device_id in devices:
+            entry = devices[device_id]
             # Priority 1: custom_label (user-defined)
-            custom_label = devices[device_id].get('custom_label', '')
+            custom_label = entry.get('custom_label', '')
             if custom_label:
                 return f"{device_id} : {custom_label}"
 
-            # Priority 2: hardware
-            hardware = devices[device_id].get('hardware', '')
-            if hardware:
-                return f"{device_id} : {hardware}"
+            # Priority 2: Model + codename (hardware)
+            model = entry.get('model', '')
+            hardware = entry.get('hardware', '')
+            formatted = format_device_model_display(model, hardware)
+            if formatted:
+                return f"{device_id} : {formatted}"
 
             # Priority 3: device_name
-            device_name = devices[device_id].get('device_name', '')
+            device_name = entry.get('device_name', '')
             if device_name:
                 return f"{device_id} : {device_name}"
 
         # Fallback to device_info if provided
-        if device_info and hasattr(device_info, 'hardware'):
-            return f"{device_id} : {device_info.hardware}"
+        if device_info:
+            display = getattr(device_info, 'display_model', '') or getattr(device_info, 'hardware', '')
+            if display:
+                return f"{device_id} : {display}"
         return device_id
     except Exception:
         return device_id
@@ -2842,6 +3195,140 @@ def _parse_bootloader_ar_output(result):
 
 
 # ============================================================================
+#                  Function lookup_boot_image_by_sha1
+# ============================================================================
+def lookup_boot_image_by_sha1(sha1_map: dict[str, str]) -> dict[str, dict]:
+    """Look up partition SHA1 hashes in PixelFlasher's SQLite database (thread-safe).
+
+    Args:
+        sha1_map: Mapping of partition_name -> 40-char lowercase hex sha1.
+
+    Returns:
+        Mapping of partition_name -> match metadata dict (if matched in DB).
+    """
+    if not sha1_map:
+        return {}
+    config_path = get_sys_config_path()
+    if not config_path:
+        return {}
+    db_path = os.path.join(config_path, get_pf_db())
+    if not os.path.exists(db_path):
+        return {}
+
+    matches: dict[str, dict] = {}
+    unique_hashes = {h.lower() for h in sha1_map.values() if h}
+    if not unique_hashes:
+        return {}
+
+    try:
+        with contextlib.closing(sl.connect(db_path, timeout=5)) as conn:
+            conn.row_factory = sl.Row
+            placeholders = ','.join('?' for _ in unique_hashes)
+            params = tuple(unique_hashes)
+
+            # 1. Direct match on BOOT.boot_hash
+            direct_rows = conn.execute(
+                f"""
+                SELECT
+                    BOOT.boot_hash AS boot_hash,
+                    BOOT.file_path AS boot_file_path,
+                    BOOT.is_patched AS is_patched,
+                    BOOT.patch_method AS patch_method,
+                    BOOT.magisk_version AS magisk_version,
+                    BOOT.hardware AS hardware,
+                    BOOT.patch_source_sha1 AS patch_source_sha1,
+                    PACKAGE.package_sig AS package_sig,
+                    PACKAGE.file_path AS package_file_path
+                FROM BOOT
+                LEFT JOIN PACKAGE_BOOT ON BOOT.id = PACKAGE_BOOT.boot_id
+                LEFT JOIN PACKAGE ON PACKAGE.id = PACKAGE_BOOT.package_id
+                WHERE LOWER(BOOT.boot_hash) IN ({placeholders})
+                ORDER BY BOOT.epoch DESC, PACKAGE.epoch DESC
+                """,
+                params,
+            ).fetchall()
+
+            by_boot_hash: dict[str, dict] = {}
+            for row in direct_rows:
+                bh = (row['boot_hash'] or '').lower()
+                if not bh:
+                    continue
+                if bh not in by_boot_hash:
+                    raw_src = row['patch_source_sha1']
+                    patch_src = raw_src.strip().lower() if isinstance(raw_src, str) else ''
+                    by_boot_hash[bh] = {
+                        'match_type': 'boot_hash',
+                        'boot_hash': bh,
+                        'file_path': row['boot_file_path'] or '',
+                        'file_name': os.path.basename(row['boot_file_path']) if row['boot_file_path'] else '',
+                        'is_patched': bool(row['is_patched']),
+                        'patch_method': row['patch_method'] or '',
+                        'magisk_version': str(row['magisk_version'] or ''),
+                        'hardware': row['hardware'] or '',
+                        'patch_source_sha1': patch_src,
+                        'package_sigs': [],
+                    }
+                pkg_sig = row['package_sig'] or ''
+                if pkg_sig and pkg_sig not in by_boot_hash[bh]['package_sigs']:
+                    by_boot_hash[bh]['package_sigs'].append(pkg_sig)
+
+            # 2. Fallback match on BOOT.patch_source_sha1 (identifies a stock partition used as patch source)
+            unmatched_hashes = unique_hashes - set(by_boot_hash.keys())
+            by_source_hash: dict[str, dict] = {}
+            if unmatched_hashes:
+                src_rows = conn.execute(
+                    """
+                    SELECT
+                        BOOT.patch_source_sha1 AS patch_source_sha1,
+                        BOOT.file_path AS boot_file_path,
+                        BOOT.hardware AS hardware,
+                        PACKAGE.package_sig AS package_sig
+                    FROM BOOT
+                    LEFT JOIN PACKAGE_BOOT ON BOOT.id = PACKAGE_BOOT.boot_id
+                    LEFT JOIN PACKAGE ON PACKAGE.id = PACKAGE_BOOT.package_id
+                    WHERE BOOT.patch_source_sha1 IS NOT NULL AND BOOT.patch_source_sha1 != ''
+                    ORDER BY BOOT.epoch DESC, PACKAGE.epoch DESC
+                    """
+                ).fetchall()
+                for row in src_rows:
+                    raw_src = row['patch_source_sha1']
+                    if not isinstance(raw_src, str):
+                        continue
+                    sh = raw_src.strip().lower()
+                    if sh not in unmatched_hashes:
+                        continue
+                    if sh not in by_source_hash:
+                        by_source_hash[sh] = {
+                            'match_type': 'patch_source_sha1',
+                            'boot_hash': sh,
+                            'file_path': '',
+                            'file_name': '',
+                            'is_patched': False,
+                            'patch_method': '',
+                            'magisk_version': '',
+                            'hardware': row['hardware'] or '',
+                            'patch_source_sha1': '',
+                            'package_sigs': [],
+                        }
+                    pkg_sig = row['package_sig'] or ''
+                    if pkg_sig and pkg_sig not in by_source_hash[sh]['package_sigs']:
+                        by_source_hash[sh]['package_sigs'].append(pkg_sig)
+
+            for partition, digest in sha1_map.items():
+                if not digest:
+                    continue
+                d_low = digest.lower()
+                if d_low in by_boot_hash:
+                    matches[partition] = dict(by_boot_hash[d_low])
+                elif d_low in by_source_hash:
+                    matches[partition] = dict(by_source_hash[d_low])
+    except Exception:
+        pass
+
+    return matches
+
+
+# ============================================================================
 #                     Function is_erofs_image
 # ============================================================================
 def is_erofs_image(img_file_path) -> bool:
@@ -3741,8 +4228,9 @@ def sanitize_file(filename) -> str:
             data = re.sub(r'(fastboot(.exe)?\"? -s\s+)(\w+)', r'\1REDACTED', data, flags=re.IGNORECASE)
             data = re.sub(r'(adb(.exe)?\"? -s\s+)(\w+)', r'\1REDACTED', data, flags=re.IGNORECASE)
             data = re.sub(r'(\S\  \((?:adb|f\.b|rec|sid)\)   )(.+?)(\s+.*)', r'\1REDACTED\3', data, flags=re.IGNORECASE)
-            data = re.sub(r'(?<=List of devices attached\n)((?:\S+\s+device\n)+)', lambda m: re.sub(r'(\S+)(\s+device)', r'REDACTED\2', m.group(0)), data, flags=re.MULTILINE)
-            data = re.sub(r'(?<=debug: fastboot devices:\n)((?:\S+\s+fastboot\n)+)', lambda m: re.sub(r'(\S+)(\s+fastboot)', r'REDACTED\2', m.group(0)), data, flags=re.MULTILINE)
+            data = re.sub(r'(?<=List of devices attached\n)((?:\S+[ \t]+(?:device|recovery|sideload|rescue|unauthorized|offline)[^\n]*\n)+)', lambda m: re.sub(r'^(\S+)([ \t]+(?:device|recovery|sideload|rescue|unauthorized|offline)\b)', r'REDACTED\2', m.group(0), flags=re.MULTILINE), data, flags=re.MULTILINE)
+            data = re.sub(r'(?<=Stdout: )(\S+)([ \t]+fastboot\b)', r'REDACTED\2', data)
+            data = re.sub(r'^(\S+)(\tfastboot\b|[ ]{2,}fastboot\b)', r'REDACTED\2', data, flags=re.MULTILINE)
             with open(filename, "wt", encoding='ISO-8859-1', errors="replace") as fin:
                 fin.write(data)
     except Exception as e:
@@ -3873,23 +4361,45 @@ def get_size_from_url(url):
 # ============================================================================
 #                               Function check_module_update
 # ============================================================================
-def check_module_update(url):
+def _http_get_quiet(url, headers=None, timeout=8):
+    """Quiet, thread-safe GET with SSL verification fallback (no stdout prints or wx calls)."""
+    try:
+        return requests.get(url, headers=headers or {}, timeout=timeout)
+    except requests.exceptions.SSLError:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+                return requests.get(url, headers=headers or {}, timeout=timeout, verify=False)
+        except Exception:
+            return 'ERROR'
+    except Exception:
+        return 'ERROR'
+
+
+def check_module_update(url, interactive=True, quiet=False, timeout=8, skiplist_urls=None):
     try:
         skiplist = get_skip_urls_file_path()
-        if os.path.exists(skiplist):
-            with open(skiplist, 'r', encoding='ISO-8859-1', errors="replace") as f:
-                skiplist_urls = f.read().splitlines()
-                if url in skiplist_urls:
-                    print(f"\nℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Skipping update check for {url}")
-                    return None
-        payload={}
+        if skiplist_urls is None:
+            skiplist_urls = set()
+            if os.path.exists(skiplist):
+                with open(skiplist, 'r', encoding='ISO-8859-1', errors="replace") as f:
+                    skiplist_urls = set(f.read().splitlines())
+        if url in skiplist_urls:
+            if not quiet:
+                print(f"\nℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Skipping update check for {url}")
+            return None
+        payload = {}
         headers = {
             'Content-Type': "application/json"
         }
-        response = request_with_fallback(method='GET', url=url, headers=headers, data=payload)
+        if quiet:
+            response = _http_get_quiet(url, headers=headers, timeout=timeout)
+        else:
+            response = request_with_fallback(method='GET', url=url, headers=headers, data=payload)
         if response != 'ERROR':
             if response.status_code == 404:
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Module update not found for URL: {url}")
+                if not quiet:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Module update not found for URL: {url}")
                 return None
             with contextlib.suppress(Exception):
                 data = response.json()
@@ -3897,28 +4407,103 @@ def check_module_update(url):
                 setattr(mu, 'version', data['version'])
                 setattr(mu, 'versionCode', data['versionCode'])
                 setattr(mu, 'zipUrl', data['zipUrl'])
-                setattr(mu, 'changelog', data['changelog'])
-                headers = {}
-                response = request_with_fallback(method='GET', url=mu.changelog, headers=headers, data=payload)
-                if isinstance(response, str):
-                    return mu
-                setattr(mu, 'changelog', response.text)
+                setattr(mu, 'changelog', data.get('changelog', ''))
+                if mu.changelog:
+                    cl_resp = _http_get_quiet(mu.changelog, headers={}, timeout=timeout) if quiet else request_with_fallback(method='GET', url=mu.changelog, headers={}, data=payload)
+                    if not isinstance(cl_resp, str):
+                        setattr(mu, 'changelog', cl_resp.text)
                 return mu
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Module update URL has issues, inform the module author: {url}")
-            dlg = wx.MessageDialog(None, _("Module update URL has issues, inform the module author: %s\nDo you want to skip checking updates for this module?") % url, _("Error"), wx.YES_NO | wx.ICON_ERROR)
-            result = dlg.ShowModal()
-            if result == wx.ID_YES:
-                # add url to a list of failed urls
-                with open(skiplist, 'a') as f:
-                    f.write(url + '\n')
-                print(f"\nℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Added {url} to update check skip list.")
-                return None
-            else:
-                return None
-    except Exception as e:
-        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during getUpdateDetails url: {url} processing")
-        traceback.print_exc()
+            if not quiet:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Module update URL has issues, inform the module author: {url}")
+            can_prompt = interactive and _is_main_thread()
+            if can_prompt:
+                dlg = wx.MessageDialog(None, _("Module update URL has issues, inform the module author: %s\nDo you want to skip checking updates for this module?") % url, _("Error"), wx.YES_NO | wx.ICON_ERROR)
+                result = dlg.ShowModal()
+                if result == wx.ID_YES:
+                    # add url to a list of failed urls
+                    with open(skiplist, 'a') as f:
+                        f.write(url + '\n')
+                    print(f"\nℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Added {url} to update check skip list.")
+            return None
         return None
+    except Exception as e:
+        if not quiet:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during getUpdateDetails url: {url} processing")
+            traceback.print_exc()
+        return None
+
+
+# ============================================================================
+#                    Function check_modules_updates_parallel
+# ============================================================================
+def check_modules_updates_parallel(modules, max_workers=6, interactive=False, quiet=True, timeout=8) -> dict:
+    """Check updateJson endpoints for a list of module objects in parallel.
+
+    Mutates each module's `updateDetails` and `updateAvailable` in place and returns
+    a summary dict with keys: 'checked', 'updates', 'skipped', 'errors'.
+    """
+    summary = {
+        'checked': 0,
+        'updates': [],
+        'skipped': [],
+        'errors': [],
+    }
+    if not modules:
+        return summary
+
+    skiplist_urls = set()
+    with contextlib.suppress(Exception):
+        skiplist = get_skip_urls_file_path()
+        if skiplist and os.path.exists(skiplist):
+            with open(skiplist, 'r', encoding='ISO-8859-1', errors="replace") as f:
+                skiplist_urls = set(f.read().splitlines())
+
+    targets = []
+    for m in modules:
+        url = getattr(m, 'updateJson', '') or ''
+        if not url:
+            continue
+        if url in skiplist_urls:
+            summary['skipped'].append((m, url))
+            continue
+        targets.append(m)
+
+    if not targets:
+        return summary
+
+    def _check_one(module):
+        url = module.updateJson
+        details = check_module_update(
+            url,
+            interactive=interactive,
+            quiet=quiet,
+            timeout=timeout,
+            skiplist_urls=skiplist_urls,
+        )
+        return module, details
+
+    workers = max(1, min(len(targets), max_workers))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(_check_one, m) for m in targets]
+        for future in concurrent.futures.as_completed(futures):
+            try:
+                module, details = future.result()
+                summary['checked'] += 1
+                setattr(module, 'updateDetails', details)
+                setattr(module, 'updateAvailable', False)
+                if details is None:
+                    setattr(module, 'updateIssue', True)
+                    summary['errors'].append((module, module.updateJson))
+                else:
+                    setattr(module, 'updateIssue', False)
+                    with contextlib.suppress(Exception):
+                        if module.versionCode and details.versionCode and int(details.versionCode) > int(module.versionCode):
+                            module.updateAvailable = True
+                            summary['updates'].append(module)
+            except Exception as e:
+                summary['errors'].append((None, str(e)))
+
+    return summary
 
 
 # ============================================================================
@@ -11326,8 +11911,10 @@ def get_rooting_app_apks() -> list | None:
             ]
             for i in mlist:
                 wx.Yield()
-                apk = get_rooting_app_details(i)
-                if apk:
+                apk = get_rooting_app_details(i, include_variants=True)
+                if isinstance(apk, list):
+                    apks.extend(apk)
+                elif apk:
                     apks.append(apk)
             _rooting_app_apks = apks
         except Exception as e:
@@ -11338,9 +11925,83 @@ def get_rooting_app_apks() -> list | None:
 
 
 # ============================================================================
+#                       Function _build_gh_rooting_app_apks
+# ============================================================================
+def _build_gh_rooting_app_apks(
+    channel: str,
+    release: dict,
+    asset_name_pattern: str,
+    package_name: str,
+    match_arch: bool = False,
+) -> list[MagiskApk]:
+    release_version = release.get('tag_name')
+    release_notes = release.get('body')
+    if release_notes is None:
+        release_notes = "No release notes available"
+
+    pattern = re.compile(asset_name_pattern, re.IGNORECASE)
+    matching_assets = [a for a in release.get('assets', []) if pattern.match(a.get('name', ''))]
+    if not matching_assets:
+        return []
+
+    regular_assets = [a for a in matching_assets if 'spoofed' not in a.get('name', '').lower()]
+    spoofed_assets = [a for a in matching_assets if 'spoofed' in a.get('name', '').lower()]
+
+    device = get_phone() if match_arch else None
+    device_arch = getattr(device, 'architecture', None) if device else None
+
+    def _pick_asset(candidates: list[dict]) -> dict | None:
+        if not candidates:
+            return None
+        if match_arch:
+            if device_arch:
+                arch_lower = device_arch.lower()
+                for asset in candidates:
+                    if arch_lower in asset.get('name', '').lower():
+                        return asset
+            for asset in candidates:
+                if 'arm64-v8a' in asset.get('name', '').lower():
+                    return asset
+        return candidates[0]
+
+    variants: list[MagiskApk] = []
+    for variant_channel, group_assets, is_spoofed in (
+        (channel, regular_assets, False),
+        (f"{channel} Spoofed", spoofed_assets, True),
+    ):
+        asset = _pick_asset(group_assets)
+        if not asset:
+            continue
+        release_url = asset.get('browser_download_url')
+        if not release_url:
+            continue
+        match = re.search(r'_([0-9]+)-', release_url)
+        if match:
+            release_versionCode = match.group(1)
+        elif release_version:
+            release_versionCode = release_version
+        else:
+            release_versionCode = 0
+        ma = MagiskApk(variant_channel)
+        setattr(ma, 'version', release_version)
+        setattr(ma, 'versionCode', release_versionCode)
+        setattr(ma, 'link', release_url)
+        setattr(ma, 'note_link', "note_link")
+        setattr(ma, 'package', 'spoofed' if is_spoofed else package_name)
+        setattr(ma, 'release_notes', release_notes)
+        variants.append(ma)
+
+    return variants
+
+
+# ============================================================================
 #                               Function get_rooting_app_details
 # ============================================================================
-def get_rooting_app_details(channel) -> MagiskApk | None:
+@overload
+def get_rooting_app_details(channel, include_variants: Literal[False] = False) -> MagiskApk | None: ...
+@overload
+def get_rooting_app_details(channel, include_variants: Literal[True]) -> MagiskApk | list[MagiskApk] | None: ...
+def get_rooting_app_details(channel, include_variants: bool = False) -> MagiskApk | list[MagiskApk] | None:
     ma = MagiskApk(channel)
     if channel == 'Magisk Stable':
         url = "https://raw.githubusercontent.com/topjohnwu/magisk-files/master/stable.json"
@@ -11465,29 +12126,16 @@ def get_rooting_app_details(channel) -> MagiskApk | None:
             # https://github.com/tiann/KernelSU/releases
             release = get_gh_release_object(user='tiann', repo='KernelSU', include_prerelease=False, latest_any=False)
             if release:
-                release_version = release['tag_name']
-                release_notes = release['body']
-                release_url = gh_asset_utility(release_object=release, asset_name_pattern=r'^KernelSU.*\.apk$', download=False)
-                if release_notes is None:
-                    release_version = "No release notes available"
-                if release_url is None:
+                variants = _build_gh_rooting_app_apks(
+                    channel=channel,
+                    release=release,
+                    asset_name_pattern=r'^KernelSU.*\.apk$',
+                    package_name=get_rooting_app_package('kernelsu'),
+                )
+                if not variants:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find KernelSU APK")
                     return
-                match = re.search(r'_([0-9]+)-', release_url)
-                if match:
-                    release_versionCode =  match.group(1)
-                else:
-                    if release_version:
-                        release_versionCode = release_version
-                    else:
-                        release_versionCode = 0
-                setattr(ma, 'version', release_version)
-                setattr(ma, 'versionCode', release_versionCode)
-                setattr(ma, 'link', release_url)
-                setattr(ma, 'note_link', "note_link")
-                setattr(ma, 'package', get_rooting_app_package('kernelsu'))
-                setattr(ma, 'release_notes', release_notes)
-                return ma
+                return variants if include_variants else variants[0]
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find {channel} on GitHub")
                 return
@@ -11501,29 +12149,16 @@ def get_rooting_app_details(channel) -> MagiskApk | None:
             # https://github.com/KernelSU-Next/KernelSU-Next/releases
             release = get_gh_release_object(user='KernelSU-Next', repo='KernelSU-Next', include_prerelease=False, latest_any=False)
             if release:
-                release_version = release['tag_name']
-                release_notes = release['body']
-                release_url = gh_asset_utility(release_object=release, asset_name_pattern=r'(?i)^KernelSU_Next(?!.*spoofed).*\.apk$', download=False)
-                if release_notes is None:
-                    release_version = "No release notes available"
-                if release_url is None:
+                variants = _build_gh_rooting_app_apks(
+                    channel=channel,
+                    release=release,
+                    asset_name_pattern=r'^KernelSU_Next.*\.apk$',
+                    package_name=get_rooting_app_package('ksu_next'),
+                )
+                if not variants:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find KernelSU-Next APK")
                     return
-                match = re.search(r'_([0-9]+)-', release_url)
-                if match:
-                    release_versionCode =  match.group(1)
-                else:
-                    if release_version:
-                        release_versionCode = release_version
-                    else:
-                        release_versionCode = 0
-                setattr(ma, 'version', release_version)
-                setattr(ma, 'versionCode', release_versionCode)
-                setattr(ma, 'link', release_url)
-                setattr(ma, 'note_link', "note_link")
-                setattr(ma, 'package', get_rooting_app_package('ksu_next'))
-                setattr(ma, 'release_notes', release_notes)
-                return ma
+                return variants if include_variants else variants[0]
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find {channel} on GitHub")
                 return
@@ -11534,32 +12169,23 @@ def get_rooting_app_details(channel) -> MagiskApk | None:
 
     elif channel == 'SukiSU':
         try:
-            # https://github.com/SukiSU-Ultra/SukiSU-Ultra/releases
-            release = get_gh_release_object(user='SukiSU-Ultra', repo='SukiSU-Ultra', include_prerelease=False, latest_any=False)
+            # https://github.com/SukiSU-Nova/SukiSU-Nova/releases
+            release = get_gh_release_object(user='SukiSU-Nova', repo='SukiSU-Nova', include_prerelease=False, latest_any=False)
             if release:
-                release_version = release['tag_name']
-                release_notes = release['body']
-                release_url = gh_asset_utility(release_object=release, asset_name_pattern=r'^SukiSU.*\.apk$', download=False)
-                if release_notes is None:
-                    release_version = "No release notes available"
-                if release_url is None:
+                sukisu_pkg = get_rooting_app_package('sukisu')
+                if not sukisu_pkg or sukisu_pkg == 'com.sukisu.ultra':
+                    sukisu_pkg = 'com.sukisu.nova'
+                variants = _build_gh_rooting_app_apks(
+                    channel=channel,
+                    release=release,
+                    asset_name_pattern=r'^SukiSU.*\.apk$',
+                    package_name=sukisu_pkg,
+                    match_arch=True,
+                )
+                if not variants:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find SukiSU APK")
                     return
-                match = re.search(r'_([0-9]+)-', release_url)
-                if match:
-                    release_versionCode =  match.group(1)
-                else:
-                    if release_version:
-                        release_versionCode = release_version
-                    else:
-                        release_versionCode = 0
-                setattr(ma, 'version', release_version)
-                setattr(ma, 'versionCode', release_versionCode)
-                setattr(ma, 'link', release_url)
-                setattr(ma, 'note_link', "note_link")
-                setattr(ma, 'package', get_rooting_app_package('sukisu'))
-                setattr(ma, 'release_notes', release_notes)
-                return ma
+                return variants if include_variants else variants[0]
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find {channel} on GitHub")
                 return
@@ -11573,29 +12199,16 @@ def get_rooting_app_details(channel) -> MagiskApk | None:
             # https://github.com/WildKernels/Wild_KSU/releases
             release = get_gh_release_object(user='WildKernels', repo='Wild_KSU', include_prerelease=False, latest_any=False)
             if release:
-                release_version = release['tag_name']
-                release_notes = release['body']
-                release_url = gh_asset_utility(release_object=release, asset_name_pattern=r'(?i)^Wild_KSU(?!.*spoofed).*\.apk$', download=False)
-                if release_notes is None:
-                    release_version = "No release notes available"
-                if release_url is None:
+                variants = _build_gh_rooting_app_apks(
+                    channel=channel,
+                    release=release,
+                    asset_name_pattern=r'^Wild_KSU.*\.apk$',
+                    package_name=get_rooting_app_package('wild_ksu'),
+                )
+                if not variants:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find Wild_KSU APK")
                     return
-                match = re.search(r'_([0-9]+)-', release_url)
-                if match:
-                    release_versionCode =  match.group(1)
-                else:
-                    if release_version:
-                        release_versionCode = release_version
-                    else:
-                        release_versionCode = 0
-                setattr(ma, 'version', release_version)
-                setattr(ma, 'versionCode', release_versionCode)
-                setattr(ma, 'link', release_url)
-                setattr(ma, 'note_link', "note_link")
-                setattr(ma, 'package', get_rooting_app_package('wild_ksu'))
-                setattr(ma, 'release_notes', release_notes)
-                return ma
+                return variants if include_variants else variants[0]
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not find {channel} on GitHub")
                 return
@@ -12157,6 +12770,63 @@ def remove_xml_comments(source: str, input_type: str = 'content', output_path: O
         with open(output_path, 'w', encoding=encoding, newline='') as fout:
             fout.write(cleaned)
     return cleaned
+
+
+# ============================================================================
+#                               Function run_cmd
+# ============================================================================
+# Direct subprocess execution (shell=False) without spawning cmd.exe / /bin/sh
+# and without touching wx GUI APIs, making it fast and thread-safe.
+@overload
+def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, binary: Literal[False] = False, quiet: bool = True) -> subprocess.CompletedProcess[str]: ...
+
+@overload
+def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, *, binary: Literal[True], quiet: bool = True) -> subprocess.CompletedProcess[bytes]: ...
+
+@overload
+def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, binary: bool = False, quiet: bool = True) -> subprocess.CompletedProcess[Any]: ...
+
+def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, binary: bool = False, quiet: bool = True) -> subprocess.CompletedProcess[Any]:
+    creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if sys.platform == 'win32' else 0
+    try:
+        kwargs = {
+            'args': argv,
+            'shell': False,
+            'stdout': subprocess.PIPE,
+            'stderr': subprocess.PIPE,
+            'env': get_env_variables(),
+            'timeout': timeout,
+            'creationflags': creationflags,
+        }
+        if input_data is not None:
+            kwargs['input'] = input_data
+        if not binary:
+            kwargs['encoding'] = encoding
+            kwargs['errors'] = 'replace'
+        return subprocess.run(**kwargs)
+    except subprocess.TimeoutExpired as e:
+        if not quiet:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Command {argv} timed out after {timeout} seconds")
+            puml(f":Command {argv} timed out;<<#red>>\n", True)
+            puml(f"note right\n{e}\nend note\n")
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=-1,
+            stdout=b'' if binary else '',
+            stderr=b'' if binary else '',
+        )
+    except Exception as e:
+        if not quiet:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while executing run_cmd {argv}")
+            traceback.print_exc()
+            puml(":Encountered an error;<<#red>>\n", True)
+            puml(f"note right\n{e}\nend note\n")
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=-2,
+            stdout=b'' if binary else '',
+            stderr=str(e).encode('utf-8', errors='replace') if binary else str(e),
+        )
 
 
 # ============================================================================

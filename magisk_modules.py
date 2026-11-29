@@ -311,6 +311,8 @@ class MagiskModules(wx.Dialog):
     # -----------------------------------------------
     def PopulateList(self, refresh=False):
         assert self.device is not None
+        if not refresh and hasattr(self.device, 'wait_for_module_updates'):
+            self.device.wait_for_module_updates()
         if "apatch" in self.device.su_version.lower():
             modules = self.device.get_apatch_detailed_modules(refresh)
             self.enable_zygisk_button.Enable(False)

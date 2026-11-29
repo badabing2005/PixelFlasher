@@ -58,7 +58,7 @@ class FileEditor(wx.Dialog):
 
     def create_widgets(self):
         # sourcery skip: merge-duplicate-blocks, merge-else-if-into-elif, remove-pass-elif, remove-redundant-if
-        self.text_ctrl = stc.StyledTextCtrl(self, style=wx.HSCROLL)
+        self.text_ctrl = stc.StyledTextCtrl(self)
         if sys.platform == "win32":
             if self.language == "batch":
                 self.text_ctrl.SetLexer(stc.STC_LEX_BATCH)
@@ -145,16 +145,18 @@ class FileEditor(wx.Dialog):
         self.save_button.Bind(wx.EVT_BUTTON, self.on_save)
         self.cancel_button.Bind(wx.EVT_BUTTON, self.on_cancel)
         self.Bind(wx.EVT_CLOSE, self.on_cancel)
-        # self.Bind(wx.EVT_SIZE, self._on_resize)
+        self.Bind(wx.EVT_SIZE, self._on_resize)
+        self.Bind(wx.EVT_SHOW, self._on_show)
+        self.text_ctrl.Bind(stc.EVT_STC_CHANGE, self._on_text_change)
 
         # fix horizontal scroll bar
         self.text_ctrl.SetWrapMode(stc.STC_WRAP_NONE)
-        self.text_ctrl.SetUseHorizontalScrollBar(True)
-
-        # disable vertical scrolling on mouse wheel
-        self.text_ctrl.SetUseVerticalScrollBar(True)
-        self.text_ctrl.SetScrollWidthTracking(True)
+        self.text_ctrl.SetScrollWidthTracking(False)
         self.text_ctrl.SetScrollWidth(1)
+        self.text_ctrl.SetUseHorizontalScrollBar(False)
+
+        # vertical scrolling
+        self.text_ctrl.SetUseVerticalScrollBar(True)
 
         # center the dialog
         self.CenterOnParent()
@@ -173,6 +175,7 @@ class FileEditor(wx.Dialog):
         with open(self.file_path, 'r', encoding=encoding, errors="strict") as f:
             contents = f.read()
             self.text_ctrl.SetValue(contents)
+        wx.CallAfter(update_stc_horizontal_scrollbar, self.text_ctrl)
 
     def on_open_folder(self, event):
         open_folder(self.Parent, self.file_path, True)
@@ -192,8 +195,16 @@ class FileEditor(wx.Dialog):
     def on_cancel(self, event):
         self.EndModal(wx.ID_CANCEL)
 
+    def _on_text_change(self, event):
+        wx.CallAfter(update_stc_horizontal_scrollbar, self.text_ctrl)
+        event.Skip()
+
+    def _on_show(self, event):
+        if self.IsShown():
+            wx.CallAfter(update_stc_horizontal_scrollbar, self.text_ctrl)
+        event.Skip()
+
     def _on_resize(self, event):
-        width = self.Rect.Width
-        height = self.Rect.Height
-        print(f"width: {width}\nheight: {height}")
+        self.Layout()
+        wx.CallAfter(update_stc_horizontal_scrollbar, self.text_ctrl)
         event.Skip(True)

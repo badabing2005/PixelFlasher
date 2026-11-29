@@ -144,7 +144,9 @@ class PifManager(wx.Dialog):
         font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
         self.active_pif_stc.StyleSetFont(stc.STC_STYLE_DEFAULT, font)
         self.active_pif_stc.SetWrapMode(stc.STC_WRAP_NONE)
-        self.active_pif_stc.SetUseHorizontalScrollBar(True)
+        self.active_pif_stc.SetScrollWidthTracking(False)
+        self.active_pif_stc.SetScrollWidth(1)
+        self.active_pif_stc.SetUseHorizontalScrollBar(False)
         self.active_pif_stc.SetTabWidth(4)
         self.active_pif_stc.SetIndent(4)
         self.active_pif_stc.SetMarginType(1, stc.STC_MARGIN_NUMBER)
@@ -251,7 +253,9 @@ class PifManager(wx.Dialog):
         font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
         self.console_stc.StyleSetFont(stc.STC_STYLE_DEFAULT, font)
         self.console_stc.SetWrapMode(stc.STC_WRAP_NONE)
-        self.console_stc.SetUseHorizontalScrollBar(True)
+        self.console_stc.SetScrollWidthTracking(False)
+        self.console_stc.SetScrollWidth(1)
+        self.console_stc.SetUseHorizontalScrollBar(False)
         self.console_stc.SetTabWidth(4)
         self.console_stc.SetIndent(4)
         self.console_stc.SetMarginType(1, stc.STC_MARGIN_NUMBER)
@@ -668,6 +672,7 @@ class PifManager(wx.Dialog):
             else:
                 size=(PIF_WIDTH, PIF_HEIGHT)
             self.SetSize(size)
+            wx.CallAfter(self._update_all_horizontal_scrollbars)
         event.Skip()
 
     # -----------------------------------------------
@@ -3014,6 +3019,7 @@ class PifManager(wx.Dialog):
     #                  ConsoleStcChange
     # -----------------------------------------------
     def ConsoleStcChange(self, event):
+        wx.CallAfter(self._update_horizontal_scrollbar, self.console_stc)
         try:
             console_data = self.console_stc.GetValue()
             json_data = None
@@ -3053,6 +3059,7 @@ class PifManager(wx.Dialog):
         # Allow the default event handler to run first
         if event:
             event.Skip()
+        wx.CallAfter(self._update_horizontal_scrollbar, self.active_pif_stc)
 
         # Use debounced validation to avoid performance issues during typing
         if self._validation_timer is not None:
@@ -4080,18 +4087,23 @@ class PifManager(wx.Dialog):
             self.Parent._on_spin('stop')
 
     # -----------------------------------------------
+    #         _update_horizontal_scrollbar
+    # -----------------------------------------------
+    def _update_horizontal_scrollbar(self, stc_ctrl):
+        update_stc_horizontal_scrollbar(stc_ctrl)
+
+    def _update_all_horizontal_scrollbars(self):
+        update_stc_horizontal_scrollbar(self.active_pif_stc)
+        update_stc_horizontal_scrollbar(self.console_stc)
+
+    # -----------------------------------------------
     #                  onResize
     # -----------------------------------------------
     def onResize(self, event):
         self.resizing = True
-        stc_size = self.active_pif_stc.GetSize()
-        x = stc_size.GetWidth()
-        if not self._last_call_was_on_spin:
-            self.active_pif_stc.SetScrollWidth(x - 60)
         self._last_call_was_on_spin = False
-        self.console_stc.SetScrollWidth(x - 60)
-
         self.Layout()
+        wx.CallAfter(self._update_all_horizontal_scrollbars)
         if event:
             event.Skip(True)
 

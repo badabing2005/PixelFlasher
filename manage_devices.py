@@ -40,7 +40,8 @@ from runtime import (
                         save_devices_json,
                         delete_device,
                         update_device_custom_label,
-                        toggle_device_enabled
+                        toggle_device_enabled,
+                        format_device_model_display
                     )
 
 
@@ -84,7 +85,7 @@ class ManageDevicesDialog(wx.Dialog):
 
         self.device_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         self.device_list.AppendColumn(_("Device ID"), width=180)
-        self.device_list.AppendColumn(_("Hardware"), width=120)
+        self.device_list.AppendColumn(_("Model"), width=220)
         self.device_list.AppendColumn(_("Custom Label"), width=150)
         self.device_list.AppendColumn(_("Enabled"), width=100)
         self.device_list.AppendColumn(_("Connected"), width=100)
@@ -164,9 +165,12 @@ class ManageDevicesDialog(wx.Dialog):
             # Device ID
             self.device_list.InsertItem(idx, device_id)
 
-            # Hardware
-            hardware = device_data.get('hardware', '') or device_data.get('device_name', '')
-            self.device_list.SetItem(idx, 1, hardware)
+            # Model + codename
+            model_display = format_device_model_display(
+                device_data.get('model', ''),
+                device_data.get('hardware', '')
+            ) or device_data.get('device_name', '')
+            self.device_list.SetItem(idx, 1, model_display)
 
             # Custom Label
             custom_label = device_data.get('custom_label', '')
@@ -209,8 +213,11 @@ class ManageDevicesDialog(wx.Dialog):
             device_data = self.devices[device_id]
 
             # Update selected text
-            hardware = device_data.get('hardware', '') or device_data.get('device_name', '')
-            self.selected_text.SetLabel(f"{device_id}\n({hardware})")
+            model_display = format_device_model_display(
+                device_data.get('model', ''),
+                device_data.get('hardware', '')
+            ) or device_data.get('device_name', '')
+            self.selected_text.SetLabel(f"{device_id}\n({model_display})")
 
             # Update custom label control
             custom_label = device_data.get('custom_label', '')

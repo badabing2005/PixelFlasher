@@ -50,6 +50,7 @@ from packaging.version import parse
 from i18n import _
 import self_update
 from self_update import SelfUpdateError
+from ui_scaling import dip, dip_size, fit_window_to_display
 
 # ============================================================================
 #                               Class AboutDlg
@@ -89,8 +90,8 @@ class AboutDlg(wx.Dialog):
     #                       Function __init__
     # ------------------------------------------------------------------
     def __init__(self, parent):
-        wx.Dialog.__init__(self, parent, wx.ID_ANY, "About PixelFlasher")
-        html = HtmlWindow(self, wx.ID_ANY, size=(420, -1))
+        wx.Dialog.__init__(self, parent, wx.ID_ANY, "About PixelFlasher", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, 420, -1))
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             html.SetStandardFonts()
 
@@ -116,10 +117,10 @@ class AboutDlg(wx.Dialog):
         txt = self.text.format(get_bundle_dir(), VERSION, update_text, datetime.datetime.now().year)
         html.SetPage(txt)
         ir = html.GetInternalRepresentation()
-        html.SetMinSize((ir.GetWidth() + 25, ir.GetHeight() + 25))
+        html.SetMinSize((ir.GetWidth() + dip(self, 25), ir.GetHeight() + dip(self, 25)))
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(html, 1, wx.EXPAND | wx.ALL, 5)
+        sizer.Add(html, 1, wx.EXPAND | wx.ALL, dip(self, 5))
 
         # In-place update support: show action buttons when a newer version is
         # available and the running (frozen) binary belongs to a swappable
@@ -127,17 +128,17 @@ class AboutDlg(wx.Dialog):
         if update_available and self_update.can_self_update():
             button_sizer = wx.BoxSizer(wx.HORIZONTAL)
             # '&&' renders a literal ampersand in the button label
-            self.update_button = wx.Button(self, label=_("Download Update && Restart"), size=(-1, 32))
+            self.update_button = wx.Button(self, label=_("Download Update && Restart"), size=dip_size(self, -1, 32))
             self.update_button.Bind(wx.EVT_BUTTON, self._on_update_now)
-            button_sizer.Add(self.update_button, 0, wx.ALL, 5)
+            button_sizer.Add(self.update_button, 0, wx.ALL, dip(self, 5))
 
-            self.skip_button = wx.Button(self, label=_("Skip This Version"), size=(-1, 32))
+            self.skip_button = wx.Button(self, label=_("Skip This Version"), size=dip_size(self, -1, 32))
             self.skip_button.Bind(wx.EVT_BUTTON, self._on_skip_version)
-            button_sizer.Add(self.skip_button, 0, wx.ALL, 5)
-            sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, 5)
+            button_sizer.Add(self.skip_button, 0, wx.ALL, dip(self, 5))
+            sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, dip(self, 5))
 
         self.SetSizerAndFit(sizer)
-        self.CentreOnParent(wx.BOTH)
+        fit_window_to_display(self, max_ratio=0.88, center=True)
 
     # ------------------------------------------------------------------
     #                       Function _on_update_now

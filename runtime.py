@@ -2134,7 +2134,8 @@ def enabled_disabled(data):
 # ============================================================================
 def grow_column(list, col, value = 20):
     w = list.GetColumnWidth(col)
-    list.SetColumnWidth(col, w + value)
+    pad = list.FromDIP(value) if hasattr(list, "FromDIP") else value
+    list.SetColumnWidth(col, w + pad)
 
 
 # ============================================================================

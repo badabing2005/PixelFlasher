@@ -46,6 +46,13 @@ import wx.lib.wxpTag
 import images as images
 from phone import get_connected_devices
 from runtime import *
+from ui_scaling import (
+    dip,
+    dip_size,
+    create_scaled_image_list,
+    fit_window_to_display,
+    get_list_header_font,
+)
 
 dark_green = wx.Colour(0, 100, 0)
 
@@ -71,23 +78,21 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         self.searchCtrl = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
         self.searchCtrl.ShowCancelButton(True)
 
-        self.il = wx.ImageList(16, 16)
-        # self.idx1 = self.il.Add(images.official_16.GetBitmap())
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        self.il, [self.sm_up, self.sm_dn] = create_scaled_image_list(
+            self, [images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         self.list = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.LC_SINGLE_SEL)
 
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=False)
         listmix.ColumnSorterMixin.__init__(self, 6)
         self.Refresh()
 
         self.ip_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
-        ip_ctrl_default_height = self.ip_ctrl.GetSize().GetHeight()
-        self.ip_ctrl.SetMinSize((200, ip_ctrl_default_height))
+        self.ip_ctrl.SetMinSize(dip_size(self, 200, -1))
         self.ip_ctrl.ShowCancelButton(True)
         self.ip_ctrl.SetDescriptiveText("IP/Hostname")
         self.ip_ctrl.ShowSearchButton(False)
@@ -117,36 +122,38 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         self.close_button = wx.Button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(u"Closes this dialog")
 
+        pad = dip(self, 10)
         vSizer = wx.BoxSizer(wx.VERTICAL)
         search_hsizer = wx.BoxSizer( wx.HORIZONTAL )
-        search_hsizer.Add(self.searchCtrl, 1, wx.ALL, 20)
+        search_hsizer.Add(self.searchCtrl, 1, wx.ALL, pad)
 
         entry_vSizer = wx.BoxSizer(wx.VERTICAL)
-        entry_vSizer.Add(self.ip_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.port, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.pairing_code, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.AddSpacer(40)
-        entry_vSizer.Add(self.connect_button, 0, wx.EXPAND | wx.ALL, 10)
-        entry_vSizer.Add(self.disconnect_button, 0, wx.EXPAND | wx.ALL, 10)
-        entry_vSizer.Add(self.pair_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.ip_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.port, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.pairing_code, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.AddSpacer(dip(self, 20))
+        entry_vSizer.Add(self.connect_button, 0, wx.EXPAND | wx.ALL, pad)
+        entry_vSizer.Add(self.disconnect_button, 0, wx.EXPAND | wx.ALL, pad)
+        entry_vSizer.Add(self.pair_button, 0, wx.EXPAND | wx.ALL, pad)
         entry_vSizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=0)
-        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, pad)
 
         main_hSizer = wx.BoxSizer(wx.HORIZONTAL)
-        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, 10)
+        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, pad)
         main_hSizer.Add(entry_vSizer, 0, wx.ALL|wx.EXPAND, 0)
 
-        vSizer.Add(search_hsizer, 0, wx.EXPAND, 10)
-        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, 10)
+        vSizer.Add(search_hsizer, 0, wx.EXPAND, pad)
+        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, pad)
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
-
-        # Autosize the dialog
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
-        self.SetSize(vSizer.MinSize.Width + 80, vSizer.MinSize.Height + 400)
+        fit_window_to_display(
+            self,
+            desired_dip=(820, 560),
+            min_dip=(480, 360),
+            max_ratio=0.90,
+            center=True,
+        )
 
         # Connect Events
         self.searchCtrl.Bind(wx.EVT_TEXT_ENTER, self.OnSearch)

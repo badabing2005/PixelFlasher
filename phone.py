@@ -50,7 +50,7 @@ from datetime import datetime
 from urllib.parse import urlparse
 from packaging.version import parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any
+from typing import Any, Iterable
 
 from constants import *
 from runtime import *
@@ -485,20 +485,7 @@ class DeviceMonitor:
             self.reconcile_source('adb', entries)
 
     def _recv_exact(self, sock: socket.socket, n: int) -> bytes | None:
-        chunks = bytearray()
-        while len(chunks) < n:
-            if self._stop_event.is_set():
-                return None
-            try:
-                chunk = sock.recv(n - len(chunks))
-            except socket.timeout:
-                continue
-            except OSError:
-                return None
-            if not chunk:
-                return None
-            chunks.extend(chunk)
-        return bytes(chunks)
+        return _recv_exact_with_stop(sock, n, self._stop_event)
 
     def _open_adb_track_socket(self) -> socket.socket | None:
         port = self._get_adb_server_port()
@@ -7674,3 +7661,311 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
 
     set_device_list(devices)
     return devices
+
+
+# ============================================================================
+#                               Function _recv_exact_with_stop
+# ============================================================================
+def _recv_exact_with_stop(
+    sock: socket.socket,
+    n: int,
+    stop_event: threading.Event,
+    deadline: float | None = None,
+    external_stop_event: threading.Event | None = None,
+) -> bytes | None:
+    """Receive exactly `n` bytes from `sock`, returning `None` on EOF, stop, or deadline."""
+    chunks = bytearray()
+    while len(chunks) < n:
+        if stop_event.is_set() or (external_stop_event is not None and external_stop_event.is_set()):
+            return None
+        if deadline is not None and time.monotonic() >= deadline:
+            return None
+        try:
+            chunk = sock.recv(n - len(chunks))
+        except socket.timeout:
+            continue
+        except OSError:
+            return None
+        if not chunk:
+            return None
+        chunks.extend(chunk)
+    return bytes(chunks)
+
+
+# ============================================================================
+#                               Function _normalize_wait_mode
+# ============================================================================
+def _normalize_wait_mode(mode: str | None) -> str | None:
+    """Normalize ADB/fastboot mode names consistently with `Device.get_device_state()`."""
+    raw = (mode or '').strip()
+    if not raw:
+        return None
+    if raw == 'device':
+        return 'adb'
+    if raw == 'f.b':
+        return 'fastboot'
+    return raw
+
+
+# ============================================================================
+#                               Function wait_for_device_mode
+# ============================================================================
+def wait_for_device_mode(
+    device_id: str,
+    expected_modes: Iterable[str] | None = None,
+    exclude_modes: Iterable[str] | None = None,
+    timeout: float | None = 15.0,
+    poll_interval: float = 0.75,
+    stop_event: threading.Event | None = None,
+    update: bool = False,
+) -> str | None:
+    """Wait event-driven for `device_id` to appear in a matching ADB or Fastboot mode.
+
+    Uses ADB `host:track-devices-l` TCP push notifications (with `adb get-state` fallback)
+    and lightweight `fastboot devices -l` polling in parallel without touching the UI
+    `DeviceMonitor`. Returns normalized mode (`'adb'`, `'recovery'`, `'sideload'`, `'rescue'`,
+    or `'fastboot'`), or `None` on timeout/cancellation.
+    """
+    if not device_id:
+        return None
+
+    expected: set[str] | None = None
+    if expected_modes is not None:
+        expected = {m for m in (_normalize_wait_mode(x) for x in expected_modes) if m}
+        if not expected:
+            return None
+
+    excluded: set[str] = set()
+    if exclude_modes is not None:
+        excluded = {m for m in (_normalize_wait_mode(x) for x in exclude_modes) if m}
+
+    # --------------------------------------------
+    # Sub Function                        _matches
+    # --------------------------------------------
+    def _matches(mode: str | None) -> bool:
+        norm = _normalize_wait_mode(mode)
+        if not norm or norm in excluded:
+            return False
+        return expected is None or norm in expected
+
+    adb_path = get_adb()
+    fastboot_path = get_fastboot()
+    watch_fastboot = (expected is None or 'fastboot' in expected) and ('fastboot' not in excluded) and bool(fastboot_path)
+    watch_adb = (expected is None or bool(expected - excluded - {'fastboot'})) and bool(adb_path)
+
+    if not watch_adb and not watch_fastboot:
+        return None
+
+    deadline = (time.monotonic() + float(timeout)) if timeout is not None else None
+    poll_step = max(0.2, float(poll_interval))
+    internal_stop = threading.Event()
+    found_event = threading.Event()
+    state_lock = threading.Lock()
+    detected: dict[str, str | None] = {'mode': None}
+    active_sock_holder: list[socket.socket | None] = [None]
+
+    # --------------------------------------------
+    # Sub Function                    _should_stop
+    # --------------------------------------------
+    def _should_stop() -> bool:
+        return (
+            internal_stop.is_set()
+            or found_event.is_set()
+            or (stop_event is not None and stop_event.is_set())
+        )
+
+    # --------------------------------------------
+    # Sub Function                      _remaining
+    # --------------------------------------------
+    def _remaining() -> float | None:
+        if deadline is None:
+            return None
+        return max(0.0, deadline - time.monotonic())
+
+    # --------------------------------------------
+    # Sub Function                     _close_sock
+    # --------------------------------------------
+    def _close_sock(sock: socket.socket | None = None) -> None:
+        with state_lock:
+            target = sock if sock is not None else active_sock_holder[0]
+            if active_sock_holder[0] is target:
+                active_sock_holder[0] = None
+        if target is not None:
+            with contextlib.suppress(Exception):
+                target.shutdown(socket.SHUT_RDWR)
+            with contextlib.suppress(Exception):
+                target.close()
+
+    # --------------------------------------------
+    # Sub Function                         _record
+    # --------------------------------------------
+    def _record(mode: str | None) -> bool:
+        norm = _normalize_wait_mode(mode)
+        if not _matches(norm):
+            return False
+        with state_lock:
+            if detected['mode'] is None:
+                detected['mode'] = norm
+                found_event.set()
+                internal_stop.set()
+                return True
+        return False
+
+    # --------------------------------------------
+    # Sub Function                _open_track_sock
+    # --------------------------------------------
+    def _open_track_sock() -> socket.socket | None:
+        port = DeviceMonitor._get_adb_server_port()
+        for cmd in ('host:track-devices-l', 'host:track-devices'):
+            if _should_stop():
+                return None
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                return None
+            sock: socket.socket | None = None
+            try:
+                conn_timeout = min(1.5, rem) if rem is not None else 1.5
+                sock = socket.create_connection(('127.0.0.1', port), timeout=max(0.2, conn_timeout))
+                sock.settimeout(0.4)
+                sock.sendall(f"{len(cmd):04x}{cmd}".encode('ascii'))
+                status = _recv_exact_with_stop(sock, 4, internal_stop, deadline=deadline, external_stop_event=stop_event)
+                if status == b'OKAY':
+                    with state_lock:
+                        if _should_stop():
+                            sock.close()
+                            return None
+                        active_sock_holder[0] = sock
+                    return sock
+                with contextlib.suppress(Exception):
+                    sock.close()
+            except OSError:
+                if sock is not None:
+                    with contextlib.suppress(Exception):
+                        sock.close()
+                return None
+        return None
+
+    # --------------------------------------------
+    # Sub Function                 _watch_adb_loop
+    # --------------------------------------------
+    def _watch_adb_loop() -> None:
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            sock = _open_track_sock()
+            if sock is not None:
+                try:
+                    while not _should_stop():
+                        len_hdr = _recv_exact_with_stop(
+                            sock, 4, internal_stop, deadline=deadline, external_stop_event=stop_event
+                        )
+                        if len_hdr is None:
+                            break
+                        try:
+                            payload_len = int(len_hdr.decode('ascii'), 16)
+                        except ValueError:
+                            break
+                        payload_bytes = b''
+                        if payload_len > 0:
+                            data = _recv_exact_with_stop(
+                                sock, payload_len, internal_stop, deadline=deadline, external_stop_event=stop_event
+                            )
+                            if data is None:
+                                break
+                            payload_bytes = data
+                        payload = payload_bytes.decode('utf-8', errors='replace')
+                        entries, _unknown = parse_adb_devices_l_output(payload)
+                        for entry in entries:
+                            if entry.get('id') == device_id and _record(entry.get('state')):
+                                return
+                except Exception as e:
+                    debug(f"wait_for_device_mode ADB track error: {e}")
+                finally:
+                    _close_sock(sock)
+                if _should_stop():
+                    break
+                rem = _remaining()
+                wait_s = min(0.5, rem) if rem is not None else 0.5
+                if wait_s > 0:
+                    internal_stop.wait(wait_s)
+                continue
+
+            # Fallback if ADB server TCP port is unreachable/not yet running
+            assert adb_path
+            try:
+                cmd_timeout = min(5.0, max(0.5, rem)) if rem is not None else 5.0
+                res = run_cmd([adb_path, '-s', device_id, 'get-state'], timeout=cmd_timeout, encoding='utf-8', quiet=True)
+                if _should_stop():
+                    break
+                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                    if _record(res.stdout):
+                        return
+            except Exception as e:
+                debug(f"wait_for_device_mode adb get-state fallback error: {e}")
+
+            rem = _remaining()
+            wait_s = min(poll_step, rem) if rem is not None else poll_step
+            if wait_s <= 0:
+                break
+            internal_stop.wait(wait_s)
+
+    # --------------------------------------------
+    # Sub Function            _watch_fastboot_loop
+    # --------------------------------------------
+    def _watch_fastboot_loop() -> None:
+        assert fastboot_path
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            try:
+                cmd_timeout = min(5.0, max(0.5, rem)) if rem is not None else 5.0
+                res = run_cmd([fastboot_path, 'devices', '-l'], timeout=cmd_timeout, encoding='utf-8', quiet=True)
+                if _should_stop():
+                    break
+                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                    fb_entries, _perm = parse_fastboot_devices_l_output(res.stdout or '')
+                    if any(entry.get('id') == device_id for entry in fb_entries):
+                        if _record('fastboot'):
+                            return
+            except Exception as e:
+                debug(f"wait_for_device_mode fastboot poll error: {e}")
+
+            rem = _remaining()
+            wait_s = min(poll_step, rem) if rem is not None else poll_step
+            if wait_s <= 0:
+                break
+            internal_stop.wait(wait_s)
+
+    threads: list[threading.Thread] = []
+    if watch_adb:
+        threads.append(threading.Thread(target=_watch_adb_loop, name="pf-wait-adb", daemon=True))
+    if watch_fastboot:
+        threads.append(threading.Thread(target=_watch_fastboot_loop, name="pf-wait-fb", daemon=True))
+
+    try:
+        for t in threads:
+            t.start()
+
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            wait_tick = min(0.15, rem) if rem is not None else 0.15
+            if found_event.wait(wait_tick):
+                break
+    finally:
+        internal_stop.set()
+        _close_sock()
+        for t in threads:
+            if t.is_alive() and t is not threading.current_thread():
+                with contextlib.suppress(Exception):
+                    t.join(timeout=1.0)
+
+    found_mode = detected['mode']
+    if update and found_mode:
+        update_phones(device_id, found_mode)
+    return found_mode
+
+

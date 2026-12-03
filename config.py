@@ -73,6 +73,7 @@ class Config():
         self.magisk_height = MAGISK_HEIGHT
         self.pif_width = PIF_WIDTH
         self.pif_height = PIF_HEIGHT
+        self.geometry_in_dip = True
         self.boot_id = None
         self.selected_boot_md5 = None
         self.custom_rom = False
@@ -249,6 +250,8 @@ class Config():
                     conf.pif_width = data['pif_width']
                 with contextlib.suppress(KeyError):
                     conf.pif_height = data['pif_height']
+                # Legacy configs persisted raw physical pixels; mark them so they migrate safely once
+                conf.geometry_in_dip = bool(data.get('geometry_in_dip', False))
                 with contextlib.suppress(KeyError):
                     conf.custom_rom = data['custom_rom']
                 with contextlib.suppress(KeyError):
@@ -515,6 +518,7 @@ class Config():
             'magisk_height': self.magisk_height,
             'pif_width': self.pif_width,
             'pif_height': self.pif_height,
+            'geometry_in_dip': True,
             'custom_rom': self.custom_rom,
             'custom_rom_path': self.custom_rom_path,
             'disable_verification': self.disable_verification,

@@ -65,4 +65,7 @@ app = BUNDLE(exe,
              name='PixelFlasher.app',
              version='11.0.0.0',
              icon='./images/icon-dark-256.icns',
-             bundle_identifier='com.badabing.pixelflasher')
+             bundle_identifier='com.badabing.pixelflasher',
+             info_plist={
+                 'NSHighResolutionCapable': True,
+             })

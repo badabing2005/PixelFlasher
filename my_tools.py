@@ -41,6 +41,7 @@ import wx
 import images as images
 from runtime import *
 from i18n import _
+from ui_scaling import dip, dip_size, fit_window_to_display, get_list_header_font
 
 
 # ============================================================================
@@ -52,12 +53,11 @@ class MyToolsDialog(wx.Dialog):
         self.SetTitle(_("My Tools Manager"))
         self.mytools = {}
         self.load_mytools()
-        self.SetSize((900, 750))
 
         self.list = wx.ListCtrl(parent=self, id=wx.ID_ANY, size=(-1, -1), style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.LC_SINGLE_SEL)
 
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(colText=wx.Colour('BLACK'), colBack=wx.Colour('DARK GREY'), font=wx.Font(wx.FontInfo(10).Bold())))
+            self.list.SetHeaderAttr(wx.ItemAttr(colText=wx.Colour('BLACK'), colBack=wx.Colour('DARK GREY'), font=get_list_header_font(self, bold=True)))
 
         # Enable checkboxes
         if hasattr(self.list, 'EnableCheckBoxes'):
@@ -66,8 +66,7 @@ class MyToolsDialog(wx.Dialog):
         self.Refresh()
 
         self.title_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
-        title_ctrl_default_height = self.title_ctrl.GetSize().height
-        self.title_ctrl.SetMinSize((500, title_ctrl_default_height))
+        self.title_ctrl.SetMinSize(dip_size(self, 340, -1))
         self.title_ctrl.ShowCancelButton(True)
         self.title_ctrl.SetDescriptiveText(_("Title"))
         self.title_ctrl.ShowSearchButton(False)
@@ -130,38 +129,42 @@ class MyToolsDialog(wx.Dialog):
         self.close_button = wx.Button(self, label=_("Close"))
         self.close_button.SetToolTip(_("Close this dialog"))
 
+        pad = dip(self, 8)
         vSizer = wx.BoxSizer(wx.VERTICAL)
 
         entry_vSizer = wx.BoxSizer(wx.VERTICAL)
-        entry_vSizer.Add(self.title_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.command_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.args_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.directory_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.shell_method_choice, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.run_detached_checkbox, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.enabled_checkbox, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.AddSpacer(40)
-        entry_vSizer.Add(self.add_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.add_separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.remove_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.update_button, 0, wx.EXPAND | wx.ALL, 10)
-        entry_vSizer.Add(self.up_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.down_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.title_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.command_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.args_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.directory_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.shell_method_choice, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.run_detached_checkbox, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.enabled_checkbox, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.AddSpacer(dip(self, 16))
+        entry_vSizer.Add(self.add_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.add_separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.remove_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.update_button, 0, wx.EXPAND | wx.ALL, pad)
+        entry_vSizer.Add(self.up_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.down_button, 0, wx.EXPAND | wx.ALL, pad)
         entry_vSizer.AddStretchSpacer()
-        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, pad)
 
         main_hSizer = wx.BoxSizer(wx.HORIZONTAL)
-        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, 10)
+        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, pad)
         main_hSizer.Add(entry_vSizer, 2, wx.ALL|wx.EXPAND, 0)
 
-        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, 10)
+        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, pad)
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
-
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
+        fit_window_to_display(
+            self,
+            desired_dip=(880, 680),
+            min_dip=(520, 420),
+            max_ratio=0.90,
+            center=True,
+        )
 
         # Connect Events
         self.add_button.Bind(wx.EVT_BUTTON, self.OnAdd)

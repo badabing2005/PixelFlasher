@@ -41,6 +41,7 @@ from runtime import *
 from constants import *
 from config import DEFAULT_ROOTING_APP_PACKAGES
 from i18n import _
+from ui_scaling import dip, dip_size, make_bitmap_bundle, fit_window_to_display
 
 
 # ============================================================================
@@ -93,7 +94,7 @@ class AdvancedSettings(wx.Dialog):
             label = wx.StaticText(parent=scrolled_panel, label=package_label)
             package_control = wx.TextCtrl(parent=scrolled_panel, id=wx.ID_ANY, size=(-1, -1))
             package_control.SetToolTip(_("Set the package name used to detect this rooting app."))
-            reset_button = wx.BitmapButton(parent=scrolled_panel, id=wx.ID_ANY, bitmap=images.scan_24.GetBitmap(), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
+            reset_button = wx.BitmapButton(parent=scrolled_panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.scan_24, 20), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
             reset_button.SetToolTip(_("Reset package name to default: %s") % DEFAULT_ROOTING_APP_PACKAGES[package_key])
             reset_button.Bind(wx.EVT_BUTTON, lambda event, key=package_key, control=package_control: control.SetValue(DEFAULT_ROOTING_APP_PACKAGES[key]))
             package_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
@@ -111,21 +112,17 @@ class AdvancedSettings(wx.Dialog):
         if sys.platform.startswith("linux"):
             # Linux File Explorer
             file_explorer_label = wx.StaticText(scrolled_panel, label=_("Linux File Explorer:"))
-            file_explorer_label.SetSize(self.rooting_app_package_controls['magisk'].GetSize())
-            self.file_explorer = wx.TextCtrl(scrolled_panel, -1, size=(300, -1))
+            self.file_explorer = wx.TextCtrl(scrolled_panel, -1, size=dip_size(scrolled_panel, 260, -1))
             self.file_explorer.SetToolTip(_("Set full path to File Explorer.\nDefault: Nautilus"))
             file_explorer_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-            file_explorer_sizer.Add((20, 0), proportion=0, flag=wx.ALL, border=5)
-            file_explorer_sizer.Add(self.file_explorer, proportion=0, flag=wx.LEFT, border=10)
+            file_explorer_sizer.Add(self.file_explorer, proportion=1, flag=wx.EXPAND)
 
             # Linux Shell
             shell_label = wx.StaticText(parent=scrolled_panel, label=_("Linux Shell:"))
-            shell_label.SetSize(self.rooting_app_package_controls['magisk'].GetSize())
-            self.shell = wx.TextCtrl(parent=scrolled_panel, id=wx.ID_ANY, size=(300, -1))
+            self.shell = wx.TextCtrl(parent=scrolled_panel, id=wx.ID_ANY, size=dip_size(scrolled_panel, 260, -1))
             self.shell.SetToolTip(_("Set full path to Linux Shell.\nDefault: gnome-terminal"))
             shell_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-            shell_sizer.Add((20, 0), proportion=0, flag=wx.ALL, border=5)
-            shell_sizer.Add(self.shell, proportion=0, flag=wx.LEFT, border=10)
+            shell_sizer.Add(self.shell, proportion=1, flag=wx.EXPAND)
 
         # Offer Patch methods
         self.patch_methods_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Offer Patch Methods"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -233,7 +230,7 @@ class AdvancedSettings(wx.Dialog):
         fonts = wx.FontEnumerator()
         fonts.EnumerateFacenames(wx.FONTENCODING_SYSTEM, fixedWidthOnly=True)
         font_list = fonts.GetFacenames(wx.FONTENCODING_SYSTEM, fixedWidthOnly=True)
-        self.font = wx.ListBox(parent=scrolled_panel, id=wx.ID_ANY, size=(300, 100), choices=font_list)
+        self.font = wx.ListBox(parent=scrolled_panel, id=wx.ID_ANY, size=dip_size(scrolled_panel, 240, 100), choices=font_list)
         self.font_size = wx.SpinCtrl(parent=scrolled_panel, id=wx.ID_ANY, min=6, max=50, initial=self.Parent.config.pf_font_size)
         self.sample = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Sample "))
         fonts_sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -247,7 +244,7 @@ class AdvancedSettings(wx.Dialog):
         # scrcpy 1st row widgets, select path
         self.scrcpy_path_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("scrcpy Path"))
         self.scrcpy_link = wx.BitmapButton(parent=scrolled_panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.scrcpy_link.SetBitmap(bitmap=images.open_link_24.GetBitmap())
+        self.scrcpy_link.SetBitmap(bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.scrcpy_link.SetToolTip(_("Download scrcpy"))
         self.scrcpy_path_picker = wx.FilePickerCtrl(parent=scrolled_panel, id=wx.ID_ANY, path=wx.EmptyString, message=_("Select scrcpy executable"), wildcard=_("Scrcpy executable (*.exe;*)|*.exe;*"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.FLP_USE_TEXTCTRL)
 
@@ -378,25 +375,19 @@ class AdvancedSettings(wx.Dialog):
         bottom_sizer = wx.BoxSizer(wx.HORIZONTAL)
         bottom_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=5)
         self.ok_button = wx.Button(parent=bottom_panel, id=wx.ID_ANY, label=_("OK"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        bottom_sizer.Add(self.ok_button, proportion=0, flag=wx.ALL, border=20)
+        bottom_sizer.Add(self.ok_button, proportion=0, flag=wx.ALL, border=dip(bottom_panel, 10))
         self.cancel_button = wx.Button(parent=bottom_panel, id=wx.ID_ANY, label=_("Cancel"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        bottom_sizer.Add(self.cancel_button, proportion=0, flag=wx.ALL, border=20)
+        bottom_sizer.Add(self.cancel_button, proportion=0, flag=wx.ALL, border=dip(bottom_panel, 10))
         bottom_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=5)
         bottom_panel.SetSizer(bottom_sizer)
 
         # Main Sizer
         main_sizer = wx.BoxSizer(wx.VERTICAL)
-        main_sizer.Add(top_panel, 0, wx.EXPAND | wx.ALL, 5)
-        main_sizer.Add(scrolled_panel, proportion=1, flag=wx.ALL | wx.EXPAND, border=20)
-        main_sizer.Add(bottom_panel, proportion=0, flag=wx.EXPAND, border=5)
+        main_sizer.Add(top_panel, 0, wx.EXPAND | wx.ALL, dip(self, 5))
+        main_sizer.Add(scrolled_panel, proportion=1, flag=wx.ALL | wx.EXPAND, border=dip(self, 10))
+        main_sizer.Add(bottom_panel, proportion=0, flag=wx.EXPAND, border=dip(self, 5))
 
         self.SetSizer(main_sizer)
-        self.Center()
-        # self.Layout()
-
-        # Disable horizontal resizing
-        self.SetMinSize(wx.Size(-1, self.GetSize().y))
-        self.SetMaxSize(wx.Size(-1, self.GetSize().y))
 
         # Connect Events
         self.ok_button.Bind(wx.EVT_BUTTON, self._onOk)
@@ -407,27 +398,21 @@ class AdvancedSettings(wx.Dialog):
         self.patch_methods_checkbox.Bind(wx.EVT_CHECKBOX, self._on_offer_patch_methods)
         self.use_custom_font_checkbox.Bind(wx.EVT_CHECKBOX, self._on_use_custom_fontface)
         self.Bind(wx.EVT_INIT_DIALOG, self.on_init_dialog)
-        self.scrcpy_link.Bind(wx.EVT_BUTTON, self._open_scrcpy_link)
         self.Bind(wx.EVT_CLOSE, self._onCancel)
-        # self.Bind(wx.EVT_SIZE, self.on_resize)
 
         # Enable / Disable Widgets
         self.enable_disable_widgets()
 
 
     def on_init_dialog(self, event):
-        # Autosize the dialog without exceeding 90% of the screen
-        screen_width, screen_height = wx.GetDisplaySize()
-        debug(f"Screen Size: {screen_width} x {screen_height}")
-        screen_max_width = int(screen_width * 0.9)
-        screen_max_height = int(screen_height * 0.9)
-        self.max_width = min(screen_max_width, 914)
-        self.max_height = min(screen_max_height, 1150)
-        debug(f"Max Dialog Size: {self.max_width} x {self.max_height}")
-        self.SetMaxSize(wx.Size(self.max_width, self.max_height))
-        self.SetSizeHints(self.GetMinSize(), self.GetMaxSize())
-        self.SetSize((self.max_width, self.max_height))
-        self.CenterOnParent()
+        # Autosize in DIPs and clamp cleanly to the active monitor's work area
+        fit_window_to_display(
+            self,
+            desired_dip=(860, 780),
+            min_dip=(520, 400),
+            max_ratio=0.90,
+            center=True,
+        )
         event.Skip()
 
 

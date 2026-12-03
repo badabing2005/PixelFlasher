@@ -44,9 +44,12 @@ from i18n import _
 # ============================================================================
 #                               Class FileEditor
 # ============================================================================
+from ui_scaling import dip, fit_window_to_display, get_mono_font
+
+
 class FileEditor(wx.Dialog):
-    def __init__(self, parent, file_path, language='batch', width=1500, height=600):
-        super().__init__(parent=parent, title="File Editor", style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER, size=(width, height))
+    def __init__(self, parent, file_path, language='batch', width=1050, height=700):
+        super().__init__(parent=parent, title="File Editor", style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER)
 
         self.file_path = file_path
         self.language = language
@@ -54,7 +57,13 @@ class FileEditor(wx.Dialog):
         self.height = height
         self.create_widgets()
         self.load_file()
-        self.SetSize((self.width, self.height))
+        fit_window_to_display(
+            self,
+            desired_dip=(self.width, self.height),
+            min_dip=(440, 320),
+            max_ratio=0.92,
+            center=True,
+        )
 
     def create_widgets(self):
         # sourcery skip: merge-duplicate-blocks, merge-else-if-into-elif, remove-pass-elif, remove-redundant-if
@@ -106,10 +115,9 @@ class FileEditor(wx.Dialog):
 
         self.text_ctrl.SetCaretForeground(wx.BLACK)
         self.text_ctrl.SetMarginType(1, stc.STC_MARGIN_NUMBER)
-        self.text_ctrl.SetMarginWidth(1, 30)
+        self.text_ctrl.SetMarginWidth(1, dip(self, 30))
 
-        font = wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-        self.text_ctrl.StyleSetFont(stc.STC_STYLE_DEFAULT, font)
+        self.text_ctrl.StyleSetFont(stc.STC_STYLE_DEFAULT, get_mono_font(self))
         self.open_folder = wx.Button(self, label=_("Open Folder"))
         self.open_shell = wx.Button(self, label=_("Open Shell"))
         self.save_button = wx.Button(self, label=_("Save and Continue"))
@@ -137,8 +145,6 @@ class FileEditor(wx.Dialog):
         sizer.Add(button_sizer, proportion=0, flag=wx.EXPAND|wx.LEFT|wx.RIGHT|wx.BOTTOM, border=10)
 
         self.SetSizer(sizer)
-        self.SetSize((1600, 900))  # set initial size of the editor window
-        self.SetMinSize((400, 300))  # set minimum size of the editor window
 
         self.open_folder.Bind(wx.EVT_BUTTON, self.on_open_folder)
         self.open_shell.Bind(wx.EVT_BUTTON, self.on_open_shell)

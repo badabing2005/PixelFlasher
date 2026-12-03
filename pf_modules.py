@@ -44,6 +44,7 @@ import shutil
 import sqlite3 as sl
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import zipfile
@@ -58,7 +59,7 @@ from constants import *
 from file_editor import FileEditor
 from magisk_downloads import MagiskDownloads
 from message_box_ex import MessageBoxEx
-from phone import get_connected_devices, update_phones
+from phone import Device, get_connected_devices, update_phones, wait_for_device_mode
 from runtime import *
 
 console_widget = None
@@ -779,7 +780,9 @@ def auto_resize_boot_list(self):
             cw += width
 
         # Set the last column width to the available room
-        available_width = self.list.BestVirtualSize.Width - cw - 20
+        pad = self.list.FromDIP(20) if hasattr(self.list, "FromDIP") else 20
+        min_last_col = self.list.FromDIP(120) if hasattr(self.list, "FromDIP") else 120
+        available_width = max(min_last_col, self.list.GetClientSize().Width - cw - pad)
         self.list.SetColumnWidth(self.list.ColumnCount - 1, available_width)
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while auto resizing boot list")
@@ -7508,14 +7511,61 @@ def flash_phone(self):
             title = "Flash Options"
             message = "%s%s \n" % (get_flash_settings(self), message)
 
+        ota_logcat_launched = False
+        skip_final_sleep = False
+
+        # ============================================
+        # Sub Function         launch_ota_merge_logcat
+        # ============================================
+        def launch_ota_merge_logcat(target_device=None):
+            nonlocal ota_logcat_launched
+            if ota_logcat_launched or self.config.flash_mode != 'OTA':
+                return
+            if target_device is None:
+                target_device = Device(device_id, 'adb')
+            if target_device.mode != 'adb':
+                return
+            ota_logcat_launched = True
+            self.toast(_("⚠️ Wait for OTA Merging completion."), _("WARNING! Please wait for the OTA merging to complete.\nCheck the logcat window for the completion message.\nYou can close the logcat window when done."))
+            print("\n===================================================================")
+            print("  Opening logcat to show the merging of the OTA progress.")
+            print("  Please wait until the merging is complete.")
+            print("  When the merging is complete, you should see a message:")
+            print("      ActionProcessor: finished ... ErrorCode::kSuccess")
+            print("  You can close the logcat window when done.")
+            print("  If logcat windows is closed before the merging is complete,")
+            print("  (this can happen when you unlock the screen)")
+            print("  you can open it again from PixelFlasher menu:")
+            print("      Device | Logcat filter: update_engine")
+            print("  If you get a blank logcat, this could happen, just play it safe")
+            print("  and wait 10 minutes before you reboot again.")
+            print("===================================================================\n")
+            target_device.open_update_engine_logcat()
+
         # ============================================
         # Sub Function                refresh_and_done
         # ============================================
-        def refresh_and_done(final_message=False):
+        def refresh_and_done(final_message=False, skip_sleep=False):
             # nonlocal device
-            print("Sleeping 10 seconds ...")
-            puml(f":Sleeping 10 seconds;\n", True)
-            time.sleep(10)
+            detected_mode = None
+            if not skip_sleep:
+                print(f"Waiting for device: {device_id} ...")
+                puml(f":Waiting for device: {device_id};\n", True)
+                detected_mode = wait_for_device_mode(
+                    device_id,
+                    timeout=10 if final_message else 5,
+                    poll_interval=0.5,
+                    update=True,
+                )
+            if (
+                final_message
+                and self.config.flash_mode == 'OTA'
+                and not ota_logcat_launched
+                and not self.config.no_reboot
+            ):
+                cur_phone = get_phone()
+                if detected_mode == 'adb' or (cur_phone and cur_phone.mode == 'adb' and cur_phone.true_mode == 'adb'):
+                    launch_ota_merge_logcat(Device(device_id, 'adb'))
             self.refresh_device(device_id)
             device = get_phone()
             ### Done
@@ -7528,23 +7578,9 @@ def flash_phone(self):
             puml("}\n")
             os.chdir(cwd)
             # if we're sideloading OTA, we should open logcat to show the merging of the OTA
-            if self.config.flash_mode == 'OTA':
-                if device:
-                    self.toast(_("⚠️ Wait for OTA Merging completion."), _("WARNING! Please wait for the OTA merging to complete.\nCheck the logcat window for the completion message.\nYou can close the logcat window when done."))
-                    print("\n===================================================================")
-                    print("  Opening logcat to show the merging of the OTA progress.")
-                    print("  Please wait until the merging is complete.")
-                    print("  When the merging is complete, you should see a message:")
-                    print("      ActionProcessor: finished ... ErrorCode::kSuccess")
-                    print("  You can close the logcat window when done.")
-                    print("  If logcat windows is closed before the merging is complete,")
-                    print("  (this can happen when you unlock the screen)")
-                    print("  you can open it again from PixelFlasher menu:")
-                    print("      Device | Logcat filter: update_engine")
-                    print("  If you get a blank logcat, this could happen, just play it safe")
-                    print("  and wait 10 minutes before you reboot again.")
-                    print("===================================================================\n")
-                    device.open_update_engine_logcat()
+            if self.config.flash_mode == 'OTA' and not ota_logcat_launched:
+                if device and device.mode == 'adb':
+                    launch_ota_merge_logcat(device)
             if final_message:
                 message_after_flashing()
 
@@ -7965,12 +8001,18 @@ def flash_phone(self):
             # see if we got a device
             nonlocal device
             if not device:
-                # sleep 5 seconds and try again
-                print("Sleeping 5 seconds to find the device ...")
-                puml(f":Sleeping 5 seconds;\n", True)
-                time.sleep(5)
-                self.refresh_device(device_id)
-                device = get_phone()
+                print("Waiting for device to be detected in bootloader mode ...")
+                puml(":Waiting for device in bootloader mode;\n", True)
+                detected_mode = wait_for_device_mode(
+                    device_id,
+                    expected_modes={'fastboot'},
+                    timeout=60,
+                    poll_interval=0.5,
+                    update=True,
+                )
+                if detected_mode:
+                    self.refresh_device(device_id)
+                    device = get_phone()
                 if not device:
                     # TODO: Improve the message, we don't need to suggest flashing when doing OTA, depending on the options selected, the suggestions vary.
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Your device is not found in bootloader mode.\nIf your device is actually in bootloader mode,\nhit the scan button and see if PixelFlasher finds it.\nIf it does, you can hit the Flash button again,\notherwise there seems to be a connection issue (USB drivers, cable, PC port ...)\n")
@@ -7984,12 +8026,26 @@ def flash_phone(self):
         # ============================================
         # Sub Function                 get_device_mode
         # ============================================
-        def get_device_mode(expect_bootloader=False):
+        def get_device_mode(expect_bootloader=False, timeout=60, exclude_modes=None, detected_mode=None):
             nonlocal device
             nonlocal device_id
             assert device is not None
-            mode = device.get_device_state(device_id=device_id, timeout=60, retry=3)
-            if mode and mode != "ERROR":
+            if detected_mode:
+                mode = detected_mode
+                update_phones(device_id, mode)
+            else:
+                expected = {'fastboot'} if expect_bootloader else None
+                print(f"\n{datetime.now():%Y-%m-%d %H:%M:%S} Waiting for device: {device_id} ...")
+                puml(f":Waiting for device: {device_id};\n", True)
+                mode = wait_for_device_mode(
+                    device_id,
+                    expected_modes=expected,
+                    exclude_modes=exclude_modes,
+                    timeout=timeout,
+                    poll_interval=0.5,
+                    update=True,
+                )
+            if mode:
                 print(f"Currently the device is in {mode} mode.")
                 if expect_bootloader and mode != "fastboot":
                     print("ERROR: Expected the device to be in bootloader mode")
@@ -8006,29 +8062,85 @@ def flash_phone(self):
                     print("Aborting ...\n")
                     return -1
             else:
-                if mode and mode == "ERROR":
-                    print(f"Currently the device is in {mode} mode.")
+                if expect_bootloader:
+                    print("ERROR: Expected the device to be in bootloader mode")
                 print("ERROR: Device could not be detected")
                 print("Aborting ...\n")
                 return -1
+
+        # ============================================
+        # Sub Function     show_wait_for_device_dialog
+        # ============================================
+        def show_wait_for_device_dialog(title, message, message_en, buttons_text, target_modes, size=(800, 400)):
+            print(f"\n*** Dialog ***\n{message_en}\n______________\n")
+            dlg = MessageBoxEx(
+                parent=self,
+                title=title,
+                message=message,
+                button_texts=buttons_text,
+                default_button=1,
+                disable_buttons=[],
+                is_md=True,
+                size=size,
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=None,
+                radio_initial_value=None,
+                disable_radios=None,
+                vertical_radios=False
+            )
+            dlg.CentreOnParent(wx.BOTH)
+            stop_event = threading.Event()
+
+            def _watch_for_target():
+                detected = wait_for_device_mode(
+                    device_id,
+                    expected_modes=target_modes,
+                    timeout=None,
+                    poll_interval=0.75,
+                    stop_event=stop_event,
+                    update=False,
+                )
+                if detected and not stop_event.is_set():
+                    dlg.auto_dismiss(button_value=1, data=detected)
+
+            watcher = threading.Thread(target=_watch_for_target, name="pf-dialog-device-wait", daemon=True)
+            watcher.start()
+            try:
+                result = dlg.ShowModal()
+            finally:
+                stop_event.set()
+                if watcher.is_alive():
+                    watcher.join(timeout=1.5)
+                auto_dismissed = dlg.auto_dismissed
+                detected_mode = dlg.auto_dismiss_data
+                dlg.Destroy()
+
+            if auto_dismissed and detected_mode:
+                print(f"✅ {datetime.now():%Y-%m-%d %H:%M:%S} Auto-detected device: {device_id} in {detected_mode} mode, continuing ...")
+            elif isinstance(result, int) and 1 <= result <= len(buttons_text):
+                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result - 1]}")
+            return result, detected_mode
 
         # -------------------------------------------------------------------------
         # 5 Finish up Do the additional checks and flashing / rebooting
         # -------------------------------------------------------------------------
         # At this point when pf_script completes the execution,
         # the device should be in bootloader mode for factory and custom flashing,
-        # And in recovery for sideload
-        # To be safe let's give it 10 seconds
-        print("Sleeping 10 seconds ...")
-        puml(f":Sleeping 10 seconds;\n", True)
-        time.sleep(10)
+        # And in recovery for sideload. Give USB a brief 2-second settle before waiting dynamically.
+        time.sleep(2)
 
         # !!!!!!!!!!!!
         # Custom Flash
         # !!!!!!!!!!!!
         if self.config.flash_mode == 'customFlash':
             # get device state
-            res = get_device_mode(expect_bootloader=True)
+            res = get_device_mode(expect_bootloader=True, timeout=60)
             if res == -1:
                 refresh_and_done()
                 return -1
@@ -8058,7 +8170,7 @@ def flash_phone(self):
             #     return -1
             # if Device is a Phone
             if device.hardware is None or device.hardware == "" or not is_pixel_watch(device.hardware):
-                res = get_device_mode(expect_bootloader=False)
+                res = get_device_mode(expect_bootloader=False, timeout=12, exclude_modes={'sideload'})
                 if res == -1:
                     # On Android 15, sometimes the device is not detected after sideloading the OTA
                     # It typically waits for user interaction to reboot to system.
@@ -8082,7 +8194,8 @@ def flash_phone(self):
                     message_en += "\n"
                     message_en += f"When done, the device should reboot to {action_text} <br/>\n"
                     message_en += f"Wait for the device to fully boot to {action_text} <br/>\n\n"
-                    message_en += f"Click on **Done rebooting to {action_text}, continue** button <br/>\n"
+                    message_en += f"_PixelFlasher will automatically detect your device and continue once it reaches {action_text} mode, "
+                    message_en += f"or you can click on **Done rebooting to {action_text}, continue** button_ <br/>\n"
                     message_en += "or hit the **Cancel** button to abort.\n"
 
                     message = _("## Is your device waiting for interaction?\n")
@@ -8096,64 +8209,63 @@ def flash_phone(self):
                     message += "\n"
                     message += _("When done, the device should reboot to %s <br/>\n") % action_text
                     message += _("Wait for the device to fully boot to %s <br/>\n\n") % action_text
-                    message += _("Click on **Done rebooting to %s, continue** button <br/>\n") % action_text
+                    message += _("_PixelFlasher will automatically detect your device and continue once it reaches %s mode, ") % action_text
+                    message += _("or you can click on **Done rebooting to %s, continue** button_ <br/>\n") % action_text
                     message += _("or hit the **Cancel** button to abort.\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    target_modes = {'adb'} if action_text == 'system' else {'fastboot'}
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,400],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes=target_modes,
+                        size=(800, 420),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
                     if result == 2:
                         print("Aborting ...")
                         refresh_and_done()
                         return -1
                     # Check device mode again
                     if action_text == 'bootloader':
-                        res = get_device_mode(expect_bootloader=True)
+                        res = get_device_mode(expect_bootloader=True, timeout=60, detected_mode=detected_mode)
                         if res == -1:
                             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in bootloader mode.")
                             print("Aborting ...\n")
                             refresh_and_done()
                             return -1
                     else:
-                        res = get_device_mode(expect_bootloader=False)
-                        if res == -1:
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in system mode.")
-                            print("Aborting ...\n")
-                            refresh_and_done()
-                            return -1
-                        if action_text == 'system':
-                            refresh_and_done(True)
+                        system_timeout = self.config.reboot_to_system_timeout or 90
+                        adb_confirmed = (
+                            detected_mode
+                            if detected_mode == 'adb'
+                            else wait_for_device_mode(
+                                device_id,
+                                expected_modes={'adb'},
+                                timeout=system_timeout,
+                                poll_interval=0.5,
+                                update=False,
+                            )
+                        )
+                        if adb_confirmed == 'adb':
+                            print(f"Currently the device is in {adb_confirmed} mode.")
+                            launch_ota_merge_logcat(Device(device_id, 'adb'))
+                            update_phones(device_id, 'adb')
+                            refresh_and_done(True, skip_sleep=True)
                             return 0
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in system mode.")
+                        print("Aborting ...\n")
+                        refresh_and_done()
+                        return -1
                 # reboot to bootloader if flashing is necessary
                 res = reboot_device_to_bootloader()
                 if res == -1:
                     refresh_and_done()
                     return -1
                 elif res == 1:
-                    reboot_to_system_if_needed()
+                    if reboot_to_system_if_needed() == 0 and not self.config.no_reboot:
+                        launch_ota_merge_logcat(Device(device_id, 'adb'))
+                        skip_final_sleep = True
                 else:
                     continue_ota_flag = True
 
@@ -8179,7 +8291,8 @@ def flash_phone(self):
                     message_en += "\n"
                     message_en += "When done, the watch should reboot to bootloader mode <br/>\n"
                     message_en += "Wait for the watch to indicate that it is in bootloader mode <br/>\n\n"
-                    message_en += "Click on **Done rebooting to bootloader, continue** button <br/>\n"
+                    message_en += "_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, "
+                    message_en += "or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n"
                     message_en += "or hit the **Cancel** button to abort.\n"
 
                     message = _("## Your watch should now be in Android Recovery\n")
@@ -8193,37 +8306,26 @@ def flash_phone(self):
                     message += "\n"
                     message += _("When done, the watch should reboot to bootloader mode <br/>\n")
                     message += _("Wait for the watch to indicate that it is in bootloader mode <br/>\n\n")
-                    message += _("Click on **Done rebooting to bootloader, continue** button <br/>\n")
+                    message += _("_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, ")
+                    message += _("or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n")
                     message += _("or hit the **Cancel** button to abort.\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,400],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes={'fastboot'},
+                        size=(800, 420),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
                     if result == 2:
                         print("Aborting ...")
+                        refresh_and_done()
+                        return -1
+                    res = get_device_mode(expect_bootloader=True, timeout=60, detected_mode=detected_mode)
+                    if res == -1:
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the watch or watch is not in bootloader mode.")
+                        print("Aborting ...\n")
                         refresh_and_done()
                         return -1
                     continue_ota_flag = True
@@ -8240,7 +8342,8 @@ def flash_phone(self):
                     message_en += "- Press the side button to apply.\n"
                     message_en += "\n"
                     message_en += "When applied, the watch should reboot to system. <br/>\n"
-                    message_en += "Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n"
+                    message_en += "_PixelFlasher will automatically detect your watch once it boots to system, "
+                    message_en += "or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n"
 
                     message = _("## Your watch should now be in Android Recovery\n")
                     message += "\n"
@@ -8250,34 +8353,33 @@ def flash_phone(self):
                     message += _("- Press the side button to apply.\n")
                     message += "\n"
                     message += _("When applied, the watch should reboot to system. <br/>\n")
-                    message += _("Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n")
+                    message += _("_PixelFlasher will automatically detect your watch once it boots to system, ")
+                    message += _("or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,300],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes={'adb'},
+                        size=(800, 320),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
+                    system_timeout = self.config.reboot_to_system_timeout or 90
+                    adb_confirmed = (
+                        detected_mode
+                        if detected_mode == 'adb'
+                        else wait_for_device_mode(
+                            device_id,
+                            expected_modes={'adb'},
+                            timeout=system_timeout,
+                            poll_interval=0.5,
+                            update=False,
+                        )
+                    )
+                    if adb_confirmed == 'adb':
+                        launch_ota_merge_logcat(Device(device_id, 'adb'))
+                        update_phones(device_id, 'adb')
+                        skip_final_sleep = True
 
             # continue with flashing
             if continue_ota_flag:
@@ -8313,14 +8415,16 @@ def flash_phone(self):
                         return -1
 
                 # reboot to system if needed
-                reboot_to_system_if_needed()
+                if reboot_to_system_if_needed() == 0 and not self.config.no_reboot:
+                    launch_ota_merge_logcat(Device(device_id, 'adb'))
+                    skip_final_sleep = True
 
         # !!!!!!!!!!!!
         # Factory
         # !!!!!!!!!!!!
         else:
             # get device state
-            res = get_device_mode(expect_bootloader=True)
+            res = get_device_mode(expect_bootloader=True, timeout=60)
             if res == -1:
                 refresh_and_done()
                 return -1
@@ -8343,7 +8447,7 @@ def flash_phone(self):
         # !!!!!!!!!!!!
         # Done
         # !!!!!!!!!!!!
-        refresh_and_done(True)
+        refresh_and_done(True, skip_sleep=skip_final_sleep)
         return 0
 
     finally:

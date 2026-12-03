@@ -37,10 +37,11 @@ import os
 from urllib.parse import urlparse
 
 import wx
+from ui_scaling import dip, fit_window_to_display
 
 
 def show_factory_image_dialog(parent, title, instruction, root_label, nodes, size=(850, 620), download_button=False):
-    dialog = wx.Dialog(parent, title=title, size=size)
+    dialog = wx.Dialog(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
     instruction_label = wx.StaticText(dialog, label=instruction)
     tree_ctrl = wx.TreeCtrl(dialog, style=wx.TR_DEFAULT_STYLE | wx.TR_SINGLE)
     root = tree_ctrl.AddRoot(root_label)
@@ -132,11 +133,19 @@ def show_factory_image_dialog(parent, title, instruction, root_label, nodes, siz
     if download_btn:
         download_btn.Bind(wx.EVT_BUTTON, on_download)
 
+    pad = dip(dialog, 10)
     dialog_sizer = wx.BoxSizer(wx.VERTICAL)
-    dialog_sizer.Add(instruction_label, 0, wx.ALL, 10)
-    dialog_sizer.Add(tree_ctrl, 1, wx.EXPAND | wx.ALL, 10)
-    dialog_sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+    dialog_sizer.Add(instruction_label, 0, wx.ALL, pad)
+    dialog_sizer.Add(tree_ctrl, 1, wx.EXPAND | wx.ALL, pad)
+    dialog_sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.ALL, pad)
     dialog.SetSizer(dialog_sizer)
+    fit_window_to_display(
+        dialog,
+        desired_dip=size,
+        min_dip=(480, 360),
+        max_ratio=0.90,
+        center=True,
+    )
     update_button_states()
 
     selected_data = None

@@ -78,11 +78,12 @@ class KsuAssetSelectorDialog(wx.Dialog):
         main_sizer.Add(filter_sizer, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
 
         # Asset list
+        from ui_scaling import dip, fit_window_to_display
         self.asset_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
-        self.asset_list.AppendColumn(_("Asset Name"), width=500)
-        self.asset_list.AppendColumn(_("Version"), width=100)
-        self.asset_list.AppendColumn(_("Release"), width=220)
-        self.asset_list.AppendColumn(_("Size"), width=100)
+        self.asset_list.AppendColumn(_("Asset Name"), width=dip(self, 460))
+        self.asset_list.AppendColumn(_("Version"), width=dip(self, 100))
+        self.asset_list.AppendColumn(_("Release"), width=dip(self, 200))
+        self.asset_list.AppendColumn(_("Size"), width=dip(self, 90))
 
         main_sizer.Add(self.asset_list, 1, wx.ALL | wx.EXPAND, 10)
 
@@ -114,24 +115,14 @@ class KsuAssetSelectorDialog(wx.Dialog):
 
         self.SetSizer(main_sizer)
 
-        # Check screen size and adjust dialog size if needed
-        display = wx.Display()
-        screen_size = display.GetGeometry().GetSize()
-
-        # Desired size
-        desired_width = 1030
-        desired_height = 950
-
-        # Leave some margin from screen edges
-        margin = 50
-        max_width = screen_size.width - (margin * 2)
-        max_height = screen_size.height - (margin * 2)
-
-        # Adjust size to fit screen
-        final_width = min(desired_width, max_width)
-        final_height = min(desired_height, max_height)
-
-        self.SetSize((final_width, final_height))
+        # Size in DIPs and clamp cleanly to the active monitor's work area
+        fit_window_to_display(
+            self,
+            desired_dip=(920, 720),
+            min_dip=(520, 380),
+            max_ratio=0.90,
+            center=True,
+        )
 
         # Bind events
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)

@@ -80,20 +80,21 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         main_sizer.Add(message_label, 0, wx.ALL | wx.EXPAND, 10)
 
         # Sort arrow images
-        self.il = wx.ImageList(16, 16)
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        from ui_scaling import dip, create_scaled_image_list, fit_window_to_display
+        self.il, [self.sm_up, self.sm_dn] = create_scaled_image_list(
+            self, [images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         # Device list
         self.device_list = ListCtrl(self, -1, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         self.device_list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
-        self.device_list.AppendColumn(_("Device"), width=200)
+        self.device_list.AppendColumn(_("Device"), width=dip(self, 200))
         if self.show_filename:
-            self.device_list.AppendColumn(_("Filename"), width=400)
+            self.device_list.AppendColumn(_("Filename"), width=dip(self, 380))
 
         has_dates = any('last_updated' in d for d in self.devices)
         if has_dates:
-            self.device_list.AppendColumn(_("Last Updated"), width=110)
+            self.device_list.AppendColumn(_("Last Updated"), width=dip(self, 110))
 
         # Populate the list
         self.itemDataMap = {}
@@ -216,8 +217,14 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
     #                               Function _size_and_center
     # ============================================================================
     def _size_and_center(self):
-        self.SetSize((750, 850))
-        self.CenterOnParent()
+        from ui_scaling import fit_window_to_display
+        fit_window_to_display(
+            self,
+            desired_dip=(750, 680),
+            min_dip=(460, 360),
+            max_ratio=0.90,
+            center=True,
+        )
 
     # ============================================================================
     #                               Function on_item_activated

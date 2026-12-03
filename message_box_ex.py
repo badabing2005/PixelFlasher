@@ -39,9 +39,11 @@ import darkdetect
 import markdown
 import wx
 from wx import html as wx_html
+import wx.lib.scrolledpanel as scrolled
 
 from runtime import *
 from i18n import _
+from ui_scaling import dip, dip_size, fit_window_to_display, get_mono_font, get_display_client_area
 
 class MessageBoxEx(wx.Dialog):
     def __init__(
@@ -69,6 +71,8 @@ class MessageBoxEx(wx.Dialog):
             enable_buttons_on_radio=None,
             **kwargs
         ):
+        style = kwargs.get('style', wx.DEFAULT_DIALOG_STYLE) | wx.RESIZE_BORDER
+        kwargs['style'] = style
         wx.Dialog.__init__(self, *args, **kwargs)
         self.SetTitle(title)
         self.button_texts = button_texts or []
@@ -84,6 +88,8 @@ class MessageBoxEx(wx.Dialog):
         self.radio_initial_value = radio_initial_value
         self.radio_default_none = radio_default_none
         self.enable_buttons_on_radio = enable_buttons_on_radio
+        self.auto_dismissed = False
+        self.auto_dismiss_data = None
         if checkbox_initial_values is not None:
             self.checkbox_initial_values = checkbox_initial_values
         else:
@@ -114,7 +120,13 @@ class MessageBoxEx(wx.Dialog):
         message_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
         if is_md:
-            self.html = wx_html.HtmlWindow(self, wx.ID_ANY, size=size)
+            area = get_display_client_area(self)
+            req_px = dip_size(self, size[0], size[1])
+            html_size = wx.Size(
+                min(req_px.width, max(dip(self, 360), int(area.width * 0.80))),
+                min(req_px.height, max(dip(self, 220), int(area.height * 0.68))),
+            )
+            self.html = wx_html.HtmlWindow(self, wx.ID_ANY, size=html_size)
             if message:
                 message = message.strip()  # Remove leading/trailing whitespace
             md_html = markdown.markdown(message or "", extensions=['extra'])
@@ -136,13 +148,25 @@ class MessageBoxEx(wx.Dialog):
                 self.html.SetPage(md_html)
 
             self.html.Bind(wx_html.EVT_HTML_LINK_CLICKED, self._onLinkClicked)
-            message_sizer.Add(self.html, 1, wx.ALL | wx.EXPAND, 20)
+            message_sizer.Add(self.html, 1, wx.ALL | wx.EXPAND, dip(self, 12))
         else:
-            self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
+            msg_scroll = scrolled.ScrolledPanel(self)
+            msg_scroll_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.message_label = wx.StaticText(msg_scroll, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
             self.message_label.Wrap(-1)
-            self.message_label.SetFont(wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL))
-            self.message_label.Label = message
-            message_sizer.Add(self.message_label, 1, wx.ALL | wx.EXPAND, 20)
+            self.message_label.SetFont(get_mono_font(msg_scroll))
+            self.message_label.Label = message or ""
+            msg_scroll_sizer.Add(self.message_label, 1, wx.ALL | wx.EXPAND, dip(msg_scroll, 8))
+            msg_scroll.SetSizer(msg_scroll_sizer)
+            msg_scroll.SetupScrolling(scroll_x=True, scroll_y=True, rate_x=10, rate_y=10, scrollToTop=True)
+            best = self.message_label.GetBestSize()
+            area = get_display_client_area(self)
+            pad_w = dip(self, 36)
+            pad_h = dip(self, 32)
+            scroll_w = min(best.width + pad_w, max(dip(self, 360), int(area.width * 0.80)))
+            scroll_h = min(best.height + pad_h, max(dip(self, 120), int(area.height * 0.62)))
+            msg_scroll.SetMinSize(wx.Size(scroll_w, scroll_h))
+            message_sizer.Add(msg_scroll, 1, wx.ALL | wx.EXPAND, dip(self, 10))
 
         vSizer.Add(message_sizer, 1, wx.EXPAND, 5)
 
@@ -228,23 +252,22 @@ class MessageBoxEx(wx.Dialog):
                 radio_sizer.Add(radio_button, 0, wx.ALL, 5)
             vSizer.Add(radio_sizer, 0, wx.EXPAND | wx.ALL, 10)
 
-        buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        buttons_sizer = wx.WrapSizer(wx.HORIZONTAL)
         # do this to not have any focus on the buttons, if default_button is set, then the corresponding button will have focus
         self.SetFocus()
         if button_texts is not None:
+            btn_pad = dip(self, 10)
             for i, button_text in enumerate(button_texts):
                 button = wx.Button(self, wx.ID_ANY, button_text, wx.DefaultPosition, wx.DefaultSize, 0)
                 self.buttons.append(button)
-                buttons_sizer.Add(button, 0, wx.ALL, 20)
+                buttons_sizer.Add(button, 0, wx.ALL, btn_pad)
                 button.Bind(wx.EVT_BUTTON, lambda e, i=i: self._onButtonClick(e, i))
                 if self.default_button == i + 1:
                     self._setDefaultButton(button)
                 if disable_buttons is not None and i + 1 in disable_buttons:
                     button.Disable()
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
-        vSizer.Add(buttons_sizer, 0, wx.EXPAND, 5)
+        vSizer.Add(buttons_sizer, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, dip(self, 5))
 
         # Apply initial disabled state for buttons gated on radio selection
         if self.enable_buttons_on_radio is not None and self.radio_default_none:
@@ -252,8 +275,9 @@ class MessageBoxEx(wx.Dialog):
                 if btn_idx - 1 < len(self.buttons):
                     self.buttons[btn_idx - 1].Disable()
 
-        # Autosize the dialog
-        self.SetSizerAndFit(vSizer)
+        # Autosize and clamp cleanly to the active display
+        self.SetSizer(vSizer)
+        fit_window_to_display(self, min_dip=(340, 180), max_ratio=0.90, center=True)
         self.Bind(wx.EVT_CLOSE, self._onDialogClose)
 
     def _setDefaultButton(self, button):
@@ -294,6 +318,18 @@ class MessageBoxEx(wx.Dialog):
                     break
 
         self.EndModal(button_value)
+
+    def auto_dismiss(self, button_value=1, data=None):
+        """Safely dismiss a modal MessageBoxEx from any thread."""
+        def _do_dismiss():
+            try:
+                if self and self.IsModal():
+                    self.auto_dismissed = True
+                    self.auto_dismiss_data = data
+                    self._emit_modal_result(button_value)
+            except RuntimeError:
+                pass
+        wx.CallAfter(_do_dismiss)
 
     def _onDialogClose(self, event):
         if self.IsModal():

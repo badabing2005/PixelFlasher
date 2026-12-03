@@ -58,6 +58,7 @@ class FilePickerComboBox(wx.Panel):
         self.history = []
 
         self.combo_box = wx.ComboBox(self, wx.ID_ANY, style=wx.CB_READONLY)
+        self.combo_box.SetMinSize(wx.Size(self.FromDIP(100), -1))
         self.browse_button = wx.Button(self, wx.ID_ANY, _('Browse'))
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -84,9 +85,8 @@ class FilePickerComboBox(wx.Panel):
         self.browse_button.SetLabel(label)
 
     def SetButtonWidth(self, width):
-        current_size = self.browse_button.GetSize()
-        self.browse_button.SetMinSize(wx.Size(width, current_size.GetHeight()))
-        self.browse_button.SetSize(wx.Size(width, current_size.GetHeight()))
+        self.browse_button.SetMinSize(wx.Size(width, -1))
+        self.Layout()
 
     def GetButtonWidth(self):
         return self.browse_button.GetSize().GetWidth()
@@ -211,16 +211,37 @@ class DropDownLink(wx.BitmapButton):
 #                               Class DropDownButton
 # ============================================================================
 class DropDownButton(buttons.GenBitmapTextButton):
-    # def __init__(self, parent, id=wx.ID_ANY, label='', pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
-    #     super().__init__(parent, id, wx.NullBitmap, label, pos, size, style)
     def __init__(self, parent, id, bitmap, label, pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
-        super().__init__(parent, id, bitmap, label, pos, size, style)
+        self._bitmap_bundle = None
+        if isinstance(bitmap, wx.BitmapBundle):
+            self._bitmap_bundle = bitmap
+            resolved_bitmap = bitmap.GetBitmapFor(parent) if bitmap.IsOk() else wx.NullBitmap
+        else:
+            resolved_bitmap = bitmap
+        super().__init__(parent, id, resolved_bitmap, label, pos, size, style)
         self.Bind(wx.EVT_BUTTON, self.OnButtonClick)
+        if hasattr(wx, "EVT_DPI_CHANGED"):
+            self.Bind(wx.EVT_DPI_CHANGED, self._on_dpi_changed)
         self.popup_menu = wx.Menu()
 
+    def _on_dpi_changed(self, event):
+        if self._bitmap_bundle is not None and self._bitmap_bundle.IsOk():
+            self.SetBitmapLabel(self._bitmap_bundle.GetBitmapFor(self))
+            self.InvalidateBestSize()
+        event.Skip()
+
     def SetBitmap(self, bitmap):
-        if bitmap.IsOk():
+        if isinstance(bitmap, wx.BitmapBundle):
+            self._bitmap_bundle = bitmap
+            if bitmap.IsOk():
+                self.SetBitmapLabel(bitmap.GetBitmapFor(self))
+                self.InvalidateBestSize()
+            else:
+                print("Invalid bitmap")
+        elif bitmap.IsOk():
+            self._bitmap_bundle = None
             self.SetBitmapLabel(bitmap)
+            self.InvalidateBestSize()
         else:
             print("Invalid bitmap")
 
@@ -264,9 +285,8 @@ class ResizableButtonDirPickerCtrl(wx.DirPickerCtrl):
 
     def SetButtonWidth(self, width):
         if self.GetPickerCtrl():
-            current_size = self.GetPickerCtrl().GetSize()
-            self.GetPickerCtrl().SetMinSize(wx.Size(width, current_size.GetHeight()))
-            self.GetPickerCtrl().SetSize(wx.Size(width, current_size.GetHeight()))
+            self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
+            self.Layout()
 
     def GetButtonWidth(self):
         if self.GetPickerCtrl():
@@ -298,9 +318,8 @@ class ResizableButtonFilePickerCtrl(wx.FilePickerCtrl):
 
     def SetButtonWidth(self, width):
         if self.GetPickerCtrl():
-            current_size = self.GetPickerCtrl().GetSize()
-            self.GetPickerCtrl().SetMinSize(wx.Size(width, current_size.GetHeight()))
-            self.GetPickerCtrl().SetSize(wx.Size(width, current_size.GetHeight()))
+            self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
+            self.Layout()
 
     def GetButtonWidth(self):
         if self.GetPickerCtrl():

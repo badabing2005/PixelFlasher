@@ -43,6 +43,7 @@ from runtime import (
                         toggle_device_enabled,
                         format_device_model_display
                     )
+from ui_scaling import dip, fit_window_to_display
 
 
 # ============================================================================
@@ -51,11 +52,17 @@ from runtime import (
 class ManageDevicesDialog(wx.Dialog):
     def __init__(self, parent, title=_("Manage Devices")):
         super().__init__(parent, title=title, style=wx.RESIZE_BORDER | wx.DEFAULT_DIALOG_STYLE)
-        self.SetSize((1200, 600))
         self.devices = {}
         self.load_devices()
         self.init_ui()
         self.refresh_list()
+        fit_window_to_display(
+            self,
+            desired_dip=(1020, 580),
+            min_dip=(560, 380),
+            max_ratio=0.92,
+            center=True,
+        )
 
     # -----------------------------------------------
     #                  load_devices
@@ -84,12 +91,12 @@ class ManageDevicesDialog(wx.Dialog):
         list_sizer = wx.StaticBoxSizer(list_box, wx.VERTICAL)
 
         self.device_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
-        self.device_list.AppendColumn(_("Device ID"), width=180)
-        self.device_list.AppendColumn(_("Model"), width=220)
-        self.device_list.AppendColumn(_("Custom Label"), width=150)
-        self.device_list.AppendColumn(_("Enabled"), width=100)
-        self.device_list.AppendColumn(_("Connected"), width=100)
-        self.device_list.AppendColumn(_("Last Seen"), width=160)
+        self.device_list.AppendColumn(_("Device ID"), width=dip(self, 160))
+        self.device_list.AppendColumn(_("Model"), width=dip(self, 200))
+        self.device_list.AppendColumn(_("Custom Label"), width=dip(self, 140))
+        self.device_list.AppendColumn(_("Enabled"), width=dip(self, 85))
+        self.device_list.AppendColumn(_("Connected"), width=dip(self, 85))
+        self.device_list.AppendColumn(_("Last Seen"), width=dip(self, 150))
 
         list_sizer.Add(self.device_list, 1, wx.EXPAND | wx.ALL, 5)
         h_sizer.Add(list_sizer, 1, wx.EXPAND | wx.ALL, 5)

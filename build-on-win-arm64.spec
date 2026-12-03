@@ -83,4 +83,5 @@ exe = EXE(pyz,
           upx=True,
           target_arch='arm64',
           console=False,
+          manifest='PixelFlasher.manifest',
           icon='images\\icon-dark-256.ico')

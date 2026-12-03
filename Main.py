@@ -63,8 +63,26 @@ from packaging.version import parse
 import images as images
 import cProfile, pstats
 
-with contextlib.suppress(Exception):
-    ctypes.windll.shcore.SetProcessDpiAwareness(True)
+from ui_scaling import (
+    enable_dpi_awareness,
+    dip,
+    dip_size,
+    make_bitmap_bundle,
+    scaled_bitmap,
+    create_scaled_image_list,
+    restore_window_geometry,
+    save_window_size_dip,
+    ensure_window_on_screen,
+    get_display_client_area,
+    get_base_font,
+    get_bold_font,
+    get_mono_font,
+    get_list_header_font,
+    VerticalScrolledPanel,
+    ResponsiveToolBar,
+)
+
+enable_dpi_awareness()
 
 from config import Config
 from custom_controls import *
@@ -435,7 +453,7 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
             watch_icon = images.watch_green_24.GetBitmap()
             device_icon = images.star_green_24.GetBitmap()
             if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
-                self.parent.firmware_button.SetBitmap(images.open_link_24.GetBitmap())
+                self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_24, 20))
 
             if device:
                 device_hardware = device.hardware
@@ -561,7 +579,7 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
             if download_available:
                 self.parent.toast(_("Updates are available"), _("ℹ️ There are updates available for your device.\nCheck Google Images menu."))
                 if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
-                    self.parent.firmware_button.SetBitmap(images.open_link_red_24.GetBitmap())
+                    self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_red_24, 20))
 
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while building Google Images Menu.")
@@ -697,23 +715,26 @@ class PixelFlasher(wx.Frame):
         init_db()
         # Remove leftover swap files from a previous in-app update attempt
         self_update.cleanup_stale_updates()
-        wx.Frame.__init__(self, parent, -1, title, size=(self.config.width, self.config.height),
+        wx.Frame.__init__(self, parent, -1, title, size=wx.DefaultSize,
             style=wx.DEFAULT_FRAME_STYLE | wx.NO_FULL_REPAINT_ON_RESIZE | wx.SYSTEM_MENU | wx.CLOSE_BOX)
 
-        # Base first run size on resolution.
-        if self.config.first_run:
-            x = int((self.CharWidth * self.config.width) / 11)
-            y = int((self.CharHeight * self.config.height) / 25)
-            self.SetSize(x, y)
-        self.SetMinSize((600, 400))
-
-        # Make sure position is not -32000, -32000 (minimized)
-        if self.config.pos_x == -32000 or self.config.pos_y == -32000:
-            self.Center()
-            # Update config with centered position
-            pos = self.GetPosition()
-            self.config.pos_x = pos.x
-            self.config.pos_y = pos.y
+        # Migrate legacy configs that persisted raw physical pixels into logical DIPs
+        if not getattr(self.config, 'geometry_in_dip', True):
+            dpi_scale = max(1.0, float(self.GetDPIScaleFactor()))
+            if dpi_scale > 1.0:
+                if self.config.width:
+                    self.config.width = int(round(self.config.width / dpi_scale))
+                if self.config.height:
+                    self.config.height = int(round(self.config.height / dpi_scale))
+                if self.config.magisk_width:
+                    self.config.magisk_width = int(round(self.config.magisk_width / dpi_scale))
+                if self.config.magisk_height:
+                    self.config.magisk_height = int(round(self.config.magisk_height / dpi_scale))
+                if self.config.pif_width:
+                    self.config.pif_width = int(round(self.config.pif_width / dpi_scale))
+                if self.config.pif_height:
+                    self.config.pif_height = int(round(self.config.pif_height / dpi_scale))
+            self.config.geometry_in_dip = True
 
         # set the language
         if hasattr(self.config, 'language') and self.config.language:
@@ -723,19 +744,38 @@ class PixelFlasher(wx.Frame):
 
         self.toolbar_flags = self.get_toolbar_config()
 
-        self.Center()
         self._build_status_bar()
         self._set_icons()
         self._build_menu_bar()
         self._init_ui()
 
+        saved_pos = None
+        if (
+            not self.config.first_run
+            and self.config.pos_x is not None
+            and self.config.pos_y is not None
+            and self.config.pos_x > -10000
+            and self.config.pos_y > -10000
+        ):
+            saved_pos = (self.config.pos_x, self.config.pos_y)
+
+        restore_window_geometry(
+            self,
+            None if self.config.first_run else self.config.width,
+            None if self.config.first_run else self.config.height,
+            default_dip=(MAIN_WIDTH, MAIN_HEIGHT),
+            is_dip=True,
+            min_dip=(560, 400),
+            saved_pos=saved_pos,
+            max_ratio=0.94,
+        )
+        pos = self.GetPosition()
+        self.config.pos_x = pos.x
+        self.config.pos_y = pos.y
+
         self.redirect_text = RedirectText(self.console_ctrl)
         sys.stdout = self.redirect_text
         sys.stderr = self.redirect_text
-
-        # self.Centre(wx.BOTH)
-        if self.config.pos_x and self.config.pos_y:
-            self.SetPosition((self.config.pos_x, self.config.pos_y))
 
         self.resizing = False
         if not dont_initialize:
@@ -1145,24 +1185,34 @@ class PixelFlasher(wx.Frame):
             # console
             self.console_ctrl.SetFont(font)
         else:
-            font = wx.Font(9, family=wx.FONTFAMILY_DEFAULT, style=wx.FONTSTYLE_NORMAL, weight=wx.FONTWEIGHT_NORMAL, underline=False, faceName='Segoe UI')
+            ui_font = get_base_font(self)
+            mono_font = get_mono_font(self)
+            header_font = get_list_header_font(self, bold=False)
 
             # device list
-            self.device_choice.SetFont(wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,wx.FONTWEIGHT_NORMAL))
+            self.device_choice.SetFont(mono_font)
 
             # boot img list
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10))))
+            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), header_font))
             if sys.platform == "win32":
-                self.list.SetFont(font)
+                self.list.SetFont(ui_font)
             else:
-                self.list.SetFont(wx.Font(11, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,wx.FONTWEIGHT_NORMAL))
+                self.list.SetFont(mono_font)
 
             # console
-            self.console_ctrl.SetFont(wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,wx.FONTWEIGHT_NORMAL))
+            self.console_ctrl.SetFont(mono_font)
             if darkdetect.isLight():
                 self.console_ctrl.SetBackgroundColour(wx.WHITE)
                 self.console_ctrl.SetForegroundColour(wx.BLUE)
                 self.console_ctrl.SetDefaultStyle(wx.TextAttr(wx.BLUE))
+
+        # Keep boot list height proportional to the active font while allowing horizontal shrinking
+        if hasattr(self, 'list'):
+            list_h = max(dip(self, 96), self.list.GetCharHeight() * 6)
+            self.list.SetMinSize(wx.Size(dip(self, 120), list_h))
+
+        if hasattr(self, '_update_uniform_button_widths'):
+            self._update_uniform_button_widths()
 
         self._refresh_ui()
 
@@ -1186,26 +1236,37 @@ class PixelFlasher(wx.Frame):
     # -----------------------------------------------
     def _build_toolbar(self, flags, destroy=False):
         try:
-            if destroy:
-                self.tb.Destroy()
+            old_tb = getattr(self, 'tb', None)
+            if destroy and old_tb is not None:
+                old_tb.Destroy()
+                self.tb = None
+            old_sep = getattr(self, 'tb_separator', None)
+            if old_sep is not None:
+                old_sep.Destroy()
+                self.tb_separator = None
 
-            tb = self.CreateToolBar(flags)
-            # tb = MultiLineToolbar(self, flags)  # Use the custom MultiLineToolbar class
+            tb = ResponsiveToolBar(self, flags)
             self.tb = tb
 
-            tsize = (64, 64)
+            # Use 24x24 logical DIP icons backed by high-res 64px BitmapBundles:
+            # compact on 800x600/laptops, crisp 36px at 150%, 48px at 200%/Retina 4K.
+            tb_dip = 24
+            tsize = dip_size(tb, tb_dip, tb_dip)
             null_bmp = wx.BitmapBundle(wx.NullBitmap)
             tb.SetToolBitmapSize(tsize)
 
+            def _tb_icon(embedded_img):
+                return make_bitmap_bundle(embedded_img, tb_dip)
+
             # Install APK
             if self.config.toolbar['visible']['install_apk']:
-                tb.AddTool(toolId=5, label=_("Install APK"), bitmap=images.install_apk_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Install APK on the device"), longHelp=_("Install APK on the device"), clientData=None)
+                tb.AddTool(toolId=5, label=_("Install APK"), bitmap=_tb_icon(images.install_apk_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Install APK on the device"), longHelp=_("Install APK on the device"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=5)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=5)
 
             # Package Manager
             if self.config.toolbar['visible']['package_manager']:
-                tb.AddTool(toolId=8, label=_("App Manager"), bitmap=images.packages_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Package Manager"), longHelp=_("Manage Apps / Packages"), clientData=None)
+                tb.AddTool(toolId=8, label=_("App Manager"), bitmap=_tb_icon(images.packages_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Package Manager"), longHelp=_("Manage Apps / Packages"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=8)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=8)
 
@@ -1215,37 +1276,37 @@ class PixelFlasher(wx.Frame):
 
             # Shell
             if self.config.toolbar['visible']['adb_shell']:
-                tb.AddTool(toolId=10, label=_("ADB Shell"), bitmap=images.shell_64.GetBitmap(), bmpDisabled=images.shell_64_disabled.GetBitmap(), kind=wx.ITEM_NORMAL, shortHelp=_("Open ADB shell to the device."), longHelp=_("Open adb shell to the device"), clientData=None)
+                tb.AddTool(toolId=10, label=_("ADB Shell"), bitmap=_tb_icon(images.shell_64), bmpDisabled=_tb_icon(images.shell_64_disabled), kind=wx.ITEM_NORMAL, shortHelp=_("Open ADB shell to the device."), longHelp=_("Open adb shell to the device"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=10)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=10)
 
             # Scrcpy
             if self.config.toolbar['visible']['scrcpy']:
-                tb.AddTool(toolId=15, label=_("Scrcpy"), bitmap=images.scrcpy_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Launch Screen Copy"), longHelp=_("Launch Screen Copy"), clientData=None)
+                tb.AddTool(toolId=15, label=_("Scrcpy"), bitmap=_tb_icon(images.scrcpy_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Launch Screen Copy"), longHelp=_("Launch Screen Copy"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=15)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=15)
 
             # Device Info
             if self.config.toolbar['visible']['device_info']:
-                tb.AddTool(toolId=20, label=_("Device Info"), bitmap=images.about_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Dump Full Device Info"), longHelp=_("Dump Full Device Info"), clientData=None)
+                tb.AddTool(toolId=20, label=_("Device Info"), bitmap=_tb_icon(images.about_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Dump Full Device Info"), longHelp=_("Dump Full Device Info"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=20)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=20)
 
             # Check Verity / Verification
             # if self.config.toolbar['visible']['check_verity']:
-            #     tb.AddTool(toolId=30, label=_("Verify"), bitmap=images.shield_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Check Verity / Verification status"), longHelp=_("Check Verity / Verification status"), clientData=None)
+            #     tb.AddTool(toolId=30, label=_("Verify"), bitmap=_tb_icon(images.shield_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Check Verity / Verification status"), longHelp=_("Check Verity / Verification status"), clientData=None)
             #     self.Bind(wx.EVT_TOOL, self.OnToolClick, id=30)
             #     self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=30)
 
             # Partition Manager
             if self.config.toolbar['visible']['partition_manager'] and self.config.advanced_options:
-                tb.AddTool(toolId=40, label=_("Partitions"), bitmap=images.partition_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Partition Manager"), longHelp=_("Partition Manager"), clientData=None)
+                tb.AddTool(toolId=40, label=_("Partitions"), bitmap=_tb_icon(images.partition_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Partition Manager"), longHelp=_("Partition Manager"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=40)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=40)
 
             # PI Analysis Report
             if self.config.toolbar['visible']['pi_analysis_report']:
-                tb.AddTool(toolId=50, label=_("PI Analysis Report"), bitmap=images.analyze_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("PI Analysis Report"), longHelp=_("PI Analysis Report"), clientData=None)
+                tb.AddTool(toolId=50, label=_("PI Analysis Report"), bitmap=_tb_icon(images.analyze_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("PI Analysis Report"), longHelp=_("PI Analysis Report"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=50)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=50)
 
@@ -1256,7 +1317,7 @@ class PixelFlasher(wx.Frame):
 
             # Switch Slot
             if self.config.toolbar['visible']['switch_slot'] and self.config.advanced_options:
-                tb.AddTool(toolId=100, label=_("Switch Slot"), bitmap=images.switch_slot_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Switch to the other Slot"), longHelp=_("Switch to the other Slot"), clientData=None)
+                tb.AddTool(toolId=100, label=_("Switch Slot"), bitmap=_tb_icon(images.switch_slot_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Switch to the other Slot"), longHelp=_("Switch to the other Slot"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=100)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=100)
                 # separator
@@ -1264,49 +1325,49 @@ class PixelFlasher(wx.Frame):
 
             # Reboot to System
             if self.config.toolbar['visible']['reboot_system']:
-                tb.AddTool(toolId=110, label=_("System"), bitmap=images.reboot_system_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to System"), longHelp=_("Reboot to System"), clientData=None)
+                tb.AddTool(toolId=110, label=_("System"), bitmap=_tb_icon(images.reboot_system_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to System"), longHelp=_("Reboot to System"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=110)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=110)
 
             # Reboot to Bootloader
             if self.config.toolbar['visible']['reboot_bootloader']:
-                tb.AddTool(toolId=120, label=_("Bootloader"), bitmap=images.reboot_bootloader_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Bootloader"), longHelp=_("Reboot to Bootloader"), clientData=None)
+                tb.AddTool(toolId=120, label=_("Bootloader"), bitmap=_tb_icon(images.reboot_bootloader_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Bootloader"), longHelp=_("Reboot to Bootloader"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=120)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=120)
 
             # Reboot to fastbootd
             if self.config.toolbar['visible']['reboot_fastbootd']:
-                tb.AddTool(toolId=125, label=_("Fastbootd"), bitmap=images.reboot_fastbootd_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to userspace fastboot (fastbootd)"), longHelp=_("Reboot to userspace fastboot (fastbootd)"), clientData=None)
+                tb.AddTool(toolId=125, label=_("Fastbootd"), bitmap=_tb_icon(images.reboot_fastbootd_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to userspace fastboot (fastbootd)"), longHelp=_("Reboot to userspace fastboot (fastbootd)"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=125)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=125)
 
             # Reboot to Recovery
             if self.config.toolbar['visible']['reboot_recovery'] and self.config.advanced_options:
-                tb.AddTool(toolId=130, label=_("Recovery"), bitmap=images.reboot_recovery_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Recovery"), longHelp=_("Reboot to Recovery"), clientData=None)
+                tb.AddTool(toolId=130, label=_("Recovery"), bitmap=_tb_icon(images.reboot_recovery_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Recovery"), longHelp=_("Reboot to Recovery"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=130)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=130)
 
             # Reboot to Interactive Recovery
             if self.config.toolbar['visible']['reboot_recovery_interactive'] and self.config.advanced_options:
-                tb.AddTool(toolId=135, label=_("iRecovery"), bitmap=images.reboot_irecovery_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Interactive Recovery"), longHelp=_("Reboot to Interactive Recovery"), clientData=None)
+                tb.AddTool(toolId=135, label=_("iRecovery"), bitmap=_tb_icon(images.reboot_irecovery_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Interactive Recovery"), longHelp=_("Reboot to Interactive Recovery"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=135)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=135)
 
             # Reboot to Safe Mode
             if self.config.toolbar['visible']['reboot_safe_mode'] and self.config.advanced_options:
-                tb.AddTool(toolId=140, label=_("Safe Mode"), bitmap=images.reboot_safe_mode_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Safe Mode"), longHelp=_("Reboot to Safe Mode"), clientData=None)
+                tb.AddTool(toolId=140, label=_("Safe Mode"), bitmap=_tb_icon(images.reboot_safe_mode_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Safe Mode"), longHelp=_("Reboot to Safe Mode"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=140)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=140)
 
             # Reboot to Download
             if self.config.toolbar['visible']['reboot_download'] and self.config.advanced_options:
-                tb.AddTool(toolId=150, label=_("Download"), bitmap=images.reboot_download_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Download Mode"), longHelp=_("Reboot to Download Mode"), clientData=None)
+                tb.AddTool(toolId=150, label=_("Download"), bitmap=_tb_icon(images.reboot_download_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Download Mode"), longHelp=_("Reboot to Download Mode"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=150)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=150)
 
             # Reboot to Sideload
             if self.config.toolbar['visible']['reboot_sideload'] and self.config.advanced_options:
-                tb.AddTool(toolId=160, label=_("Sideload"), bitmap=images.reboot_sideload_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Sideload Mode"), longHelp=_("Reboot to Sideload Mode"), clientData=None)
+                tb.AddTool(toolId=160, label=_("Sideload"), bitmap=_tb_icon(images.reboot_sideload_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Reboot to Sideload Mode"), longHelp=_("Reboot to Sideload Mode"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=160)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=160)
 
@@ -1316,31 +1377,31 @@ class PixelFlasher(wx.Frame):
 
             # Manage Magisk Settings (json file knows this and magisk_modules)
             if self.config.toolbar['visible']['magisk_modules']:
-                tb.AddTool(toolId=200, label=_("Magisk"), bitmap=images.magisk_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Manage Magisk modules and settings"), longHelp=_("Manage Magisk modules and settings"), clientData=None)
+                tb.AddTool(toolId=200, label=_("Magisk"), bitmap=_tb_icon(images.magisk_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Manage Magisk modules and settings"), longHelp=_("Manage Magisk modules and settings"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=200)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=200)
 
             # Download and Install Magisk Manager
             if self.config.toolbar['visible']['install_magisk']:
-                tb.AddTool(toolId=210, label=_("Rooting App"), bitmap=images.install_magisk_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU"), longHelp=_("Download / Install rooting app like Magisk or KernelSU or APatch or SukiSU or Wild_KSU"), clientData=None)
+                tb.AddTool(toolId=210, label=_("Rooting App"), bitmap=_tb_icon(images.install_magisk_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU"), longHelp=_("Download / Install rooting app like Magisk or KernelSU or APatch or SukiSU or Wild_KSU"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=210)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=210)
 
             # Magisk Backup Manager
             if self.config.toolbar['visible']['magisk_backup_manager']:
-                tb.AddTool(toolId=220, label=_("Magisk Backup"), bitmap=images.backup_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Magisk Backup Manager"), longHelp=_("Magisk Backup Manager"), clientData=None)
+                tb.AddTool(toolId=220, label=_("Magisk Backup"), bitmap=_tb_icon(images.backup_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Magisk Backup Manager"), longHelp=_("Magisk Backup Manager"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=220)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=220)
 
             # Pif Manager
             if self.config.toolbar['visible']['pif_manager']:
-                tb.AddTool(toolId=225, label=_("Pif Manager"), bitmap=images.pif_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Pif Manager"), longHelp=_("Pif Manager"), clientData=None)
+                tb.AddTool(toolId=225, label=_("Pif Manager"), bitmap=_tb_icon(images.pif_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Pif Manager"), longHelp=_("Pif Manager"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=225)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=225)
 
             # SOS, Disable Magisk Modules
             if self.config.toolbar['visible']['sos'] and self.config.advanced_options:
-                tb.AddTool(toolId=230, label=_("SOS"), bitmap=images.sos_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Remove Magisk Modules\nThis button issues the following command:\n    adb wait-for-device shell magisk --remove-modules\nThis helps for cases where device bootloops due to incompatible magisk modules(YMMV)."), longHelp=_("SOS"), clientData=None)
+                tb.AddTool(toolId=230, label=_("SOS"), bitmap=_tb_icon(images.sos_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Remove Magisk Modules\nThis button issues the following command:\n    adb wait-for-device shell magisk --remove-modules\nThis helps for cases where device bootloops due to incompatible magisk modules(YMMV)."), longHelp=_("SOS"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=230)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=230)
 
@@ -1350,13 +1411,13 @@ class PixelFlasher(wx.Frame):
 
             # Lock Bootloader
             if self.config.toolbar['visible']['lock_bootloader'] and self.config.advanced_options:
-                tb.AddTool(toolId=300, label=_("Lock"), bitmap=images.lock_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Lock Bootloader"), longHelp=_("Lock Bootloader"), clientData=None)
+                tb.AddTool(toolId=300, label=_("Lock"), bitmap=_tb_icon(images.lock_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Lock Bootloader"), longHelp=_("Lock Bootloader"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=300)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=300)
 
             # UnLock Bootloader
             if self.config.toolbar['visible']['unlock_bootloader'] and self.config.advanced_options:
-                tb.AddTool(toolId=310, label=_("UnLock"), bitmap=images.unlock_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("UnLock Bootloader\nCaution will wipe data"), longHelp=_("UnLock Bootloader"), clientData=None)
+                tb.AddTool(toolId=310, label=_("UnLock"), bitmap=_tb_icon(images.unlock_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("UnLock Bootloader\nCaution will wipe data"), longHelp=_("UnLock Bootloader"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=310)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=310)
 
@@ -1368,28 +1429,67 @@ class PixelFlasher(wx.Frame):
 
             if self.config.toolbar['visible']['configuration']:
             # Configuration
-                tb.AddTool(toolId=900, label=_("Settings"), bitmap=images.settings_64.GetBitmap(), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Settings"), longHelp=_("Configuration Settings"), clientData=None)
+                tb.AddTool(toolId=900, label=_("Settings"), bitmap=_tb_icon(images.settings_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Settings"), longHelp=_("Configuration Settings"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=900)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=900)
 
             # Create Support
-            support_bmp = wx.ArtProvider.GetBitmapBundle(wx.ART_HELP, wx.ART_TOOLBAR, wx.Size(*tsize))
+            support_bmp = wx.ArtProvider.GetBitmapBundle(wx.ART_HELP, wx.ART_TOOLBAR, wx.Size(tb_dip, tb_dip))
             tb.AddTool(toolId=910, label=_("Support"), bitmap=support_bmp, bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Create Support file"), longHelp=_("Create Support file"), clientData=None)
             self.Bind(wx.EVT_TOOL, self.OnToolClick, id=910)
             self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=910)
 
-            # tb.EnableTool(10, False)  # False means disabled
-            # self.disable_all_toolbar_tools(tb)
-
-            tb.SetToolSeparation(10)
-            a = tb.GetMargins()
-            # tb.SetMargins(80, 80)
-            b = tb.GetMargins()
+            tb.SetToolSeparation(dip(tb, 4))
             tb.Realize()
+            if hasattr(self, 'main_panel') and self.main_panel:
+                self._arrange_frame_layout()
+                if destroy:
+                    if getattr(self, 'init_complete', False):
+                        with contextlib.suppress(Exception):
+                            self.update_widget_states()
+                    self.SendSizeEvent()
 
         except Exception as e:
             print("Exception occurred while building the toolbar:", e)
             traceback.print_exc()
+
+    # -----------------------------------------------
+    #             _arrange_frame_layout
+    # -----------------------------------------------
+    def _arrange_frame_layout(self):
+        position = self.config.toolbar.get('tb_position', 'top') if self.config and self.config.toolbar else 'top'
+        old_sizer = self.GetSizer()
+        if old_sizer is not None:
+            old_sizer.Clear(delete_windows=False)
+
+        old_sep = getattr(self, 'tb_separator', None)
+        if old_sep is not None:
+            old_sep.Destroy()
+            self.tb_separator = None
+
+        is_vertical = position in ('left', 'right')
+        sep_style = wx.LI_VERTICAL if is_vertical else wx.LI_HORIZONTAL
+        self.tb_separator = wx.StaticLine(self, style=sep_style)
+
+        tb = getattr(self, 'tb', None)
+        frame_sizer = wx.BoxSizer(wx.HORIZONTAL if is_vertical else wx.VERTICAL)
+        if position in ('top', 'left'):
+            if tb is not None:
+                frame_sizer.Add(tb, 0, wx.EXPAND)
+            frame_sizer.Add(self.tb_separator, 0, wx.EXPAND)
+            frame_sizer.Add(self.main_panel, 1, wx.EXPAND)
+        else:
+            frame_sizer.Add(self.main_panel, 1, wx.EXPAND)
+            frame_sizer.Add(self.tb_separator, 0, wx.EXPAND)
+            if tb is not None:
+                frame_sizer.Add(tb, 0, wx.EXPAND)
+
+        self.SetSizer(frame_sizer, deleteOld=True)
+        if tb is not None:
+            tb.reflow_for_parent()
+        self.Layout()
+        if getattr(self, 'main_panel', None):
+            self.main_panel.update_virtual_size()
 
 
     # -----------------------------------------------
@@ -2456,7 +2556,11 @@ class PixelFlasher(wx.Frame):
             set_console_widget(None)
         except Exception:
             pass
-        self.config.pos_x, self.config.pos_y = self.GetPosition()
+        if not self.IsIconized() and not self.IsMaximized():
+            self.config.pos_x, self.config.pos_y = self.GetPosition()
+            dip_wh = save_window_size_dip(self)
+            if dip_wh is not None:
+                self.config.width, self.config.height = dip_wh
         self.config.save(get_config_file_path())
         puml(":Exit PixelFlasher;<<#palegreen>>\nend\n@enduml\n")
         wx.Exit()
@@ -2466,11 +2570,44 @@ class PixelFlasher(wx.Frame):
     # -----------------------------------------------
     def _on_resize(self, event):
         self.resizing = True
-        self.config.width = self.Rect.Width
-        self.config.height = self.Rect.Height
+        dip_wh = save_window_size_dip(self)
+        if dip_wh is not None:
+            self.config.width, self.config.height = dip_wh
 
+        tb = getattr(self, 'tb', None)
+        if tb is not None and hasattr(tb, 'reflow_for_parent'):
+            tb.reflow_for_parent()
         self.Layout()
+        if hasattr(self, 'main_panel') and self.main_panel:
+            self.main_panel.update_virtual_size()
         event.Skip(True)
+
+    # -----------------------------------------------
+    #                  _on_dpi_changed
+    # -----------------------------------------------
+    def _on_dpi_changed(self, event):
+        event.Skip()
+        wx.CallAfter(self._apply_dpi_update)
+
+    def _apply_dpi_update(self):
+        with contextlib.suppress(Exception):
+            if not self:
+                return
+            self.Freeze()
+            try:
+                self._build_toolbar(self.toolbar_flags, destroy=True)
+                self._rebuild_boot_image_list()
+                self.flash_button.SetMinSize(dip_size(self, -1, 40))
+                self.support_button.SetMinSize(dip_size(self, -1, 30))
+                self.spinner.SetMinSize(dip_size(self, 48, 48))
+                self.console_ctrl.SetMinSize(dip_size(self, 120, 120))
+                list_h = max(dip(self, 96), self.list.GetCharHeight() * 6)
+                self.list.SetMinSize(wx.Size(dip(self, 120), list_h))
+                self._update_uniform_button_widths()
+            finally:
+                self.Thaw()
+            self._refresh_ui()
+            auto_resize_boot_list(self)
 
     # -----------------------------------------------
     #                  _on_link_clicked
@@ -3335,16 +3472,17 @@ class PixelFlasher(wx.Frame):
     #                  _refresh_ui
     # -----------------------------------------------
     def _refresh_ui(self):
-        # Update UI (need to do this resize to get the UI properly refreshed.)
         self.Freeze()
-        self.Update()
-        self.Layout()
-        w, h = self.Size
-        h = h + 100
-        self.Size = (w, h)
-        h = h - 100
-        self.Size = (w, h)
-        self.Thaw()
+        try:
+            tb = getattr(self, 'tb', None)
+            if tb is not None and hasattr(tb, 'reflow_for_parent'):
+                tb.reflow_for_parent()
+            self.Layout()
+            if hasattr(self, 'main_panel') and self.main_panel:
+                self.main_panel.update_virtual_size()
+            self.SendSizeEvent()
+        finally:
+            self.Thaw()
         self.Refresh()
 
     # -----------------------------------------------
@@ -4341,7 +4479,9 @@ class PixelFlasher(wx.Frame):
                 # Set the state of the widget
                 if isinstance(widget, int):
                     # Check if the widget is a toolbar tool ID
-                    self.tb.EnableTool(widget, enable_widget)
+                    tb = getattr(self, 'tb', None)
+                    if tb is not None:
+                        tb.EnableTool(widget, enable_widget)
                 elif isinstance(widget, str):
                     # Handle special case for Flash Mode Radio Button Widget
                     if widget.startswith('mode_radio_button'):
@@ -6929,10 +7069,10 @@ class PixelFlasher(wx.Frame):
 
             will_be_visible = False
             if slot == "a":
-                self.slot_image.SetBitmap(images.slot_a_48.GetBitmap())
+                self.slot_image.SetBitmap(make_bitmap_bundle(images.slot_a_48, 32))
                 will_be_visible = True
             elif slot == "b":
-                self.slot_image.SetBitmap(images.slot_b_48.GetBitmap())
+                self.slot_image.SetBitmap(make_bitmap_bundle(images.slot_b_48, 32))
                 will_be_visible = True
             else:
                 self.slot_image.SetBitmap(wx.NullBitmap)  # Set the bitmap to None
@@ -6964,22 +7104,22 @@ class PixelFlasher(wx.Frame):
 
             will_be_visible = False
             if root_app == "MAGISKSU":
-                self.rooted_with_image.SetBitmap(images.magisk_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.magisk_48, 32))
                 will_be_visible = True
             elif root_app == "KernelSU":
-                self.rooted_with_image.SetBitmap(images.kernelsu_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.kernelsu_48, 32))
                 will_be_visible = True
             elif root_app == "KSU-Next":
-                self.rooted_with_image.SetBitmap(images.kernelsu_next_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.kernelsu_next_48, 32))
                 will_be_visible = True
             elif root_app == "SukiSU":
-                self.rooted_with_image.SetBitmap(images.sukisu_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.sukisu_48, 32))
                 will_be_visible = True
             elif root_app == "WildKSU":
-                self.rooted_with_image.SetBitmap(images.wild_ksu_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.wild_ksu_48, 32))
                 will_be_visible = True
             elif root_app == "APatch":
-                self.rooted_with_image.SetBitmap(images.apatch_48.GetBitmap())
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.apatch_48, 32))
                 will_be_visible = True
             else:
                 self.rooted_with_image.SetBitmap(wx.NullBitmap)  # Set the bitmap to None
@@ -7007,7 +7147,7 @@ class PixelFlasher(wx.Frame):
 
             will_be_visible = False
             if is_rooted:
-                self.rooted_image.SetBitmap(images.rooted.GetBitmap())
+                self.rooted_image.SetBitmap(make_bitmap_bundle(images.rooted, 32))
                 will_be_visible = True
             else:
                 self.rooted_image.SetBitmap(wx.NullBitmap)  # Set the bitmap to None
@@ -7051,16 +7191,16 @@ class PixelFlasher(wx.Frame):
             else:
                 self.mode_radio_button.SetValue(False)
             self.mode_radio_button.SetToolTip(tooltip)
-            sizer.Add(self.mode_radio_button)
-            sizer.AddSpacer(10)
+            sizer.Add(self.mode_radio_button, 0, wx.RIGHT | wx.TOP | wx.BOTTOM | wx.ALIGN_CENTER_VERTICAL, dip(panel, 4))
 
         # ==============
         # UI Setup Here
         # ==============
-        panel = wx.Panel(self)
+        self.main_panel = VerticalScrolledPanel(self)
+        panel = self.main_panel
         vbox = wx.BoxSizer(orient=wx.VERTICAL)
 
-        fgs1 = wx.FlexGridSizer(cols=2, vgap=10, hgap=10)
+        fgs1 = wx.FlexGridSizer(cols=2, vgap=dip(panel, 6), hgap=dip(panel, 8))
 
         # Add the toolbar
         self._build_toolbar(self.toolbar_flags)
@@ -7068,7 +7208,7 @@ class PixelFlasher(wx.Frame):
         # 1st row widgets, Android platform tools
         self.platform_tools_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Android Platform Tools"))
         self.sdk_link = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.sdk_link.SetBitmap(bitmap=images.open_link_24.GetBitmap())
+        self.sdk_link.SetBitmap(bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.sdk_link.SetToolTip(_("Download Latest Android Platform-Tools"))
         self.platform_tools_picker = ResizableButtonDirPickerCtrl(
             parent=panel,
@@ -7076,6 +7216,7 @@ class PixelFlasher(wx.Frame):
             style=wx.DIRP_USE_TEXTCTRL | wx.DIRP_DIR_MUST_EXIST | wx.DIRP_SMALL,
             button_label=_("  Browse  ")
         )
+        self.platform_tools_picker.SetMinSize(dip_size(panel, 120, -1))
         self.platform_tools_picker.SetToolTip(_("Select Android Platform-Tools Folder\nWhere adb and fastboot are located."))
         platform_tools_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         platform_tools_label_sizer.Add(window=self.platform_tools_label, proportion=0, flag=wx.ALL, border=0)
@@ -7088,15 +7229,16 @@ class PixelFlasher(wx.Frame):
         self.device_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("ADB Connected Devices"))
         self.device_label.SetToolTip(_("Double click this label to issue the command:\nadb kill-server"))
         self.wifi_adb = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.wifi_adb.SetBitmap(images.wifi_adb_24.GetBitmap())
+        self.wifi_adb.SetBitmap(make_bitmap_bundle(images.wifi_adb_24, 20))
         self.wifi_adb.SetToolTip(_("Open wireless manager dialog."))
         adb_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         adb_label_sizer.Add(window=self.device_label, proportion=0, flag=wx.ALL, border=0)
         adb_label_sizer.AddStretchSpacer()
         adb_label_sizer.Add(window=self.wifi_adb, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
         self.device_choice = NoScrollComboBox(parent=panel, id=wx.ID_ANY, value=wx.EmptyString, pos=wx.DefaultPosition, size=wx.DefaultSize, choices=[], style=wx.CB_DROPDOWN | wx.CB_READONLY)
+        self.device_choice.SetMinSize(dip_size(panel, 120, -1))
         self.device_choice.SetSelection(-1)
-        self.device_choice.SetFont(font=wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,wx.FONTWEIGHT_NORMAL))
+        self.device_choice.SetFont(font=get_mono_font(panel))
         device_tooltip = _("[root status] [device mode] [device id] [device model] [device firmware]\n\n")
         device_tooltip += _("✓ Rooted with Magisk.\n")
         device_tooltip += _("✗ Probably Not Root (Magisk Tools not found).\n")
@@ -7108,14 +7250,14 @@ class PixelFlasher(wx.Frame):
         self.device_choice.SetToolTip(device_tooltip)
         self.scan_button = wx.Button(parent=panel, label=_("Scan"))
         self.scan_button.SetToolTip(_("Scan only enabled Devices\nPlease manually select the device after the scan is completed."))
-        self.scan_button.SetBitmap(images.scan_24.GetBitmap())
+        self.scan_button.SetBitmap(make_bitmap_bundle(images.scan_24, 20))
         self.scan_all_button = wx.Button(parent=panel, label=_("Scan All"))
         self.scan_all_button.SetToolTip(_("Scan all Devices\nPlease manually select the device after the scan is completed."))
-        self.scan_all_button.SetBitmap(images.scan_all_24.GetBitmap())
+        self.scan_all_button.SetBitmap(make_bitmap_bundle(images.scan_all_24, 20))
         device_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         device_sizer.Add(window=self.device_choice, proportion=1, flag=wx.EXPAND)
-        device_sizer.Add(window=self.scan_all_button, flag=wx.LEFT, border=2)
-        device_sizer.Add(window=self.scan_button, flag=wx.LEFT, border=2)
+        device_sizer.Add(window=self.scan_all_button, flag=wx.LEFT, border=dip(panel, 2))
+        device_sizer.Add(window=self.scan_button, flag=wx.LEFT, border=dip(panel, 2))
 
         # 3rd row Reboot buttons, device related buttons
         # removed
@@ -7127,7 +7269,7 @@ class PixelFlasher(wx.Frame):
         # 5th row widgets, firmware file
         firmware_label = wx.StaticText(parent=panel, label=_("Device Image"))
         self.firmware_button = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.firmware_button.SetBitmap(images.open_link_24.GetBitmap())
+        self.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_24, 20))
         self.firmware_button.SetToolTip(_("Download image file for current Pixel device."))
         self.firmware_picker = FilePickerComboBox(
             parent=panel,
@@ -7136,15 +7278,15 @@ class PixelFlasher(wx.Frame):
         )
         self.firmware_picker.SetToolTip(_("Select Pixel Firmware"))
         self.process_firmware = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        self.process_firmware.SetBitmap(images.process_file_24.GetBitmap())
+        self.process_firmware.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
         self.process_firmware.SetToolTip(_("Process the firmware file and extract the boot.img"))
         firmware_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-        firmware_label_sizer.Add(window=firmware_label, proportion=0, flag=wx.ALL, border=2)
+        firmware_label_sizer.Add(window=firmware_label, proportion=0, flag=wx.ALL, border=dip(panel, 2))
         firmware_label_sizer.AddStretchSpacer(1)
         firmware_label_sizer.Add(window=self.firmware_button, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
         self.firmware_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         self.firmware_sizer.Add(window=self.firmware_picker, proportion=1, flag=wx.EXPAND)
-        self.firmware_sizer.Add(window=self.process_firmware, flag=wx.LEFT, border=2)
+        self.firmware_sizer.Add(window=self.process_firmware, flag=wx.LEFT, border=dip(panel, 2))
 
         # 6th row widgets, custom_rom
         self.custom_rom_checkbox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("Apply Custom ROM"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7158,13 +7300,14 @@ class PixelFlasher(wx.Frame):
             style=wx.FLP_USE_TEXTCTRL,
             button_label=_("Browse")
         )
+        self.custom_rom.SetMinSize(dip_size(panel, 120, -1))
         self.custom_rom.SetToolTip(_("Select Custom ROM"))
         self.process_rom = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        self.process_rom.SetBitmap(images.process_file_24.GetBitmap())
+        self.process_rom.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
         self.process_rom.SetToolTip(_("Process the ROM file and extract the boot.img"))
         custom_rom_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         custom_rom_sizer.Add(window=self.custom_rom, proportion=1, flag=wx.EXPAND)
-        custom_rom_sizer.Add(window=self.process_rom, flag=wx.LEFT, border=2)
+        custom_rom_sizer.Add(window=self.process_rom, flag=wx.LEFT, border=dip(panel, 2))
 
         # 7th row widgets, boot.img related widgets
         self.select_boot_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Select a boot/init_boot"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7185,26 +7328,9 @@ class PixelFlasher(wx.Frame):
         self.rooted_with_image.SetBitmap(wx.NullBitmap)
         self.rooted_with_image.SetToolTip("")
         # list control
-        if self.CharHeight > 20:
-            self.il = wx.ImageList(24, 24)
-            self.idx_magisk = self.il.Add(images.magisk_24.GetBitmap())                 # index 0 - magisk
-            self.idx_apatch = self.il.Add(images.apatch_24.GetBitmap())                 # index 1 - apatch
-            self.idx_kernelsu_next = self.il.Add(images.kernelsu_next_24.GetBitmap())   # index 2 - kernelsu-next
-            self.idx_kernelsu = self.il.Add(images.kernelsu_24.GetBitmap())             # index 3 - kernelsu
-            self.idx_downgrade = self.il.Add(images.downgrade_24.GetBitmap())           # index 4 - downgrade
-            self.idx_sukisu = self.il.Add(images.sukisu_24.GetBitmap())                 # index 5 - sukisu
-            self.idx_wild_ksu = self.il.Add(images.wild_ksu_24.GetBitmap())             # index 6 - wild_ksu
-        else:
-            self.il = wx.ImageList(16, 16)
-            self.idx_magisk = self.il.Add(images.magisk_16.GetBitmap())                 # index 0 - magisk
-            self.idx_apatch = self.il.Add(images.apatch_16.GetBitmap())                 # index 1 - apatch
-            self.idx_kernelsu_next = self.il.Add(images.kernelsu_next_16.GetBitmap())   # index 2 - kernelsu-next
-            self.idx_kernelsu = self.il.Add(images.kernelsu_16.GetBitmap())             # index 3 - kernelsu
-            self.idx_downgrade = self.il.Add(images.downgrade_16.GetBitmap())           # index 4 - downgrade
-            self.idx_sukisu = self.il.Add(images.sukisu_16.GetBitmap())                 # index 5 - sukisu
-            self.idx_wild_ksu = self.il.Add(images.wild_ksu_16.GetBitmap())             # index 6 - wild_ksu
-        self.list = wx.ListCtrl(parent=panel, id=-1, size=(-1, self.CharHeight * 6), style=wx.LC_REPORT | wx.BORDER_SUNKEN)
-        self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
+        self.list = wx.ListCtrl(parent=panel, id=-1, size=wx.Size(dip(panel, 120), max(dip(panel, 96), panel.GetCharHeight() * 6)), style=wx.LC_REPORT | wx.BORDER_SUNKEN)
+        self.list.SetMinSize(wx.Size(dip(panel, 120), max(dip(panel, 96), panel.GetCharHeight() * 6)))
+        self._rebuild_boot_image_list()
         self.list.InsertColumn(0, 'SHA1  ', wx.LIST_FORMAT_LEFT, width=-1)
         self.list.InsertColumn(1, _('Source SHA1  '), wx.LIST_FORMAT_LEFT, width=-1)
         self.list.InsertColumn(2, _('Package Fingerprint  '), wx.LIST_FORMAT_LEFT, width=-1)
@@ -7213,9 +7339,9 @@ class PixelFlasher(wx.Frame):
         self.list.InsertColumn(5, _('Patched on Device  '), wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(6, _('Date  '), wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(7, _('Package Path  '), wx.LIST_FORMAT_LEFT, -1)
-        self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+        self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), get_list_header_font(panel, bold=True)))
         if sys.platform != "win32":
-            self.list.SetFont(wx.Font(11, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL))
+            self.list.SetFont(get_mono_font(panel))
         self.list.SetColumnWidth(0, -2)
         grow_column(self.list, 0, 20)
         self.list.SetColumnWidth(1, -2)
@@ -7239,50 +7365,50 @@ class PixelFlasher(wx.Frame):
         # Create a new list (will be by value and not by reference)
         self.boot_column_widths = list(column_widths)
         #
-        self.folders_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.folder_24.GetBitmap(), label=_("Open Folder"), pos=wx.DefaultPosition, style=0)
-        self.boot_folder_button = self.folders_button.AddFunction(_("Open boot files folder"), lambda: self._on_boot_folder(None), images.folder_24.GetBitmap())
-        self.firmware_folder_button = self.folders_button.AddFunction(_("Open Working Directory"), lambda: self._on_firmware_folder(None), images.folder_24.GetBitmap())
+        self.folders_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.folder_24, 20), label=_("Open Folder"), pos=wx.DefaultPosition, style=0)
+        self.boot_folder_button = self.folders_button.AddFunction(_("Open boot files folder"), lambda: self._on_boot_folder(None), make_bitmap_bundle(images.folder_24, 16))
+        self.firmware_folder_button = self.folders_button.AddFunction(_("Open Working Directory"), lambda: self._on_firmware_folder(None), make_bitmap_bundle(images.folder_24, 16))
         #
-        self.patch_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.patch_24.GetBitmap(), label=_("Patch"), pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.patch_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.patch_24, 20), label=_("Patch"), pos=wx.DefaultPosition, style=0)
         self.patch_button.SetToolTip(_("Patch the selected item"))
-        self.patch_magisk_button = self.patch_button.AddFunction(_("Patch with Magisk"), lambda: self._on_magisk_patch_boot(None), images.magisk_24.GetBitmap())
-        self.patch_kernelsu_button = self.patch_button.AddFunction(_("Patch with KernelSU"), lambda: self._on_kernelsu_patch_boot(None), images.kernelsu_24.GetBitmap())
-        self.patch_kernelsu_lkm_button = self.patch_button.AddFunction(_("Patch with KernelSU LKM"), lambda: self._on_kernelsu_lkm_patch_boot(None), images.kernelsu_24.GetBitmap())
-        self.patch_kernelsu_legacy_button = self.patch_button.AddFunction(_("Patch with KernelSU Legacy"), lambda: self._on_kernelsu_legacy_patch_boot(None), images.kernelsu_24.GetBitmap())
-        self.patch_kernelsu_next_button = self.patch_button.AddFunction(_("Patch with KernelSU-Next"), lambda: self._on_kernelsu_next_patch_boot(None), images.kernelsu_next_24.GetBitmap())
-        self.patch_kernelsu_next_lkm_button = self.patch_button.AddFunction(_("Patch with KernelSU-Next LKM"), lambda: self._on_kernelsu_next_lkm_patch_boot(None), images.kernelsu_next_24.GetBitmap())
-        self.patch_sukisu_button = self.patch_button.AddFunction(_("Patch with SukiSU"), lambda: self._on_sukisu_patch_boot(None), images.sukisu_24.GetBitmap())
-        self.patch_sukisu_lkm_button = self.patch_button.AddFunction(_("Patch with SukiSU LKM"), lambda: self._on_sukisu_lkm_patch_boot(None), images.sukisu_24.GetBitmap())
-        self.patch_wild_ksu_button = self.patch_button.AddFunction(_("Patch with Wild_KSU"), lambda: self._on_wild_ksu_patch_boot(None), images.wild_ksu_24.GetBitmap())
-        self.patch_wild_ksu_lkm_button = self.patch_button.AddFunction(_("Patch with Wild_KSU LKM"), lambda: self._on_wild_ksu_lkm_patch_boot(None), images.wild_ksu_24.GetBitmap())
-        self.patch_apatch_button = self.patch_button.AddFunction(_("Patch with APatch"), lambda: self._on_apatch_patch_boot(None), images.apatch_24.GetBitmap(), False)
-        self.patch_apatch_manual_button = self.patch_button.AddFunction(_("Patch with APatch Alternate"), lambda: self._on_apatch_manual_patch_boot(None), images.apatch_24.GetBitmap(), False)
+        self.patch_magisk_button = self.patch_button.AddFunction(_("Patch with Magisk"), lambda: self._on_magisk_patch_boot(None), make_bitmap_bundle(images.magisk_48, 16))
+        self.patch_kernelsu_button = self.patch_button.AddFunction(_("Patch with KernelSU"), lambda: self._on_kernelsu_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
+        self.patch_kernelsu_lkm_button = self.patch_button.AddFunction(_("Patch with KernelSU LKM"), lambda: self._on_kernelsu_lkm_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
+        self.patch_kernelsu_legacy_button = self.patch_button.AddFunction(_("Patch with KernelSU Legacy"), lambda: self._on_kernelsu_legacy_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
+        self.patch_kernelsu_next_button = self.patch_button.AddFunction(_("Patch with KernelSU-Next"), lambda: self._on_kernelsu_next_patch_boot(None), make_bitmap_bundle(images.kernelsu_next_48, 16))
+        self.patch_kernelsu_next_lkm_button = self.patch_button.AddFunction(_("Patch with KernelSU-Next LKM"), lambda: self._on_kernelsu_next_lkm_patch_boot(None), make_bitmap_bundle(images.kernelsu_next_48, 16))
+        self.patch_sukisu_button = self.patch_button.AddFunction(_("Patch with SukiSU"), lambda: self._on_sukisu_patch_boot(None), make_bitmap_bundle(images.sukisu_48, 16))
+        self.patch_sukisu_lkm_button = self.patch_button.AddFunction(_("Patch with SukiSU LKM"), lambda: self._on_sukisu_lkm_patch_boot(None), make_bitmap_bundle(images.sukisu_48, 16))
+        self.patch_wild_ksu_button = self.patch_button.AddFunction(_("Patch with Wild_KSU"), lambda: self._on_wild_ksu_patch_boot(None), make_bitmap_bundle(images.wild_ksu_48, 16))
+        self.patch_wild_ksu_lkm_button = self.patch_button.AddFunction(_("Patch with Wild_KSU LKM"), lambda: self._on_wild_ksu_lkm_patch_boot(None), make_bitmap_bundle(images.wild_ksu_48, 16))
+        self.patch_apatch_button = self.patch_button.AddFunction(_("Patch with APatch"), lambda: self._on_apatch_patch_boot(None), make_bitmap_bundle(images.apatch_48, 16), False)
+        self.patch_apatch_manual_button = self.patch_button.AddFunction(_("Patch with APatch Alternate"), lambda: self._on_apatch_manual_patch_boot(None), make_bitmap_bundle(images.apatch_48, 16), False)
         # self.patch_custom_boot_button = self.patch_button.AddFunction(_("Patch custom boot/init_boot with Magisk"), lambda: self._on_patch_custom_boot(None), images.custom_patch_24.GetBitmap())
-        self.patch_downgrade_button = self.patch_button.AddFunction(_("Create Downgrade Patch"), lambda: self._on_prep_downgrade_patch(None), images.downgrade_24.GetBitmap(), False)
+        self.patch_downgrade_button = self.patch_button.AddFunction(_("Create Downgrade Patch"), lambda: self._on_prep_downgrade_patch(None), make_bitmap_bundle(images.downgrade_24, 16), False)
         #
-        self.delete_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.delete_24.GetBitmap(), label=_("Delete"), pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.delete_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.delete_24, 20), label=_("Delete"), pos=wx.DefaultPosition, style=0)
         self.delete_boot_button.SetToolTip(_("Delete the selected item"))
         #
-        self.add_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.add_24.GetBitmap(), label="Add", pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.add_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.add_24, 20), label="Add", pos=wx.DefaultPosition, style=0)
         self.add_boot_button.SetToolTip(_("Add a new boot item"))
         self.add_boot_button.Disable()
         self.add_boot_button.Hide()
         #
-        self.get_boot_info_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.about_24.GetBitmap(), label=_("Info"), pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.get_boot_info_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.about_24, 20), label=_("Info"), pos=wx.DefaultPosition, style=0)
         self.get_boot_info_button.SetToolTip(_("Get information about the selected item"))
         self.get_boot_info_button.Hide()
         #
-        self.live_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.boot_24.GetBitmap(), label=_("Live Boot"), pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.live_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.boot_24, 20), label=_("Live Boot"), pos=wx.DefaultPosition, style=0)
         self.live_boot_button.SetToolTip(_("Live boot to the selected item"))
         #
-        self.flash_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=images.flash_24.GetBitmap(), label=_("Flash Boot"), pos=wx.DefaultPosition, size=self.folders_button.BestSize, style=0)
+        self.flash_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.flash_24, 20), label=_("Flash Boot"), pos=wx.DefaultPosition, style=0)
         self.flash_boot_button.SetToolTip(_("Flash just the selected item"))
         #
         boot_label_v_sizer = wx.BoxSizer(wx.VERTICAL)
         boot_label_v_sizer.Add(window=self.select_boot_label, flag=wx.ALL, border=0)
-        boot_label_v_sizer.AddSpacer(10)
+        boot_label_v_sizer.AddSpacer(dip(panel, 8))
         boot_label_v_sizer.Add(window=self.show_all_boot_checkBox, flag=wx.ALL, border=0)
-        boot_label_v_sizer.AddSpacer(10)
+        boot_label_v_sizer.AddSpacer(dip(panel, 8))
         boot_label_v_sizer.Add(window=self.selected_partition_label, flag=wx.ALL, border=0)
         boot_label_v_sizer.AddStretchSpacer(1)
         slot_root_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
@@ -7291,20 +7417,21 @@ class PixelFlasher(wx.Frame):
         slot_root_sizer.Add(window=self.rooted_with_image, proportion=0, flag=wx.ALL, border=0)
         boot_label_v_sizer.Add(slot_root_sizer, proportion=0, flag=wx.ALL, border=0)
         image_buttons_sizer = wx.BoxSizer(orient=wx.VERTICAL)
-        image_buttons_sizer.Add(self.patch_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.delete_boot_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.add_boot_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.get_boot_info_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.folders_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.live_boot_button, proportion=1, flag=wx.LEFT, border=2)
-        image_buttons_sizer.Add(self.flash_boot_button, proportion=1, flag=wx.LEFT, border=2)
+        btn_border = dip(panel, 2)
+        image_buttons_sizer.Add(self.patch_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.delete_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.add_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.get_boot_info_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.folders_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.live_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.Add(self.flash_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
         list_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         list_sizer.Add(self.list, proportion=1, flag=wx.ALL|wx.EXPAND)
         list_sizer.Add(image_buttons_sizer, proportion=0, flag=wx.ALL|wx.EXPAND)
 
         # 8th row widgets (Flash Mode)
         mode_label = wx.StaticText(panel, label=_("Flash Mode"))
-        self.mode_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
+        self.mode_sizer = wx.WrapSizer(orient=wx.HORIZONTAL)
         # _add_mode_radio_button(sizer, index, flash_mode, label, tooltip)
         _add_mode_radio_button(sizer=self.mode_sizer, index=0, flash_mode='keepData', label=_("Keep Data"), tooltip=_("Data will be kept intact."))
         _add_mode_radio_button(sizer=self.mode_sizer, index=1, flash_mode='wipeData', label=_("WIPE all data"), tooltip=_("CAUTION: This will wipe your data"))
@@ -7337,12 +7464,13 @@ class PixelFlasher(wx.Frame):
             style=wx.FLP_USE_TEXTCTRL,
             button_label=_("Browse")
         )
+        self.image_file_picker.SetMinSize(dip_size(panel, 120, -1))
         self.paste_selection = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.paste_selection.SetBitmap(images.paste_24.GetBitmap())
+        self.paste_selection.SetBitmap(make_bitmap_bundle(images.paste_24, 20))
         self.paste_selection.SetToolTip(_("Depending on the flash selection, paste the appropriate path as custom image."))
         custom_flash_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-        custom_flash_sizer.Add(window=self.image_choice, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        custom_flash_sizer.Add(window=self.paste_selection, flag=wx.RIGHT|wx.ALIGN_CENTER_VERTICAL, border=2)
+        custom_flash_sizer.Add(window=self.image_choice, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=btn_border)
+        custom_flash_sizer.Add(window=self.paste_selection, flag=wx.RIGHT|wx.ALIGN_CENTER_VERTICAL, border=btn_border)
         custom_flash_sizer.Add(window=self.image_file_picker, proportion=1, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
 
 
@@ -7368,50 +7496,52 @@ class PixelFlasher(wx.Frame):
         self.wipe_checkBox.SetToolTip(_("This will invoke data wipe operation at the end of custom flashing.\nOne use case would be when disabling verification for the first time."))
         self.no_wipe_downgrade_checkbox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("No Wipe Downgrade"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.no_wipe_downgrade_checkbox.SetToolTip(_("WARNING!!! This is a highly experimental feature.\nThis will attempt to downgrade the device without needing a data wipe.\n"))
-        self.advanced_options_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-        self.advanced_options_sizer.Add(window=self.flash_to_inactive_slot_checkBox, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
-        self.advanced_options_sizer.Add(window=self.flash_both_slots_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.disable_verity_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.disable_verification_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.fastboot_force_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.fastboot_verbose_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.temporary_root_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.no_reboot_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.wipe_checkBox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
-        self.advanced_options_sizer.Add(window=self.no_wipe_downgrade_checkbox, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=2)
+        self.advanced_options_sizer = wx.WrapSizer(orient=wx.HORIZONTAL)
+        opt_border = dip(panel, 3)
+        self.advanced_options_sizer.Add(window=self.flash_to_inactive_slot_checkBox, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.flash_both_slots_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.disable_verity_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.disable_verification_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.fastboot_force_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.fastboot_verbose_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.temporary_root_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.no_reboot_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.wipe_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
+        self.advanced_options_sizer.Add(window=self.no_wipe_downgrade_checkbox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
 
         # 11th row widgets, Flash button
-        self.flash_button = wx.Button(parent=panel, id=-1, label=_("Flash Device"), pos=wx.DefaultPosition, size=wx.Size(-1, 48))
-        self.flash_button.SetFont(wx.Font(wx.NORMAL_FONT.GetPointSize(), wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, wx.EmptyString))
+        self.flash_button = wx.Button(parent=panel, id=-1, label=_("Flash Device"), pos=wx.DefaultPosition, size=dip_size(panel, -1, 40))
+        self.flash_button.SetMinSize(dip_size(panel, -1, 40))
+        self.flash_button.SetFont(get_bold_font(panel))
         self.flash_button.SetToolTip(_("Flashes the selected device with chosen flash options."))
-        self.flash_button.SetBitmap(images.flash_32.GetBitmap())
+        self.flash_button.SetBitmap(make_bitmap_bundle(images.flash_32, 24))
 
         # 12th row widgets, console
         console_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Console"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        self.spinner = wx.ActivityIndicator(panel, -1, size=(80, 80), style=0)
+        self.spinner = wx.ActivityIndicator(panel, -1, size=dip_size(panel, 48, 48), style=0)
+        self.spinner.SetMinSize(dip_size(panel, 48, 48))
         self.spinner_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Please be patient ..."), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.spinner_label.SetForegroundColour((255,0,0))
-        self.spinner_label.SetFont(wx.Font(wx.NORMAL_FONT.GetPointSize(), wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, wx.EmptyString))
-        self.support_button = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Support"), size=wx.Size(-1, 32), style=0)
-        self.support_button.SetBitmap(images.support_24.GetBitmap())
-        self.support_button.SetBitmapMargins(wx.Size(10, -1))
+        self.spinner_label.SetFont(get_bold_font(panel))
+        self.support_button = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Support"), size=dip_size(panel, -1, 30), style=0)
+        self.support_button.SetMinSize(dip_size(panel, -1, 30))
+        self.support_button.SetBitmap(make_bitmap_bundle(images.support_24, 20))
+        self.support_button.SetBitmapMargins(dip_size(panel, 8, -1))
         self.support_button.SetToolTip(_("Create encrypted and optionally sanitized support.zip file\nWhen sanitized all sensitive data is redacted.\n\nThis file is absolutely required when asking for help."))
         console_v_sizer = wx.BoxSizer(orient=wx.VERTICAL)
         console_v_sizer.Add(console_label, flag=wx.ALL, border=0)
-        console_v_sizer.AddSpacer(10)
-        console_v_sizer.Add(self.spinner, flag=wx.LEFT, border=10)
-        console_v_sizer.AddSpacer(10)
+        console_v_sizer.AddSpacer(dip(panel, 8))
+        console_v_sizer.Add(self.spinner, flag=wx.LEFT, border=dip(panel, 8))
+        console_v_sizer.AddSpacer(dip(panel, 8))
         console_v_sizer.Add(self.spinner_label, flag=wx.ALL, border=0)
         console_v_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=0)
         console_v_sizer.Add(self.support_button, proportion=0, flag=wx.ALL|wx.EXPAND, border=0)
         self.console_ctrl = wx.TextCtrl(parent=panel, id=wx.ID_ANY, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, pos=wx.DefaultPosition, size=wx.DefaultSize)
-        self.console_ctrl.SetMinSize((400, 200)) # set a minimum size of 400 x 200 pixels
+        self.console_ctrl.SetMinSize(dip_size(panel, 120, 120))
         set_console_widget(self.console_ctrl)
         if not self.config.customize_font:
-            self.spinner_label.SetFont(wx.Font(wx.NORMAL_FONT.GetPointSize(), wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, wx.EmptyString))
-            # self.console_ctrl.SetFont(wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL))
-            font = wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL, faceName="Courier New")
-            self.console_ctrl.SetFont(font)
+            self.spinner_label.SetFont(get_bold_font(panel))
+            self.console_ctrl.SetFont(get_mono_font(panel))
             if darkdetect.isLight():
                 self.console_ctrl.SetBackgroundColour(wx.WHITE)
                 self.console_ctrl.SetForegroundColour(wx.BLUE)
@@ -7423,18 +7553,19 @@ class PixelFlasher(wx.Frame):
         clear_button = wx.Button(parent=panel, id=-1, label=_("Clear Console"), pos=wx.DefaultPosition)
 
         # add the rows to flexgrid
+        row_b = dip(panel, 4)
         fgs1.AddMany([
                     (platform_tools_label_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 0), (self.sdk_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
                     (adb_label_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 0), (device_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
                     # removed
                     # (wx.StaticText(panel, label="")), (wx.StaticText(panel, label="")),
-                    (firmware_label_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 5), (self.firmware_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
-                    (self.custom_rom_checkbox, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 5), (custom_rom_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
+                    (firmware_label_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (self.firmware_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
+                    (self.custom_rom_checkbox, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (custom_rom_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
                     (boot_label_v_sizer, 0, wx.EXPAND), (list_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
                     # (wx.StaticText(panel, label="")), (wx.StaticText(panel, label="")),
-                    (mode_label, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 5), (self.mode_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
-                    (custom_advanced_options_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 5), (custom_flash_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
-                    (self.advanced_options_label, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, 5), self.advanced_options_sizer,
+                    (mode_label, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (self.mode_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
+                    (custom_advanced_options_sizer, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (custom_flash_sizer, 1, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL),
+                    (self.advanced_options_label, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (self.advanced_options_sizer, 1, wx.EXPAND),
                     (wx.StaticText(panel, label="")), (self.flash_button, 1, wx.EXPAND),
                     # (wx.StaticText(panel, label="")), (wx.StaticText(panel, label="")),
                     (console_v_sizer, 0, wx.EXPAND), (self.console_ctrl, 1, wx.EXPAND),
@@ -7449,10 +7580,11 @@ class PixelFlasher(wx.Frame):
         fgs1.AddGrowableRow(row_count - 2, 1)
 
         # add flexgrid to vbox
-        vbox.Add(fgs1, proportion=1, flag=wx.ALL | wx.EXPAND, border=10)
+        vbox.Add(fgs1, proportion=1, flag=wx.ALL | wx.EXPAND, border=dip(panel, 8))
 
-        # set the panel
+        # set the panel (vertical scrolling only when viewport is shorter than content)
         panel.SetSizer(vbox)
+        self._arrange_frame_layout()
 
         # Connect Events
         self.device_choice.Bind(wx.EVT_COMBOBOX, self._on_select_device)
@@ -7496,9 +7628,10 @@ class PixelFlasher(wx.Frame):
         self.Bind(wx.EVT_SIZE, self._on_resize)
         self.Bind(wx.EVT_MOVE_END, self._on_move_end)
         self.Bind(wx.EVT_BUTTON, self._on_show_device_download, self.firmware_button)
+        if hasattr(wx, "EVT_DPI_CHANGED"):
+            self.Bind(wx.EVT_DPI_CHANGED, self._on_dpi_changed)
 
-        # Get the widths of all buttons and figure out the max width
-        all_controls = [
+        self._uniform_width_controls = [
             {'control': self.platform_tools_picker, 'type': 'picker'},
             {'control': self.scan_button, 'type': 'button'},
             {'control': self.scan_all_button, 'type': 'button'},
@@ -7513,25 +7646,61 @@ class PixelFlasher(wx.Frame):
             {'control': self.flash_boot_button, 'type': 'button'},
             {'control': self.image_file_picker, 'type': 'picker'}
         ]
-        button_widths = []
-        # Calculate widths
-        for item in all_controls:
-            if item['type'] == 'button':
-                button_widths.append(item['control'].GetBestSize().width)
-            elif item['type'] == 'picker' and item['control'].GetPickerCtrl():
-                button_widths.append(item['control'].GetPickerCtrl().GetBestSize().width)
-        max_width = max(button_widths) if button_widths else 100
-        # Apply the max width to all buttons
-        for item in all_controls:
-            if item['type'] == 'button':
-                item['control'].SetMinSize(wx.Size(max_width, -1))
-            elif item['type'] == 'picker':
-                item['control'].SetButtonWidth(max_width)
-            elif item['type'] == 'filepickercombo':
-                item['control'].SetButtonWidth(max_width)
+        self._update_uniform_button_widths()
 
         # Update UI
         self.Layout()
+
+    # -----------------------------------------------
+    #             _rebuild_boot_image_list
+    # -----------------------------------------------
+    def _rebuild_boot_image_list(self):
+        sources = [
+            images.magisk_48,
+            images.apatch_48,
+            images.kernelsu_next_48,
+            images.kernelsu_48,
+            images.downgrade_24,
+            images.sukisu_48,
+            images.wild_ksu_48,
+        ]
+        self.il, idxs = create_scaled_image_list(self.list, sources, dip_icon_size=16)
+        (
+            self.idx_magisk,
+            self.idx_apatch,
+            self.idx_kernelsu_next,
+            self.idx_kernelsu,
+            self.idx_downgrade,
+            self.idx_sukisu,
+            self.idx_wild_ksu,
+        ) = idxs
+        self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
+
+    # -----------------------------------------------
+    #          _update_uniform_button_widths
+    # -----------------------------------------------
+    def _update_uniform_button_widths(self):
+        controls = getattr(self, '_uniform_width_controls', None)
+        if not controls:
+            return
+        button_widths = []
+        for item in controls:
+            ctrl = item['control']
+            if item['type'] == 'button':
+                ctrl.SetMinSize(wx.DefaultSize)
+                ctrl.InvalidateBestSize()
+                button_widths.append(ctrl.GetBestSize().width)
+            elif item['type'] in ('picker', 'filepickercombo') and ctrl.GetPickerCtrl():
+                picker = ctrl.GetPickerCtrl()
+                picker.SetMinSize(wx.DefaultSize)
+                picker.InvalidateBestSize()
+                button_widths.append(picker.GetBestSize().width)
+        max_width = max(button_widths) if button_widths else dip(self, 100)
+        for item in controls:
+            if item['type'] == 'button':
+                item['control'].SetMinSize(wx.Size(max_width, -1))
+            elif item['type'] in ('picker', 'filepickercombo'):
+                item['control'].SetButtonWidth(max_width)
 
 
     # -----------------------------------------------
@@ -7582,7 +7751,24 @@ class PixelFlasher(wx.Frame):
 # ============================================================================
 class MySplashScreen(adv.SplashScreen):
     def __init__(self):
-        adv.SplashScreen.__init__(self, images.Splash_dark.GetBitmap(), adv.SPLASH_CENTRE_ON_SCREEN | adv.SPLASH_TIMEOUT, 20000, None, -1, wx.DefaultPosition, wx.DefaultSize, wx.NO_BORDER)
+        splash_img = images.Splash_dark.GetImage()
+        area = get_display_client_area()
+        max_w = max(320, int(area.width * 0.55))
+        max_h = max(200, int(area.height * 0.55))
+        orig_w, orig_h = splash_img.GetWidth(), splash_img.GetHeight()
+        # Scale splash proportionally: shrink on tiny screens, scale up modestly on high-DPI
+        scale = min(max_w / float(orig_w), max_h / float(orig_h))
+        if scale < 1.0:
+            splash_bmp = wx.Bitmap(
+                splash_img.Scale(
+                    max(1, int(round(orig_w * scale))),
+                    max(1, int(round(orig_h * scale))),
+                    wx.IMAGE_QUALITY_HIGH,
+                )
+            )
+        else:
+            splash_bmp = wx.Bitmap(splash_img)
+        adv.SplashScreen.__init__(self, splash_bmp, adv.SPLASH_CENTRE_ON_SCREEN | adv.SPLASH_TIMEOUT, 20000, None, -1, wx.DefaultPosition, wx.DefaultSize, wx.NO_BORDER)
         self.Bind(wx.EVT_CLOSE, self._on_close)
         self.__fc = wx.CallLater(1000, self._show_main)
 

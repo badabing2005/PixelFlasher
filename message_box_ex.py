@@ -43,7 +43,8 @@ import wx.lib.scrolledpanel as scrolled
 
 from runtime import *
 from i18n import _
-from ui_scaling import dip, dip_size, fit_window_to_display, get_mono_font, get_display_client_area
+import theme
+from ui_scaling import dip, dip_size, attach_window_geometry, get_mono_font, get_display_client_area
 
 class MessageBoxEx(wx.Dialog):
     def __init__(
@@ -131,21 +132,9 @@ class MessageBoxEx(wx.Dialog):
                 message = message.strip()  # Remove leading/trailing whitespace
             md_html = markdown.markdown(message or "", extensions=['extra'])
 
-            # Adjust colors for dark mode on Mac and Linux
-            if darkdetect.isDark() and sys.platform != "win32":
-                dark_html = f"""
-                <!DOCTYPE html>
-                <html>
-                <body style="background-color:#656565; color:#ffffff;">
-                    {md_html}
-                </body>
-                </html>
-                """
-                self.html.SetPage(dark_html)
-                if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo or sys.platform == "darwin":
-                    self.html.SetStandardFonts()
-            else:
-                self.html.SetPage(md_html)
+            theme.set_themed_html(self.html, md_html, surface="window")
+            if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo or sys.platform == "darwin":
+                self.html.SetStandardFonts()
 
             self.html.Bind(wx_html.EVT_HTML_LINK_CLICKED, self._onLinkClicked)
             message_sizer.Add(self.html, 1, wx.ALL | wx.EXPAND, dip(self, 12))
@@ -176,10 +165,11 @@ class MessageBoxEx(wx.Dialog):
                 main_checkbox_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
                 if checkbox_labels is not None:
-                    checkbox_sizer = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, _("Options")), wx.VERTICAL)
+                    checkbox_box = wx.StaticBox(self, wx.ID_ANY, _("Options"))
+                    checkbox_sizer = wx.StaticBoxSizer(checkbox_box, wx.VERTICAL)
                     for i in range(len(checkbox_labels)):
                         checkbox_label = checkbox_labels[i]
-                        checkbox = wx.CheckBox(self, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
+                        checkbox = wx.CheckBox(checkbox_box, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
                         if i < len(self.checkbox_initial_values):
                             checkbox.SetValue(self.checkbox_initial_values[i])
                         if disable_checkboxes is not None and i + 1 in disable_checkboxes:
@@ -189,10 +179,11 @@ class MessageBoxEx(wx.Dialog):
                     main_checkbox_sizer.Add(checkbox_sizer, 1, wx.EXPAND | wx.ALL, 5)
 
                 if checkbox_labels2 is not None:
-                    checkbox_sizer2 = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, _("Additional Options")), wx.VERTICAL)
+                    checkbox_box2 = wx.StaticBox(self, wx.ID_ANY, _("Additional Options"))
+                    checkbox_sizer2 = wx.StaticBoxSizer(checkbox_box2, wx.VERTICAL)
                     for i in range(len(checkbox_labels2)):
                         checkbox_label = checkbox_labels2[i]
-                        checkbox = wx.CheckBox(self, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
+                        checkbox = wx.CheckBox(checkbox_box2, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
                         if i < len(self.checkbox_initial_values2):
                             checkbox.SetValue(self.checkbox_initial_values2[i])
                         if disable_checkboxes2 is not None and i + 1 in disable_checkboxes2:
@@ -207,10 +198,11 @@ class MessageBoxEx(wx.Dialog):
                 main_checkbox_sizer = wx.BoxSizer(wx.VERTICAL)
 
                 if checkbox_labels is not None:
-                    checkbox_sizer = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, _("Options")), wx.HORIZONTAL)
+                    checkbox_box = wx.StaticBox(self, wx.ID_ANY, _("Options"))
+                    checkbox_sizer = wx.StaticBoxSizer(checkbox_box, wx.HORIZONTAL)
                     for i in range(len(checkbox_labels)):
                         checkbox_label = checkbox_labels[i]
-                        checkbox = wx.CheckBox(self, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
+                        checkbox = wx.CheckBox(checkbox_box, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
                         if i < len(self.checkbox_initial_values):
                             checkbox.SetValue(self.checkbox_initial_values[i])
                         if disable_checkboxes is not None and i + 1 in disable_checkboxes:
@@ -220,10 +212,11 @@ class MessageBoxEx(wx.Dialog):
                     main_checkbox_sizer.Add(checkbox_sizer, 0, wx.EXPAND | wx.ALL, 5)
 
                 if checkbox_labels2 is not None:
-                    checkbox_sizer2 = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, _("Additional Options")), wx.HORIZONTAL)
+                    checkbox_box2 = wx.StaticBox(self, wx.ID_ANY, _("Additional Options"))
+                    checkbox_sizer2 = wx.StaticBoxSizer(checkbox_box2, wx.HORIZONTAL)
                     for i in range(len(checkbox_labels2)):
                         checkbox_label = checkbox_labels2[i]
-                        checkbox = wx.CheckBox(self, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
+                        checkbox = wx.CheckBox(checkbox_box2, wx.ID_ANY, checkbox_label, wx.DefaultPosition, wx.DefaultSize, 0)
                         if i < len(self.checkbox_initial_values2):
                             checkbox.SetValue(self.checkbox_initial_values2[i])
                         if disable_checkboxes2 is not None and i + 1 in disable_checkboxes2:
@@ -236,11 +229,12 @@ class MessageBoxEx(wx.Dialog):
 
         if radio_labels is not None:
             orientation = wx.VERTICAL if vertical_radios else wx.HORIZONTAL
-            radio_sizer = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, _("Select Option")), orientation)
+            radio_box = wx.StaticBox(self, wx.ID_ANY, _("Select Option"))
+            radio_sizer = wx.StaticBoxSizer(radio_box, orientation)
             for i, radio_label in enumerate(radio_labels):
                 # First radio button should have RB_GROUP style to start a new group
                 style = wx.RB_GROUP if i == 0 else 0
-                radio_button = wx.RadioButton(self, wx.ID_ANY, radio_label, wx.DefaultPosition, wx.DefaultSize, style)
+                radio_button = wx.RadioButton(radio_box, wx.ID_ANY, radio_label, wx.DefaultPosition, wx.DefaultSize, style)
                 if self.radio_initial_value is not None and self.radio_initial_value == i:
                     radio_button.SetValue(True)
                 elif self.radio_initial_value is None and i == 0 and not self.radio_default_none:
@@ -275,9 +269,16 @@ class MessageBoxEx(wx.Dialog):
                 if btn_idx - 1 < len(self.buttons):
                     self.buttons[btn_idx - 1].Disable()
 
-        # Autosize and clamp cleanly to the active display
+        # Restore saved position (and size for markdown dialogs) clamped to active display
         self.SetSizer(vSizer)
-        fit_window_to_display(self, min_dip=(340, 180), max_ratio=0.90, center=True)
+        attach_window_geometry(
+            self,
+            "message_box_md" if is_md else "message_box",
+            min_dip=(340, 180),
+            max_ratio=0.90,
+            remember_size=bool(is_md),
+            remember_pos=True,
+        )
         self.Bind(wx.EVT_CLOSE, self._onDialogClose)
 
     def _setDefaultButton(self, button):

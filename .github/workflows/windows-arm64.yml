@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   build_windows_arm64:
-    runs-on: windows-latest
+    runs-on: windows-11-arm
 
     permissions:
       id-token: write
@@ -55,62 +55,24 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Download ARM64 Python
-        shell: pwsh
-        run: |
-          curl https://www.python.org/ftp/python/3.13.0/python-3.13.0-arm64.exe --output python-arm64.exe
-          ./python-arm64.exe /quiet InstallAllUsers=1 PrependPath=1
-
-      - name: Install Windows SDK
-        uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.4
+      - name: Set up Python (ARM64)
+        uses: actions/setup-python@v6
         with:
-          sdk-version: 26100
+          python-version: '3.13'
+          architecture: 'arm64'
 
-      - name: Create virtual environment and install wxPython
+      - name: Create virtual environment and install dependencies
         shell: pwsh
         run: |
+          python --version
+          python -c "import platform; print('Machine:', platform.machine())"
           python -m venv myenv
           $venvPython = ".\myenv\Scripts\python.exe"
           $venvPip = ".\myenv\Scripts\pip.exe"
-
-          # Upgrade pip in venv
           & $venvPython -m pip install --upgrade pip
-          & $venvPip install --upgrade setuptools wheel build delvewheel requests
-
-          # Download and manually extract ARM64 wheel to bypass pip platform checks
-          # Use explicit site-packages path in venv
-          $sitePackages = ".\myenv\Lib\site-packages"
-          Write-Host "Site-packages: $sitePackages"
-          wheel = "wxpython-4.2.45988+6573a469-cp313-cp313-win_arm64.whl"
-          # Mirror first (fast); wxpython.org snapshot-builds is slow/unreliable
-          curl.exe -fsSL -o wxpython.whl --retry 10 --connect-timeout 30 `
-            "https://github.com/badabing2005/wxpython-wheels/releases/download/windows-arm64/$wheel" `
-            2> $null; if (-not (Test-Path wxpython.whl) -or ((Get-Item wxpython.whl).Length -lt 1MB)) {
-            curl.exe -fL -C - -o wxpython.whl --retry 30 --connect-timeout 30 "https://wxpython.org/Phoenix/snapshot-builds/$wheel"
-          }
-          # Extract wheel directly to site-packages
-          Expand-Archive -Path wxpython.whl -DestinationPath $sitePackages -Force
-          & $venvPip install pillow numpy six
-
-          # Verify extraction and show wx contents
-          Write-Host "wx contents in site-packages:"
-          Get-ChildItem $sitePackages | Where-Object { $_.Name -like '*wx*' }
-          if (Test-Path "$sitePackages\wx") {
-            Write-Host "SUCCESS: wx directory found at $sitePackages\wx"
-            Get-ChildItem "$sitePackages\wx" | Select-Object -First 10
-          } else {
-            Write-Error "FAIL: wx directory not found in $sitePackages"
-            exit 1
-          }
-
-      - name: Install requirements
-        shell: pwsh
-        run: |
-          $venvPip = ".\myenv\Scripts\pip.exe"
-          & $venvPip install --upgrade pyinstaller
-          # Remove wxPython from requirements.txt to prevent overwriting the custom build
-          (Get-Content requirements.txt) | Where-Object { $_ -notmatch "wxPython" } | Set-Content requirements_no_wx.txt
-          & $venvPip install -r requirements_no_wx.txt
+          & $venvPip install -U six wheel setuptools
+          & $venvPip install -U "wxPython>=4.3.2"
+          & $venvPip install -r requirements.txt
 
       - name: List modules and their versions
         shell: pwsh
@@ -120,10 +82,8 @@ jobs:
       - name: Build ARM64 application
         shell: pwsh
         run: |
-          # Set PYTHONPATH so PyInstaller can find wx in the venv
-          $env:PYTHONPATH = ".\myenv\Lib\site-packages;$env:PYTHONPATH"
-          $venvPyInstaller = ".\myenv\Scripts\pyinstaller.exe"
-          & $venvPyInstaller --log-level=DEBUG --clean --noconfirm build-on-win-arm64.spec
+          .\myenv\Scripts\python.exe .\compile_po.py
+          .\myenv\Scripts\pyinstaller.exe --log-level=DEBUG --clean --noconfirm build-on-win-arm64.spec
 
       - name: Verify Output Exists
         shell: pwsh

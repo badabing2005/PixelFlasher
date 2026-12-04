@@ -40,11 +40,12 @@ import wx.stc as stc
 
 from runtime import *
 from i18n import _
+import theme
 
 # ============================================================================
 #                               Class FileEditor
 # ============================================================================
-from ui_scaling import dip, fit_window_to_display, get_mono_font
+from ui_scaling import dip, attach_window_geometry, get_mono_font
 
 
 class FileEditor(wx.Dialog):
@@ -57,67 +58,30 @@ class FileEditor(wx.Dialog):
         self.height = height
         self.create_widgets()
         self.load_file()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(self.width, self.height),
+            "file_editor",
+            default_dip=(self.width, self.height),
             min_dip=(440, 320),
             max_ratio=0.92,
-            center=True,
         )
 
     def create_widgets(self):
-        # sourcery skip: merge-duplicate-blocks, merge-else-if-into-elif, remove-pass-elif, remove-redundant-if
         self.text_ctrl = stc.StyledTextCtrl(self)
-        if sys.platform == "win32":
-            if self.language == "batch":
-                self.text_ctrl.SetLexer(stc.STC_LEX_BATCH)
-                self.text_ctrl.StyleSetSpec(stc.STC_BAT_DEFAULT, "fore:#000000")
-                self.text_ctrl.StyleSetSpec(stc.STC_BAT_COMMENT, "fore:#008000")
-                self.text_ctrl.StyleSetSpec(stc.STC_BAT_WORD, "fore:#000000,bold,back:#FFFFFF")
-                self.text_ctrl.SetKeyWords(0, " ".join(["if else goto echo set", "cd dir rd md del", "call start exit rem"]))
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_COMMAND, wx.Colour(0, 128, 192)) # command color
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_LABEL, wx.Colour(0, 128, 192)) # label color
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_COMMENT, wx.Colour(0, 128, 0)) # comment color
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_WORD, wx.Colour(0, 0, 255)) # keyword color
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_HIDE, wx.Colour(128, 128, 128)) # color for hidden text
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_IDENTIFIER, wx.Colour(255, 128, 0))  # variable text color
-                self.text_ctrl.StyleSetForeground(stc.STC_BAT_OPERATOR , wx.Colour(255, 0, 255))  # operator text color
-            elif self.language == "json":
-                self.text_ctrl.SetLexer(stc.STC_LEX_JSON)
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_DEFAULT, "fore:#000000")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_NUMBER, "fore:#007F7F")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_STRING, "fore:#7F007F")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_PROPERTYNAME, "fore:#007F00")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_ESCAPESEQUENCE, "fore:#7F7F00")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_KEYWORD, "fore:#00007F,bold")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_OPERATOR, "fore:#7F0000")
+        font = get_mono_font(self)
+        bold_font = get_mono_font(self, bold=True)
+        italic_font = get_mono_font(self, italic=True)
+        if self.language == "batch":
+            lexer = "batch" if sys.platform == "win32" else "bash"
+        elif self.language == "json":
+            lexer = "json"
         else:
-            if self.language == "batch":
-                self.text_ctrl.SetLexer(stc.STC_LEX_BASH)
-                self.text_ctrl.StyleSetSpec(stc.STC_SH_DEFAULT, "fore:#000000")
-                self.text_ctrl.StyleSetSpec(stc.STC_SH_COMMENTLINE , "fore:#008000")
-                self.text_ctrl.StyleSetSpec(stc.STC_SH_WORD, "fore:#000000,bold,back:#FFFFFF")
-                self.text_ctrl.SetKeyWords(0, " ".join(["if else elif fi echo set", "cd dir rd md rm", "exit"]))
-                self.text_ctrl.StyleSetForeground(stc.STC_SH_OPERATOR , wx.Colour(0, 128, 192)) # operator color
-                self.text_ctrl.StyleSetForeground(stc.STC_SH_STRING  , wx.Colour(205, 146, 93)) # label color
-                self.text_ctrl.StyleSetForeground(stc.STC_SH_COMMENTLINE, wx.Colour(0, 128, 0)) # comment color
-                self.text_ctrl.StyleSetForeground(stc.STC_SH_WORD, wx.Colour(0, 0, 255)) # keyword color
-                self.text_ctrl.StyleSetForeground(stc.STC_SH_IDENTIFIER, wx.Colour(255, 128, 0))  # variable text color
-            elif self.language == "json":
-                self.text_ctrl.SetLexer(stc.STC_LEX_JSON)
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_DEFAULT, "fore:#000000")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_NUMBER, "fore:#007F7F")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_STRING, "fore:#7F007F")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_PROPERTYNAME, "fore:#007F00")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_ESCAPESEQUENCE, "fore:#7F7F00")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_KEYWORD, "fore:#00007F,bold")
-                self.text_ctrl.StyleSetSpec(stc.STC_JSON_OPERATOR, "fore:#7F0000")
+            lexer = "plain"
+        theme.apply_stc_theme(self.text_ctrl, lexer, font=font, bold_font=bold_font, italic_font=italic_font)
 
-        self.text_ctrl.SetCaretForeground(wx.BLACK)
         self.text_ctrl.SetMarginType(1, stc.STC_MARGIN_NUMBER)
         self.text_ctrl.SetMarginWidth(1, dip(self, 30))
 
-        self.text_ctrl.StyleSetFont(stc.STC_STYLE_DEFAULT, get_mono_font(self))
         self.open_folder = wx.Button(self, label=_("Open Folder"))
         self.open_shell = wx.Button(self, label=_("Open Shell"))
         self.save_button = wx.Button(self, label=_("Save and Continue"))

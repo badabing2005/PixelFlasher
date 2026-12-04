@@ -35,7 +35,7 @@
 
 import wx
 from i18n import _
-from ui_scaling import dip, dip_size, fit_window_to_display
+from ui_scaling import dip, dip_size, attach_window_geometry
 
 # ============================================================================
 #                               Class DownloadProgressWindow
@@ -61,12 +61,12 @@ class DownloadProgressWindow(wx.Frame):
         # Dictionary to store download items (URL -> (gauge, cancel_button, sizer))
         self.downloads = {}
 
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(760, 440),
+            "download_progress",
+            default_dip=(760, 440),
             min_dip=(440, 260),
             max_ratio=0.88,
-            center=True,
         )
 
     def add_download(self, url, filename):

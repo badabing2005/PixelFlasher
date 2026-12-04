@@ -61,6 +61,7 @@ import wx.lib.buttons as buttons
 from packaging.version import parse
 
 import images as images
+import theme
 import cProfile, pstats
 
 from ui_scaling import (
@@ -69,6 +70,7 @@ from ui_scaling import (
     dip_size,
     make_bitmap_bundle,
     scaled_bitmap,
+    themed_bitmap,
     create_scaled_image_list,
     restore_window_geometry,
     save_window_size_dip,
@@ -481,7 +483,8 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
                             download_date = download_entry['date']
                             # Set the background color and the icon for the current device. (background color is not working)
                             if device_id == device_hardware and device_firmware_date and download_date and int(download_date) > int(device_firmware_date):
-                                download_menu_item.SetBackgroundColour((100, 155, 139, 255))
+                                if not theme.is_dark_mode():
+                                    download_menu_item.SetBackgroundColour((100, 155, 139, 255))
                                 download_menu_item.SetBitmap(images.download_24.GetBitmap())
                                 device_download_flag = True
                                 download_available = True
@@ -557,13 +560,15 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
                     # Set the background color and the icon for the current device. (background color is not working)
                     if device_id == device_hardware:
                         device_menu_item.SetBitmap(device_icon)
-                        device_menu_item.SetBackgroundColour((100, 155, 139, 255))
+                        if not theme.is_dark_mode():
+                            device_menu_item.SetBackgroundColour((100, 155, 139, 255))
                 elif device_type == 'watch':
                     device_menu_item = self.watches_menu.AppendSubMenu(device_menu, f"{device_id} ({device_label})")
                     # Set the background color and the icon for the current device. (background color is not working)
                     if device_id == device_hardware:
                         device_menu_item.SetBitmap(device_icon)
-                        device_menu_item.SetBackgroundColour((100, 155, 139, 255))
+                        if not theme.is_dark_mode():
+                            device_menu_item.SetBackgroundColour((100, 155, 139, 255))
 
             phone_menu_item = self.AppendSubMenu(self.phones_menu, _("Phones"))
             phone_menu_item.SetBitmap(phone_icon)
@@ -1155,6 +1160,135 @@ class PixelFlasher(wx.Frame):
         return False
 
     # -----------------------------------------------
+    #           on_theme_change
+    # -----------------------------------------------
+    def on_theme_change(self, theme_mode):
+        """Handle theme mode change from menu or settings."""
+        theme_mode = theme.normalize_theme(theme_mode)
+        self.config.theme = theme_mode
+        self.config.save(get_config_file_path())
+
+        if hasattr(self, 'theme_menu_items'):
+            for mode, menu_item in self.theme_menu_items.items():
+                menu_item.Check(mode == theme_mode)
+
+        print(f"Theme changed to {theme_mode}, a PixelFlasher restart is required.")
+        self.prompt_restart_for_theme(theme_mode)
+        return True
+
+    # -----------------------------------------------
+    #           prompt_restart_for_theme
+    # -----------------------------------------------
+    def prompt_restart_for_theme(self, theme_mode, parent=None):
+        """Notify user of theme change and offer a Restart Now button."""
+        theme_mode = theme.normalize_theme(theme_mode)
+        theme_labels = {
+            theme.THEME_SYSTEM: _("System (Auto)"),
+            theme.THEME_LIGHT: _("Light"),
+            theme.THEME_DARK: _("Dark"),
+        }
+        label = theme_labels.get(theme_mode, theme_mode)
+        dlg_parent = parent if parent is not None else self
+        if sys.platform == "win32" and not theme.supports_app_appearance() and theme_mode != theme.THEME_LIGHT:
+            wx.MessageBox(
+                _("Theme saved as %s, but Windows dark mode requires wxPython 4.3 or newer (currently %s).") % (label, wx.__version__),
+                _("Theme Changed"),
+                wx.OK | wx.ICON_INFORMATION,
+                parent=dlg_parent,
+            )
+            return
+
+        dlg = wx.MessageDialog(
+            dlg_parent,
+            _("Theme changed to %s. A restart is required for the theme to apply.") % label,
+            _("Theme Changed"),
+            wx.YES_NO | wx.YES_DEFAULT | wx.ICON_INFORMATION,
+        )
+        with contextlib.suppress(Exception):
+            dlg.SetYesNoLabels(_("Restart Now"), _("Later"))
+        try:
+            choice = dlg.ShowModal()
+        finally:
+            dlg.Destroy()
+
+        if choice == wx.ID_YES:
+            wx.CallAfter(self.restart_app)
+
+    # -----------------------------------------------
+    #           restart_app
+    # -----------------------------------------------
+    def restart_app(self):
+        """Save state, spawn a fresh PixelFlasher instance, and exit cleanly."""
+        try:
+            if not self.IsIconized() and not self.IsMaximized():
+                self.config.pos_x, self.config.pos_y = self.GetPosition()
+                dip_wh = save_window_size_dip(self)
+                if dip_wh is not None:
+                    self.config.width, self.config.height = dip_wh
+            self.config.save(get_config_file_path())
+        except Exception:
+            traceback.print_exc()
+
+        with contextlib.suppress(Exception):
+            monitor = getattr(self, 'device_monitor', None)
+            if monitor is not None:
+                monitor.stop()
+
+        clean_env = self_update._build_clean_env()
+        extra_args = list(sys.argv[1:])
+        if getattr(sys, 'frozen', False):
+            exe_path = os.path.abspath(sys.executable)
+            # On macOS .app bundles, relaunch via `open -n <App.app> --args ...`
+            if sys.platform == "darwin" and ".app/Contents/MacOS/" in exe_path:
+                app_bundle = exe_path.split("/Contents/MacOS/")[0]
+                cmd = ["open", "-n", app_bundle]
+                if extra_args:
+                    cmd.extend(["--args", *extra_args])
+            else:
+                cmd = [exe_path, *extra_args]
+            cwd = os.path.dirname(exe_path)
+        else:
+            script_path = os.path.abspath(sys.argv[0])
+            cmd = [sys.executable, script_path, *extra_args]
+            cwd = os.getcwd()
+
+        try:
+            import subprocess
+            want_console = any(a in ("-l", "--console", "-lc", "--console-only") for a in extra_args)
+            popen_kwargs = {
+                "cwd": cwd,
+                "env": clean_env,
+                "stdin": subprocess.DEVNULL,
+                "close_fds": True,
+            }
+            if sys.platform == "win32":
+                if want_console:
+                    popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                else:
+                    popen_kwargs["stdout"] = subprocess.DEVNULL
+                    popen_kwargs["stderr"] = subprocess.DEVNULL
+                    popen_kwargs["creationflags"] = (
+                        getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                    )
+            else:
+                popen_kwargs["start_new_session"] = True
+            subprocess.Popen(cmd, **popen_kwargs)
+        except Exception as e:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to restart PixelFlasher: {e}")
+            traceback.print_exc()
+            wx.MessageBox(
+                _("Failed to restart PixelFlasher automatically. Please restart manually.\n\n%s") % e,
+                _("Restart Failed"),
+                wx.OK | wx.ICON_ERROR,
+                parent=self,
+            )
+            return
+
+        self._pf_restart_pending = True
+        self.Close(True)
+
+    # -----------------------------------------------
     #           enable_disable_radio_buttons
     # -----------------------------------------------
     def enable_disable_radio_button(self, name, state, selected=False, just_select=False):
@@ -1180,10 +1314,11 @@ class PixelFlasher(wx.Frame):
 
             # boot img list
             self.list.SetFont(font)
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'),wx.Colour('DARK GREY'), wx.Font(font)))
+            theme.apply_list_header_style(self.list, wx.Font(font), accent_text=True)
 
             # console
             self.console_ctrl.SetFont(font)
+            theme.apply_console_style(self.console_ctrl)
         else:
             ui_font = get_base_font(self)
             mono_font = get_mono_font(self)
@@ -1193,7 +1328,7 @@ class PixelFlasher(wx.Frame):
             self.device_choice.SetFont(mono_font)
 
             # boot img list
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), header_font))
+            theme.apply_list_header_style(self.list, header_font, accent_text=True)
             if sys.platform == "win32":
                 self.list.SetFont(ui_font)
             else:
@@ -1201,10 +1336,7 @@ class PixelFlasher(wx.Frame):
 
             # console
             self.console_ctrl.SetFont(mono_font)
-            if darkdetect.isLight():
-                self.console_ctrl.SetBackgroundColour(wx.WHITE)
-                self.console_ctrl.SetForegroundColour(wx.BLUE)
-                self.console_ctrl.SetDefaultStyle(wx.TextAttr(wx.BLUE))
+            theme.apply_console_style(self.console_ctrl)
 
         # Keep boot list height proportional to the active font while allowing horizontal shrinking
         if hasattr(self, 'list'):
@@ -1666,7 +1798,7 @@ class PixelFlasher(wx.Frame):
                 label, image_name, url = item
                 menu_item = links.Append(wx.ID_ANY, label)
                 # Get the bitmap from the image name
-                bitmap = getattr(images, image_name).GetBitmap()
+                bitmap = themed_bitmap(getattr(images, image_name))
                 menu_item.SetBitmap(bitmap)
 
                 # Store the URL and label in our dictionary using the menu item's ID
@@ -1710,14 +1842,28 @@ class PixelFlasher(wx.Frame):
         # File Menu Items
         # ---------------
         # Settings Menu
-        config_item = file_menu.Append(wx.ID_PREFERENCES , _("Settings"), _("Settings"))
-        config_item.SetBitmap(images.settings_24.GetBitmap())
+        config_item = file_menu.Append(wx.ID_PREFERENCES , f"{_('Settings')}...", _("Settings"))
+        config_item.SetBitmap(themed_bitmap(images.settings_24))
         self.Bind(wx.EVT_MENU, self._on_advanced_config, config_item)
+        # Theme Submenu
+        theme_menu = wx.Menu()
+        self.theme_menu_items = {}
+        current_theme = theme.normalize_theme(getattr(self.config, 'theme', theme.THEME_SYSTEM))
+        for mode, label in (
+            (theme.THEME_SYSTEM, _("System (Auto)")),
+            (theme.THEME_LIGHT, _("Light")),
+            (theme.THEME_DARK, _("Dark")),
+        ):
+            t_item = theme_menu.AppendRadioItem(wx.ID_ANY, label)
+            self.theme_menu_items[mode] = t_item
+            t_item.Check(mode == current_theme)
+            self.Bind(wx.EVT_MENU, lambda evt, m=mode: self.on_theme_change(m), t_item)
+        file_menu.AppendSubMenu(theme_menu, _("Theme"))
         # separator
         file_menu.AppendSeparator()
         # Exit Menu
         exit_item = file_menu.Append(wx.ID_EXIT, _("E&xit\tCtrl-Q"), _("Exit PixelFlasher"))
-        exit_item.SetBitmap(images.exit_24.GetBitmap())
+        exit_item.SetBitmap(themed_bitmap(images.exit_24))
         self.Bind(wx.EVT_MENU, self._on_exit_app, exit_item)
         # Set the ID of the "Exit" menu item on macOS
         # Don't do this, it conflicts with another menu id
@@ -1726,7 +1872,7 @@ class PixelFlasher(wx.Frame):
         # Device Menu Items
         # ----------------
         # Install APK
-        self.install_apk = device_menu.Append(wx.ID_ANY, _("Install APK"), _("Install APK"))
+        self.install_apk = device_menu.Append(wx.ID_ANY, f"{_('Install APK')}...", _("Install APK"))
         self.install_apk.SetBitmap(images.install_apk_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_install_apk, self.install_apk)
         # Package Manager
@@ -1737,27 +1883,27 @@ class PixelFlasher(wx.Frame):
         device_menu.AppendSeparator()
         # ADB Shell Menu
         self.shell_menu_item = device_menu.Append(wx.ID_ANY, _("ADB Shell"), _("Open adb shell to the device"))
-        self.shell_menu_item.SetBitmap(images.shell_24.GetBitmap())
+        self.shell_menu_item.SetBitmap(themed_bitmap(images.shell_24))
         self.Bind(wx.EVT_MENU, self._on_adb_shell, self.shell_menu_item)
         # Scrcpy Menu
         self.scrcpy_menu_item = device_menu.Append(wx.ID_ANY, _("Scrcpy"), _("Launch Screen Copy"))
-        self.scrcpy_menu_item.SetBitmap(images.scrcpy_24.GetBitmap())
+        self.scrcpy_menu_item.SetBitmap(themed_bitmap(images.scrcpy_24))
         self.Bind(wx.EVT_MENU, self._on_scrcpy, self.scrcpy_menu_item)
         # Device Info Menu
         self.device_info_menu_item = device_menu.Append(wx.ID_ANY, _("Device Info"), _("Dump Full Device Info"))
-        self.device_info_menu_item.SetBitmap(images.about_24.GetBitmap())
+        self.device_info_menu_item.SetBitmap(themed_bitmap(images.about_24))
         self.Bind(wx.EVT_MENU, self._on_device_info, self.device_info_menu_item)
         # Get PIF Print Menu
         self.pif_info_menu_item = device_menu.Append(wx.ID_ANY, _("Pif Print"), _("Get current device's Pif print (osm0sis fork v5 format)"))
-        self.pif_info_menu_item.SetBitmap(images.json_24.GetBitmap())
+        self.pif_info_menu_item.SetBitmap(themed_bitmap(images.json_24))
         self.Bind(wx.EVT_MENU, self._on_pif_info, self.pif_info_menu_item)
         # Get Props as json Menu
         self.props_as_json_menu_item = device_menu.Append(wx.ID_ANY, _("Props as Json"), _("Get current device's properties in json format"))
-        self.props_as_json_menu_item.SetBitmap(images.json_24.GetBitmap())
+        self.props_as_json_menu_item.SetBitmap(themed_bitmap(images.json_24))
         self.Bind(wx.EVT_MENU, self._on_props_as_json, self.props_as_json_menu_item)
         # Dump Screen XML Menu
         self.xml_view_menu_item = device_menu.Append(wx.ID_ANY, _("Dump Screen XML"), _("Use uiautomator to dump the screen view in xml"))
-        self.xml_view_menu_item.SetBitmap(images.xml_24.GetBitmap())
+        self.xml_view_menu_item.SetBitmap(themed_bitmap(images.xml_24))
         self.Bind(wx.EVT_MENU, self._on_xml_view, self.xml_view_menu_item)
         # Cancel OTA Update Menu
         self.cancel_ota_menu_item = device_menu.Append(wx.ID_ANY, _("Cancel OTA Update"), _("Cancels and Resets OTA updates by Google (Not PixelFlasher)"))
@@ -1776,7 +1922,7 @@ class PixelFlasher(wx.Frame):
         self.partitions_menu.SetBitmap(images.partition_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_partition_manager, self.partitions_menu)
         # Logcat
-        self.logcat_menu = device_menu.Append(wx.ID_ANY, _("Logcat"), _("Logcat Viewer"))
+        self.logcat_menu = device_menu.Append(wx.ID_ANY, f"{_('Logcat')}...", _("Logcat Viewer"))
         self.logcat_menu.SetBitmap(images.logcat_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_logcat, self.logcat_menu)
         # update_engine Logcat
@@ -1792,8 +1938,8 @@ class PixelFlasher(wx.Frame):
         self.pi_analysis_report_menu.SetBitmap(images.analyze_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_pi_analysis_report, self.pi_analysis_report_menu)
         # Open URL
-        self.open_url_menu = device_menu.Append(wx.ID_ANY, _("Open URL"), _("Open a URL in the default browser"))
-        self.open_url_menu.SetBitmap(images.open_url_24.GetBitmap())
+        self.open_url_menu = device_menu.Append(wx.ID_ANY, f"{_('Open URL')}...", _("Open a URL in the default browser"))
+        self.open_url_menu.SetBitmap(themed_bitmap(images.open_url_24))
         self.Bind(wx.EVT_MENU, self._on_open_url_on_device, self.open_url_menu)
         # separator
         device_menu.AppendSeparator()
@@ -1813,14 +1959,14 @@ class PixelFlasher(wx.Frame):
         self.reboot_safe_mode_menu = reboot.Append(wx.ID_ANY, _("Safe Mode"))
         self.reboot_download_menu = reboot.Append(wx.ID_ANY, _("Download"))
         self.reboot_sideload_menu = reboot.Append(wx.ID_ANY, _("Sideload"))
-        self.reboot_system_menu.SetBitmap(images.reboot_System_24.GetBitmap())
-        self.reboot_bootloader_menu.SetBitmap(images.reboot_bootloader_24.GetBitmap())
-        self.reboot_fastbootd_menu.SetBitmap(images.reboot_fastbootd_24.GetBitmap())
-        self.reboot_recovery_menu.SetBitmap(images.reboot_recovery_24.GetBitmap())
-        self.reboot_recovery_interactive_menu.SetBitmap(images.reboot_irecovery_24.GetBitmap())
-        self.reboot_safe_mode_menu.SetBitmap(images.reboot_safe_mode_24.GetBitmap())
-        self.reboot_download_menu.SetBitmap(images.reboot_download_24.GetBitmap())
-        self.reboot_sideload_menu.SetBitmap(images.reboot_sideload_24.GetBitmap())
+        self.reboot_system_menu.SetBitmap(themed_bitmap(images.reboot_System_24))
+        self.reboot_bootloader_menu.SetBitmap(themed_bitmap(images.reboot_bootloader_24))
+        self.reboot_fastbootd_menu.SetBitmap(themed_bitmap(images.reboot_fastbootd_24))
+        self.reboot_recovery_menu.SetBitmap(themed_bitmap(images.reboot_recovery_24))
+        self.reboot_recovery_interactive_menu.SetBitmap(themed_bitmap(images.reboot_irecovery_24))
+        self.reboot_safe_mode_menu.SetBitmap(themed_bitmap(images.reboot_safe_mode_24))
+        self.reboot_download_menu.SetBitmap(themed_bitmap(images.reboot_download_24))
+        self.reboot_sideload_menu.SetBitmap(themed_bitmap(images.reboot_sideload_24))
         self.Bind(wx.EVT_MENU, self._on_reboot_system, self.reboot_system_menu)
         self.Bind(wx.EVT_MENU, self._on_reboot_bootloader, self.reboot_bootloader_menu)
         self.Bind(wx.EVT_MENU, self._on_reboot_fastbootd, self.reboot_fastbootd_menu)
@@ -1830,13 +1976,13 @@ class PixelFlasher(wx.Frame):
         self.Bind(wx.EVT_MENU, self._on_reboot_download, self.reboot_download_menu)
         self.Bind(wx.EVT_MENU, self._on_reboot_sideload, self.reboot_sideload_menu)
         self.reboot_menu = device_menu.Append(wx.ID_ANY, _("Reboot"), reboot)
-        self.reboot_menu.SetBitmap(images.reboot_24.GetBitmap())
+        self.reboot_menu.SetBitmap(themed_bitmap(images.reboot_24))
         # Push File Submenu
         push_file = wx.Menu()
-        self.push_file_to_tmp_menu = push_file.Append(wx.ID_ANY, "/data/local/tmp/")
-        self.push_file_to_download_menu = push_file.Append(wx.ID_ANY, "/sdcard/Download/")
-        self.push_file_to_tmp_menu.SetBitmap(images.push_24.GetBitmap())
-        self.push_file_to_download_menu.SetBitmap(images.push_24.GetBitmap())
+        self.push_file_to_tmp_menu = push_file.Append(wx.ID_ANY, "/data/local/tmp/...")
+        self.push_file_to_download_menu = push_file.Append(wx.ID_ANY, "/sdcard/Download/...")
+        self.push_file_to_tmp_menu.SetBitmap(themed_bitmap(images.push_24))
+        self.push_file_to_download_menu.SetBitmap(themed_bitmap(images.push_24))
         self.Bind(wx.EVT_MENU, self._on_push_to_tmp, self.push_file_to_tmp_menu)
         self.Bind(wx.EVT_MENU, self._on_push_to_download, self.push_file_to_download_menu)
         self.push_menu = device_menu.Append(wx.ID_ANY, _('Push file(s) to'), push_file)
@@ -1856,15 +2002,15 @@ class PixelFlasher(wx.Frame):
         self.magisk_backup_manager_menu.SetBitmap(images.backup_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_backup_manager, self.magisk_backup_manager_menu)
         # Data ADB Backup
-        self.data_adb_backup_menu = device_menu.Append(wx.ID_ANY, _("Backup /data/adb"), _("Backs up /data/adb.\nThis is useful for backing up Magisk modules.\nNOTE: If a module writes to anywhere other than /data/adb, those paths will not be backed up."))
+        self.data_adb_backup_menu = device_menu.Append(wx.ID_ANY, f"{_('Backup /data/adb')}...", _("Backs up /data/adb.\nThis is useful for backing up Magisk modules.\nNOTE: If a module writes to anywhere other than /data/adb, those paths will not be backed up."))
         self.data_adb_backup_menu.SetBitmap(images.folder_zip_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_data_adb_backup, self.data_adb_backup_menu)
         # Data ADB Restore
-        self.data_adb_restore_menu = device_menu.Append(wx.ID_ANY, _("Restore /data/adb"), _("Restore /data/adb from a backup file.\nThis is useful for restoring Magisk modules.\nNOTE: If a module writes to anywhere other than /data/adb, those items will not be restored."))
+        self.data_adb_restore_menu = device_menu.Append(wx.ID_ANY, f"{_('Restore /data/adb')}...", _("Restore /data/adb from a backup file.\nThis is useful for restoring Magisk modules.\nNOTE: If a module writes to anywhere other than /data/adb, those items will not be restored."))
         self.data_adb_restore_menu.SetBitmap(images.restore_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_data_adb_restore, self.data_adb_restore_menu)
         # Clear Data ADB
-        self.data_adb_clear_menu = device_menu.Append(wx.ID_ANY, _("Clear /data/adb/*"), _("Clear up /data/adb/ content (not the directory).\nThis is useful when switching to different root flavor."))
+        self.data_adb_clear_menu = device_menu.Append(wx.ID_ANY, f"{_('Clear /data/adb/*')}...", _("Clear up /data/adb/ content (not the directory).\nThis is useful when switching to different root flavor."))
         self.data_adb_clear_menu.SetBitmap(images.delete_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_data_adb_clear, self.data_adb_clear_menu)
         # Start Shizuku
@@ -1880,36 +2026,36 @@ class PixelFlasher(wx.Frame):
         self.check_device_keybox_menu.SetBitmap(images.cert_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_check_device_keybox, self.check_device_keybox_menu)
         # SOS
-        self.sos_menu = device_menu.Append(wx.ID_ANY, _("SOS"), _("Disable Magisk Modules"))
+        self.sos_menu = device_menu.Append(wx.ID_ANY, f"{_('SOS')}...", _("Disable Magisk Modules"))
         self.sos_menu.SetBitmap(images.sos_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_sos, self.sos_menu)
         # separator
         device_menu.AppendSeparator()
         # Lock Bootloader
-        self.bootloader_lock_menu = device_menu.Append(wx.ID_ANY, _("Lock Bootloader"), _("Lock Bootloader"))
+        self.bootloader_lock_menu = device_menu.Append(wx.ID_ANY, f"{_('Lock Bootloader')}...", _("Lock Bootloader"))
         self.bootloader_lock_menu.SetBitmap(images.lock_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_lock_bootloader, self.bootloader_lock_menu)
         # Unlock Bootloader
-        self.bootloader_unlock_menu = device_menu.Append(wx.ID_ANY, _("Unlock Bootloader"), _("Unlock Bootloader (Will wipe data)"))
+        self.bootloader_unlock_menu = device_menu.Append(wx.ID_ANY, f"{_('Unlock Bootloader')}...", _("Unlock Bootloader (Will wipe data)"))
         self.bootloader_unlock_menu.SetBitmap(images.unlock_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_unlock_bootloader, self.bootloader_unlock_menu)
 
         # Dev Tools Menu Items
         # ----------------
         # check keybox.xml
-        self.check_keybox_menu = tools_menu.Append(wx.ID_ANY, _("Check keybox.xml"), _("Check keybox.xml"))
+        self.check_keybox_menu = tools_menu.Append(wx.ID_ANY, f"{_('Check keybox.xml')}...", _("Check keybox.xml"))
         self.check_keybox_menu.SetBitmap(images.cert_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_check_keybox, self.check_keybox_menu)
         # Decode binary xml
-        self.decode_binary_xml_menu = tools_menu.Append(wx.ID_ANY, _("Decode Binary XML"), _("Decode Binary XML"))
+        self.decode_binary_xml_menu = tools_menu.Append(wx.ID_ANY, f"{_('Decode Binary XML')}...", _("Decode Binary XML"))
         self.decode_binary_xml_menu.SetBitmap(images.axml_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_decode_binary_xml, self.decode_binary_xml_menu)
         # Get Image Info
-        self.get_image_info = tools_menu.Append(wx.ID_ANY, _("AVB - Get Image Info"), _("Get Android Verified Boot Image Info"))
+        self.get_image_info = tools_menu.Append(wx.ID_ANY, f"{_('AVB - Get Image Info')}...", _("Get Android Verified Boot Image Info"))
         self.get_image_info.SetBitmap(images.about_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_get_image_info, self.get_image_info)
         # Prepare downgraded patch
-        self.prep_downgrade_patch_menu = tools_menu.Append(wx.ID_ANY, _("AVB - Prepare Downgrade Patch"), _("Create Downgrade Patch"))
+        self.prep_downgrade_patch_menu = tools_menu.Append(wx.ID_ANY, f"{_('AVB - Prepare Downgrade Patch')}...", _("Create Downgrade Patch"))
         self.prep_downgrade_patch_menu.SetBitmap(images.downgrade_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_prep_downgrade_patch, self.prep_downgrade_patch_menu)
 
@@ -1922,25 +2068,25 @@ class PixelFlasher(wx.Frame):
         # ------------------
         # Top
         tb_top_item = tb_menu.Append(21010, _('Top'), _('Top'), wx.ITEM_RADIO)
-        tb_top_item.SetBitmap(images.top_24.GetBitmap())
+        tb_top_item.SetBitmap(themed_bitmap(images.top_24))
         if self.config.toolbar and self.config.toolbar['tb_position'] == 'top':
             tb_top_item.Check()
         self.Bind(wx.EVT_MENU, self._on_tb_update, tb_top_item)
         # Left
         tb_left_item = tb_menu.Append(21020, _('Left'), _('Left'), wx.ITEM_RADIO)
-        tb_left_item.SetBitmap(images.left_24.GetBitmap())
+        tb_left_item.SetBitmap(themed_bitmap(images.left_24))
         if self.config.toolbar and self.config.toolbar['tb_position'] == 'left':
             tb_left_item.Check()
         self.Bind(wx.EVT_MENU, self._on_tb_update, tb_left_item)
         # Right
         tb_right_item = tb_menu.Append(21030, _('Right'), _('Right'), wx.ITEM_RADIO)
-        tb_right_item.SetBitmap(images.right_24.GetBitmap())
+        tb_right_item.SetBitmap(themed_bitmap(images.right_24))
         if self.config.toolbar and self.config.toolbar['tb_position'] == 'right':
             tb_right_item.Check()
         self.Bind(wx.EVT_MENU, self._on_tb_update, tb_right_item)
         # Bottom
         tb_bottom_item = tb_menu.Append(21040, _('Bottom'), _('Bottom'), wx.ITEM_RADIO)
-        tb_bottom_item.SetBitmap(images.bottom_24.GetBitmap())
+        tb_bottom_item.SetBitmap(themed_bitmap(images.bottom_24))
         if self.config.toolbar and self.config.toolbar['tb_position'] == 'bottom':
             tb_bottom_item.Check()
         self.Bind(wx.EVT_MENU, self._on_tb_update, tb_bottom_item)
@@ -1960,29 +2106,29 @@ class PixelFlasher(wx.Frame):
         tb_buttons_menu = wx.Menu()
         tb_buttons_menu.Append(5, _("Install APK"), "", wx.ITEM_CHECK).SetBitmap(images.install_apk_24.GetBitmap())
         tb_buttons_menu.Append(8, _("Package Manager"), "", wx.ITEM_CHECK).SetBitmap(images.packages_24.GetBitmap())
-        tb_buttons_menu.Append(10, _("ADB Shell"), "", wx.ITEM_CHECK).SetBitmap(images.shell_24.GetBitmap())
-        tb_buttons_menu.Append(15, _("Scrcpy"), "", wx.ITEM_CHECK).SetBitmap(images.scrcpy_24.GetBitmap())
-        tb_buttons_menu.Append(20, _("Device Info"), "", wx.ITEM_CHECK).SetBitmap(images.about_24.GetBitmap())
+        tb_buttons_menu.Append(10, _("ADB Shell"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.shell_24))
+        tb_buttons_menu.Append(15, _("Scrcpy"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.scrcpy_24))
+        tb_buttons_menu.Append(20, _("Device Info"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.about_24))
         # tb_buttons_menu.Append(30, _("Verity Verification Status"), "", wx.ITEM_CHECK).SetBitmap(images.shield_24.GetBitmap())
-        tb_buttons_menu.Append(40, _("Partitions Manager"), "", wx.ITEM_CHECK).SetBitmap(images.partition_24.GetBitmap())
-        tb_buttons_menu.Append(50, _("PI Analysis Report"), "", wx.ITEM_CHECK).SetBitmap(images.analyze_24.GetBitmap())
-        tb_buttons_menu.Append(100, _("Switch Slot"), "", wx.ITEM_CHECK).SetBitmap(images.switch_slot_24.GetBitmap())
-        tb_buttons_menu.Append(110, _("Reboot to System"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_System_24.GetBitmap())
-        tb_buttons_menu.Append(120, _("Reboot to Bootloader"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_bootloader_24.GetBitmap())
-        tb_buttons_menu.Append(125, _("Reboot to Fastbootd"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_fastbootd_24.GetBitmap())
-        tb_buttons_menu.Append(130, _("Reboot to Recovery"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_recovery_24.GetBitmap())
-        tb_buttons_menu.Append(135, _("Reboot to Interactive Recovery"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_irecovery_24.GetBitmap())
-        tb_buttons_menu.Append(140, _("Reboot to Safe Mode"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_safe_mode_24.GetBitmap())
-        tb_buttons_menu.Append(150, _("Reboot to Download"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_download_24.GetBitmap())
-        tb_buttons_menu.Append(160, _("Reboot to Sideload"), "", wx.ITEM_CHECK).SetBitmap(images.reboot_sideload_24.GetBitmap())
-        tb_buttons_menu.Append(200, _("Magisk"), "", wx.ITEM_CHECK).SetBitmap(images.magisk_24.GetBitmap())
-        tb_buttons_menu.Append(210, _("Rooting App"), "", wx.ITEM_CHECK).SetBitmap(images.install_magisk_24.GetBitmap())
-        tb_buttons_menu.Append(220, _("Magisk Backup Manager"), "", wx.ITEM_CHECK).SetBitmap(images.backup_24.GetBitmap())
-        tb_buttons_menu.Append(225, _("Pif Manager"), "", wx.ITEM_CHECK).SetBitmap(images.pif_24.GetBitmap())
-        tb_buttons_menu.Append(230, _("SOS"), "", wx.ITEM_CHECK).SetBitmap(images.sos_24.GetBitmap())
-        tb_buttons_menu.Append(300, _("Lock Bootloader"), "", wx.ITEM_CHECK).SetBitmap(images.lock_24.GetBitmap())
-        tb_buttons_menu.Append(310, _("Unlock Bootloader"), "", wx.ITEM_CHECK).SetBitmap(images.unlock_24.GetBitmap())
-        tb_buttons_menu.Append(900, _("Configuration"), "", wx.ITEM_CHECK).SetBitmap(images.settings_24.GetBitmap())
+        tb_buttons_menu.Append(40, _("Partitions Manager"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.partition_24))
+        tb_buttons_menu.Append(50, _("PI Analysis Report"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.analyze_24))
+        tb_buttons_menu.Append(100, _("Switch Slot"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.switch_slot_24))
+        tb_buttons_menu.Append(110, _("Reboot to System"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_System_24))
+        tb_buttons_menu.Append(120, _("Reboot to Bootloader"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_bootloader_24))
+        tb_buttons_menu.Append(125, _("Reboot to Fastbootd"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_fastbootd_24))
+        tb_buttons_menu.Append(130, _("Reboot to Recovery"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_recovery_24))
+        tb_buttons_menu.Append(135, _("Reboot to Interactive Recovery"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_irecovery_24))
+        tb_buttons_menu.Append(140, _("Reboot to Safe Mode"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_safe_mode_24))
+        tb_buttons_menu.Append(150, _("Reboot to Download"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_download_24))
+        tb_buttons_menu.Append(160, _("Reboot to Sideload"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_sideload_24))
+        tb_buttons_menu.Append(200, _("Magisk"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.magisk_24))
+        tb_buttons_menu.Append(210, _("Rooting App"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.install_magisk_24))
+        tb_buttons_menu.Append(220, _("Magisk Backup Manager"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.backup_24))
+        tb_buttons_menu.Append(225, _("Pif Manager"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.pif_24))
+        tb_buttons_menu.Append(230, _("SOS"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.sos_24))
+        tb_buttons_menu.Append(300, _("Lock Bootloader"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.lock_24))
+        tb_buttons_menu.Append(310, _("Unlock Bootloader"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.unlock_24))
+        tb_buttons_menu.Append(900, _("Configuration"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.settings_24))
         tb_buttons_menu.Bind(wx.EVT_MENU, self._on_button_menu)
         tb_menu.AppendSubMenu(tb_buttons_menu, _("Show / Hide Buttons"))
 
@@ -2062,7 +2208,7 @@ class PixelFlasher(wx.Frame):
             pf_home_item.SetBitmap(images.folder_24.GetBitmap())
             self.Bind(wx.EVT_MENU, self._on_open_pf_home, pf_home_item)
         # Create sanitized support.zip
-        support_zip_item = help_menu.Append(wx.ID_ANY, _('Create a Sanitized support.zip'), _('Create a Sanitized support.zip'))
+        support_zip_item = help_menu.Append(wx.ID_ANY, f"{_('Create a Sanitized support.zip')}...", _('Create a Sanitized support.zip'))
         support_zip_item.SetBitmap(images.support_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_support_zip, support_zip_item)
         # separator
@@ -2297,13 +2443,12 @@ class PixelFlasher(wx.Frame):
         # Manage Devices
         if devices:
             self.devices_menu.AppendSeparator()
-        manage_devices_item = self.devices_menu.Append(wx.ID_ANY, _("Manage Devices ..."), _("Manage device entries - delete, rename, enable/disable"))
-        manage_devices_item.SetBitmap(images.settings_24.GetBitmap() if hasattr(images, 'settings_24') else wx.NullBitmap)
+        manage_devices_item = self.devices_menu.Append(wx.ID_ANY, f"{_('Manage Devices')}...", _("Manage device entries - delete, rename, enable/disable"))
+        manage_devices_item.SetBitmap(themed_bitmap(images.settings_24) if hasattr(images, 'settings_24') else wx.NullBitmap)
         self.Bind(wx.EVT_MENU, self._on_manage_devices, manage_devices_item)
 
         # Force menu bar to refresh
         if self.menuBar.IsAttached():
-            self.menuBar.Update()
             self.menuBar.Refresh()
 
     # -----------------------------------------------
@@ -2538,6 +2683,10 @@ class PixelFlasher(wx.Frame):
     #                  _on_move_end
     # -----------------------------------------------
     def _on_move_end(self, event):
+        if not self.IsIconized() and not self.IsMaximized():
+            pos = self.GetPosition()
+            if pos.x > -10000 and pos.y > -10000:
+                self.config.pos_x, self.config.pos_y = pos.x, pos.y
         if self.resizing:
             # Perform the action only if resizing is complete
             self.resizing = False
@@ -6348,7 +6497,7 @@ class PixelFlasher(wx.Frame):
                     self.my_tools_menu.AppendSeparator()
 
             # Ensure the "Customize My Tools" menu item is kept at the end
-            self.customize_my_tools_menu = self.my_tools_menu.Append(wx.ID_ANY, _("Customize My Tools"), _("Add / Edit / Delete Custom menu items"))
+            self.customize_my_tools_menu = self.my_tools_menu.Append(wx.ID_ANY, f"{_('Customize My Tools')}...", _("Add / Edit / Delete Custom menu items"))
             self.customize_my_tools_menu.SetBitmap(images.wrench_24.GetBitmap())
             self.Bind(wx.EVT_MENU, self._on_customize_my_tools, self.customize_my_tools_menu)
 
@@ -6418,17 +6567,14 @@ class PixelFlasher(wx.Frame):
                 self.list.Select(i, 0)
                 item = self.list.GetItem(i)
                 # reset colors
-                if sys.platform == "win32":
-                    item.SetTextColour(wx.BLACK)
-                elif darkdetect.isDark():
-                    item.SetTextColour(wx.WHITE)
+                item.SetTextColour(theme.get_text_colour())
                 self.list.SetItem(item)
             if row != -1:
                 boot = Boot()
                 self.list.Select(row)
                 item = self.list.GetItem(row)
                 if sys.platform == "win32":
-                    item.SetTextColour(wx.BLUE)
+                    item.SetTextColour(theme.get_accent_colour())
                 self.list.SetItem(item)
                 boot.boot_hash = self.list.GetItemText(row, col=0)
                 # get the raw data from db, listctrl is just a formatted display
@@ -7251,9 +7397,11 @@ class PixelFlasher(wx.Frame):
         self.scan_button = wx.Button(parent=panel, label=_("Scan"))
         self.scan_button.SetToolTip(_("Scan only enabled Devices\nPlease manually select the device after the scan is completed."))
         self.scan_button.SetBitmap(make_bitmap_bundle(images.scan_24, 20))
+        self.scan_button.SetBitmapMargins(dip_size(panel, 4, 0))
         self.scan_all_button = wx.Button(parent=panel, label=_("Scan All"))
         self.scan_all_button.SetToolTip(_("Scan all Devices\nPlease manually select the device after the scan is completed."))
         self.scan_all_button.SetBitmap(make_bitmap_bundle(images.scan_all_24, 20))
+        self.scan_all_button.SetBitmapMargins(dip_size(panel, 4, 0))
         device_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         device_sizer.Add(window=self.device_choice, proportion=1, flag=wx.EXPAND)
         device_sizer.Add(window=self.scan_all_button, flag=wx.LEFT, border=dip(panel, 2))
@@ -7279,6 +7427,7 @@ class PixelFlasher(wx.Frame):
         self.firmware_picker.SetToolTip(_("Select Pixel Firmware"))
         self.process_firmware = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.process_firmware.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
+        self.process_firmware.SetBitmapMargins(dip_size(panel, 4, 0))
         self.process_firmware.SetToolTip(_("Process the firmware file and extract the boot.img"))
         firmware_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         firmware_label_sizer.Add(window=firmware_label, proportion=0, flag=wx.ALL, border=dip(panel, 2))
@@ -7304,6 +7453,7 @@ class PixelFlasher(wx.Frame):
         self.custom_rom.SetToolTip(_("Select Custom ROM"))
         self.process_rom = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.process_rom.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
+        self.process_rom.SetBitmapMargins(dip_size(panel, 4, 0))
         self.process_rom.SetToolTip(_("Process the ROM file and extract the boot.img"))
         custom_rom_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         custom_rom_sizer.Add(window=self.custom_rom, proportion=1, flag=wx.EXPAND)
@@ -7339,7 +7489,7 @@ class PixelFlasher(wx.Frame):
         self.list.InsertColumn(5, _('Patched on Device  '), wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(6, _('Date  '), wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(7, _('Package Path  '), wx.LIST_FORMAT_LEFT, -1)
-        self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), get_list_header_font(panel, bold=True)))
+        theme.apply_list_header_style(self.list, get_list_header_font(panel, bold=True), accent_text=True)
         if sys.platform != "win32":
             self.list.SetFont(get_mono_font(panel))
         self.list.SetColumnWidth(0, -2)
@@ -7515,13 +7665,14 @@ class PixelFlasher(wx.Frame):
         self.flash_button.SetFont(get_bold_font(panel))
         self.flash_button.SetToolTip(_("Flashes the selected device with chosen flash options."))
         self.flash_button.SetBitmap(make_bitmap_bundle(images.flash_32, 24))
+        self.flash_button.SetBitmapMargins(dip_size(panel, 4, 0))
 
         # 12th row widgets, console
         console_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Console"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.spinner = wx.ActivityIndicator(panel, -1, size=dip_size(panel, 48, 48), style=0)
         self.spinner.SetMinSize(dip_size(panel, 48, 48))
         self.spinner_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Please be patient ..."), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        self.spinner_label.SetForegroundColour((255,0,0))
+        self.spinner_label.SetForegroundColour(theme.get_error_colour())
         self.spinner_label.SetFont(get_bold_font(panel))
         self.support_button = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Support"), size=dip_size(panel, -1, 30), style=0)
         self.support_button.SetMinSize(dip_size(panel, -1, 30))
@@ -7542,10 +7693,7 @@ class PixelFlasher(wx.Frame):
         if not self.config.customize_font:
             self.spinner_label.SetFont(get_bold_font(panel))
             self.console_ctrl.SetFont(get_mono_font(panel))
-            if darkdetect.isLight():
-                self.console_ctrl.SetBackgroundColour(wx.WHITE)
-                self.console_ctrl.SetForegroundColour(wx.BLUE)
-                self.console_ctrl.SetDefaultStyle(wx.TextAttr(wx.BLUE))
+        theme.apply_console_style(self.console_ctrl)
 
         # 13th row widgets, debug and clear button
         self.verbose_checkBox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("Debug"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7816,6 +7964,10 @@ class App(wx.App, InspectionMixin):
             init_config_path(self.global_args.config)
         else:
             init_config_path()
+
+        # Apply saved theme (System / Light / Dark) BEFORE creating any windows
+        saved_theme = theme.read_saved_theme(get_config_file_path())
+        theme.apply_app_theme(self, saved_theme)
 
         t = f"{datetime.now():%Y-%m-%d_%Hh%Mm%Ss}"
         pumlfile = os.path.join(get_config_path(), 'puml', f"PixelFlasher_{t}.puml")

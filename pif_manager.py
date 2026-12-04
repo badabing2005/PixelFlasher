@@ -49,6 +49,7 @@ from runtime import get_pluck_path
 from runtime import *
 from file_editor import FileEditor
 from i18n import _
+import theme
 from package_manager import PackageManager
 from factory_image_selector import show_factory_image_dialog
 from message_box_ex import MessageBoxEx
@@ -56,7 +57,7 @@ from ui_scaling import (
     dip,
     dip_size,
     make_bitmap_bundle,
-    restore_window_geometry,
+    attach_window_geometry,
     save_window_size_dip,
     get_title_font,
     get_mono_font,
@@ -129,7 +130,7 @@ class PifManager(wx.Dialog):
         self.tf_targets_combo = wx.ComboBox(self, choices=[_("TF Targets")], style=wx.CB_READONLY)
         self.tf_targets_combo.SetToolTip(_("TargetedFix Targets"))
         self.tf_targets_combo.SetSelection(0)
-        self.tf_targets_combo.SetForegroundColour(wx.Colour(128, 128, 128))  # Gray placeholder text
+        self.tf_targets_combo.SetForegroundColour(theme.get_muted_colour())  # Gray placeholder text
         self.tf_targets_combo.SetMinSize(dip_size(self, 130, -1))
         self.tf_targets_combo.Enable(False)
         # Favorite button
@@ -147,8 +148,6 @@ class PifManager(wx.Dialog):
 
         # Active Pif
         self.active_pif_stc = stc.StyledTextCtrl(self)
-        self.active_pif_stc.SetCaretForeground(wx.BLACK)
-        self.active_pif_stc.StyleSetFont(stc.STC_STYLE_DEFAULT, get_mono_font(self))
         self.setup_syntax_highlighting(self.active_pif_stc, 'json')
         self.active_pif_stc.SetWrapMode(stc.STC_WRAP_NONE)
         self.active_pif_stc.SetScrollWidthTracking(False)
@@ -255,8 +254,6 @@ class PifManager(wx.Dialog):
 
         # Console
         self.console_stc = stc.StyledTextCtrl(self)
-        self.console_stc.SetCaretForeground(wx.BLACK)
-        self.console_stc.StyleSetFont(stc.STC_STYLE_DEFAULT, get_mono_font(self))
         self.setup_syntax_highlighting(self.console_stc, 'json')
         self.console_stc.SetWrapMode(stc.STC_WRAP_NONE)
         self.console_stc.SetScrollWidthTracking(False)
@@ -594,14 +591,21 @@ class PifManager(wx.Dialog):
         saved_w = self.config.pif_width if self.config else None
         saved_h = self.config.pif_height if self.config else None
         is_dip = getattr(self.config, 'geometry_in_dip', True) if self.config else True
-        restore_window_geometry(
+
+        def _sync_pif_size(cfg, geom):
+            if "w" in geom and "h" in geom:
+                cfg.pif_width, cfg.pif_height = geom["w"], geom["h"]
+
+        attach_window_geometry(
             self,
-            saved_w,
-            saved_h,
+            "pif_manager",
             default_dip=(PIF_WIDTH, PIF_HEIGHT),
-            is_dip=is_dip,
             min_dip=(640, 460),
             max_ratio=0.92,
+            legacy_width=saved_w,
+            legacy_height=saved_h,
+            legacy_is_dip=is_dip,
+            on_save=_sync_pif_size,
         )
         self._geometry_restored = True
 
@@ -621,62 +625,8 @@ class PifManager(wx.Dialog):
         font = get_mono_font(self)
         bold_font = get_mono_font(self, bold=True)
         italic_font = get_mono_font(self, italic=True)
-        stc_ctrl.StyleSetFont(stc.STC_STYLE_DEFAULT, font)
-        stc_ctrl.StyleClearAll()
-
-        if format_type == 'prop':
-            # Properties format (key=value with comments)
-            stc_ctrl.SetLexer(stc.STC_LEX_PROPERTIES)
-
-            # Set up properties syntax highlighting with proper fonts
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_DEFAULT, "fore:#7F007F")  # Default/values (purple)
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_DEFAULT, font)
-
-            # stc_ctrl.StyleSetSpec(stc.STC_PROPS_COMMENT, "fore:#008000")  # Comments (green)
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_COMMENT, "fore:#808080")  # Comments (gray)
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_COMMENT, italic_font)
-
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_SECTION, "fore:#0000FF")  # Section headers
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_SECTION, bold_font)
-
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_ASSIGNMENT, "fore:#FF0000")  # = sign (red, bold)
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_ASSIGNMENT, bold_font)
-
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_DEFVAL, "fore:#7F007F")  # Values (purple)
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_DEFVAL, font)
-
-            # stc_ctrl.StyleSetSpec(stc.STC_PROPS_KEY, "fore:#000080")  # Keys (dark blue, bold)
-            # stc_ctrl.StyleSetFont(stc.STC_PROPS_KEY, bold_font)
-            stc_ctrl.StyleSetSpec(stc.STC_PROPS_KEY, "fore:#007F00")  # Keys (green)
-            stc_ctrl.StyleSetFont(stc.STC_PROPS_KEY, font)
-
-        else:
-            # JSON format
-            stc_ctrl.SetLexer(stc.STC_LEX_JSON)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_DEFAULT, "fore:#000000")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_DEFAULT, font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_NUMBER, "fore:#007F7F")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_NUMBER, font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_STRING, "fore:#7F007F")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_STRING, font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_PROPERTYNAME, "fore:#007F00")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_PROPERTYNAME, font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_ESCAPESEQUENCE, "fore:#7F7F00")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_ESCAPESEQUENCE, font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_KEYWORD, "fore:#00007F,bold")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_KEYWORD, bold_font)
-            stc_ctrl.StyleSetSpec(stc.STC_JSON_OPERATOR, "fore:#7F0000")
-            stc_ctrl.StyleSetFont(stc.STC_JSON_OPERATOR, font)
-            if hasattr(stc, 'STC_JSON_LINECOMMENT'):
-                stc_ctrl.StyleSetSpec(stc.STC_JSON_LINECOMMENT, "fore:#808080")
-                stc_ctrl.StyleSetFont(stc.STC_JSON_LINECOMMENT, italic_font)
-            if hasattr(stc, 'STC_JSON_BLOCKCOMMENT'):
-                stc_ctrl.StyleSetSpec(stc.STC_JSON_BLOCKCOMMENT, "fore:#808080")
-                stc_ctrl.StyleSetFont(stc.STC_JSON_BLOCKCOMMENT, italic_font)
-
-        # Force Scintilla to re-lex any text already present in the control
-        stc_ctrl.Colourise(0, -1)
-        stc_ctrl.Refresh()
+        lexer = 'prop' if format_type == 'prop' else 'json'
+        theme.apply_stc_theme(stc_ctrl, lexer, font=font, bold_font=bold_font, italic_font=italic_font)
 
     # -----------------------------------------------
     #              update_syntax_highlighting
@@ -705,14 +655,15 @@ class PifManager(wx.Dialog):
                 saved_w = self.config.pif_width if self.config else None
                 saved_h = self.config.pif_height if self.config else None
                 is_dip = getattr(self.config, 'geometry_in_dip', True) if self.config else True
-                restore_window_geometry(
+                attach_window_geometry(
                     self,
-                    saved_w,
-                    saved_h,
+                    "pif_manager",
                     default_dip=(PIF_WIDTH, PIF_HEIGHT),
-                    is_dip=is_dip,
                     min_dip=(640, 460),
                     max_ratio=0.92,
+                    legacy_width=saved_w,
+                    legacy_height=saved_h,
+                    legacy_is_dip=is_dip,
                 )
                 self._geometry_restored = True
             wx.CallAfter(self._update_all_horizontal_scrollbars)
@@ -802,7 +753,7 @@ class PifManager(wx.Dialog):
         self.tf_targets_combo.Clear()
         self.tf_targets_combo.Append(_("TF Targets"))
         self.tf_targets_combo.SetSelection(0)
-        self.tf_targets_combo.SetForegroundColour(wx.Colour(128, 128, 128))
+        self.tf_targets_combo.SetForegroundColour(theme.get_muted_colour())
         # self.tf_targets_combo.Show(False)
         self.enable_buttons = False
         self.pif_selection_combo.Clear()
@@ -1015,7 +966,7 @@ class PifManager(wx.Dialog):
                 self.tf_targets_combo.Clear()
                 self.tf_targets_combo.Append(_("TF Targets"))
                 self.tf_targets_combo.SetSelection(0)
-                self.tf_targets_combo.SetForegroundColour(wx.Colour(128, 128, 128))
+                self.tf_targets_combo.SetForegroundColour(theme.get_muted_colour())
 
         self.Layout()
 
@@ -1161,7 +1112,7 @@ class PifManager(wx.Dialog):
                 self.tf_targets_combo.Enabled = False
 
                 # Set gray placeholder text color
-                self.tf_targets_combo.SetForegroundColour(wx.Colour(128, 128, 128))
+                self.tf_targets_combo.SetForegroundColour(theme.get_muted_colour())
 
                 # Update button states
                 self.update_tf_button_states()
@@ -1178,7 +1129,7 @@ class PifManager(wx.Dialog):
             self.tf_targets_combo.Clear()
             self.tf_targets_combo.Append(_("TF Targets"))
             self.tf_targets_combo.SetSelection(0)
-            self.tf_targets_combo.SetForegroundColour(wx.Colour(128, 128, 128))
+            self.tf_targets_combo.SetForegroundColour(theme.get_muted_colour())
 
     # -----------------------------------------------
     #                  onTFTargetSelectionComboBox

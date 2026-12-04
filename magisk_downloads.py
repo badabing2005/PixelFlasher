@@ -49,11 +49,12 @@ import images as images
 from runtime import *
 from constants import *
 from i18n import _
+import theme
 from ui_scaling import (
     dip,
     dip_size,
     create_scaled_image_list,
-    fit_window_to_display,
+    attach_window_geometry,
     get_title_font,
     get_list_header_font,
 )
@@ -127,7 +128,7 @@ class MagiskDownloads(wx.Dialog):
         self.list.SetColumnWidth(3, min(self.list.GetColumnWidth(3), max_url_column_width))
         self.list.InsertColumn(4, _('Package'), wx.LIST_FORMAT_LEFT,  -1)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=True)
 
         i = 0
         if not apks:
@@ -168,9 +169,7 @@ class MagiskDownloads(wx.Dialog):
 
         # Release Notes
         self.html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, 420, 180))
-        if darkdetect.isDark():
-            black_html = "<!DOCTYPE html>\n<html><body style=\"background-color:#1e1e1e;\"></body></html>"
-            self.html.SetPage(black_html)
+        theme.set_themed_html(self.html, "")
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             self.html.SetStandardFonts()
         vSizer.Add(self.html , 1, wx.EXPAND | wx.ALL, pad)
@@ -210,14 +209,14 @@ class MagiskDownloads(wx.Dialog):
         self.Bind(wx.EVT_LIST_ITEM_SELECTED, self._onItemSelected, self.list)
         self.Bind(wx.EVT_CLOSE, self._onCancel)
 
-        # Autosize in DIPs and clamp cleanly to the active display
+        # Restore saved size/position or autosize in DIPs clamped to the active display
         self.list.PostSizeEventToParent()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(960, 720),
+            "magisk_downloads",
+            default_dip=(960, 720),
             min_dip=(520, 400),
             max_ratio=0.90,
-            center=True,
         )
 
         print("\nOpening Root App Installer / Downloader ...")
@@ -325,16 +324,13 @@ class MagiskDownloads(wx.Dialog):
             self.list.Select(i, 0)
             item = self.list.GetItem(i)
             # reset colors
-            if sys.platform == "win32":
-                item.SetTextColour(wx.BLACK)
-            elif darkdetect.isDark():
-                item.SetTextColour(wx.WHITE)
+            item.SetTextColour(theme.get_text_colour())
             self.list.SetItem(item)
         if row != -1:
             self.list.Select(row)
             item = self.list.GetItem(row)
             if sys.platform == "win32":
-                item.SetTextColour(wx.BLUE)
+                item.SetTextColour(theme.get_accent_colour())
             self.list.SetItem(item)
             self.channel = self.list.GetItemText(row, col=0)
             self.version = self.list.GetItemText(row, col=1)
@@ -350,7 +346,7 @@ class MagiskDownloads(wx.Dialog):
             release_notes = apks[row].release_notes
             # convert markdown to html
             self.release_notes = markdown.markdown(release_notes)
-            self.html.SetPage(self.release_notes)
+            theme.set_themed_html(self.html, self.release_notes)
             if device:
                 self.install_button.Enable(True)
         else:

@@ -50,15 +50,14 @@ from packaging.version import parse
 from i18n import _
 import self_update
 from self_update import SelfUpdateError
-from ui_scaling import dip, dip_size, fit_window_to_display
+import theme
+from ui_scaling import dip, dip_size, attach_window_geometry
 
 # ============================================================================
 #                               Class AboutDlg
 # ============================================================================
 class AboutDlg(wx.Dialog):
     text = '''
-<html>
-<body bgcolor="#DCDCDC" style="font-family: Arial; background-color: #DCDCDC;">
 <center>
     <img src="{0}/images/icon-dark-64.png" width="64" height="64" alt="PixelFlasher">
 
@@ -68,7 +67,7 @@ class AboutDlg(wx.Dialog):
 
     {2}
 
-    <p>Fork the <a style="color: #004CE5;" href="https://github.com/badabing2005/PixelFlasher/fork">project on
+    <p>Fork the <a style="color: {3};" href="https://github.com/badabing2005/PixelFlasher/fork">project on
     GitHub</a> and help improve it for all!</p>
 
     <p> Beware! </p>
@@ -82,8 +81,6 @@ class AboutDlg(wx.Dialog):
         </wxp>
     </p>
 </center>
-</body>
-</html>
 '''
 
     # ------------------------------------------------------------------
@@ -109,13 +106,14 @@ class AboutDlg(wx.Dialog):
             return
         self.l_version = l_version
         update_available = parse(VERSION) < parse(l_version)
+        _, _, link_hex = theme.get_html_colours(surface="panel")
         if update_available:
-            update_text = f"<p><b>Update</b> <a style=\"color: #004CE5;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v{l_version}</a> is available.</p>"
+            update_text = f"<p><b>Update</b> <a style=\"color: {link_hex};\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v{l_version}</a> is available.</p>"
         else:
             update_text = "<p> You're up to date! </p>"
 
-        txt = self.text.format(get_bundle_dir(), VERSION, update_text, datetime.datetime.now().year)
-        html.SetPage(txt)
+        txt = self.text.format(get_bundle_dir(), VERSION, update_text, link_hex)
+        theme.set_themed_html(html, txt, surface="panel", extra_body_style="font-family: Arial;")
         ir = html.GetInternalRepresentation()
         html.SetMinSize((ir.GetWidth() + dip(self, 25), ir.GetHeight() + dip(self, 25)))
 
@@ -138,7 +136,7 @@ class AboutDlg(wx.Dialog):
             sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, dip(self, 5))
 
         self.SetSizerAndFit(sizer)
-        fit_window_to_display(self, max_ratio=0.88, center=True)
+        attach_window_geometry(self, "about", max_ratio=0.88)
 
     # ------------------------------------------------------------------
     #                       Function _on_update_now

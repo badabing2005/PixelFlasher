@@ -44,10 +44,11 @@ import wx.lib.wxpTag
 
 import images as images
 from runtime import *
+import theme
 from ui_scaling import (
     dip,
     create_scaled_image_list,
-    fit_window_to_display,
+    attach_window_geometry,
     get_title_font,
     get_list_header_font,
 )
@@ -94,7 +95,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
         # warning label
         self.warning_label = wx.StaticText(self, wx.ID_ANY, warning_text, wx.DefaultPosition, wx.DefaultSize, wx.ALIGN_CENTER_HORIZONTAL)
         self.warning_label.Wrap(-1)
-        self.warning_label.SetForegroundColour(wx.Colour(255, 0, 0))
+        self.warning_label.SetForegroundColour(theme.get_error_colour())
 
         # static line
         staticline = wx.StaticLine(self, wx.ID_ANY, wx.DefaultPosition, wx.DefaultSize, wx.LI_HORIZONTAL)
@@ -112,7 +113,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
 
         self.list  = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         itemDataMap = self.PopulateList()
@@ -156,12 +157,12 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
 
         self.SetSizer(vSizer)
         self.list.PostSizeEventToParent()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(840, 660),
+            "partition_manager",
+            default_dip=(840, 660),
             min_dip=(480, 380),
             max_ratio=0.90,
-            center=True,
         )
 
         # Connect Events

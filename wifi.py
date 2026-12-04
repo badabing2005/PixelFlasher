@@ -50,11 +50,10 @@ from ui_scaling import (
     dip,
     dip_size,
     create_scaled_image_list,
-    fit_window_to_display,
+    attach_window_geometry,
     get_list_header_font,
 )
-
-dark_green = wx.Colour(0, 100, 0)
+import theme
 
 # ============================================================================
 #                               Class ListCtrl
@@ -85,7 +84,7 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         self.list = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.LC_SINGLE_SEL)
 
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=False)
         listmix.ColumnSorterMixin.__init__(self, 6)
@@ -147,12 +146,12 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
 
         self.SetSizer(vSizer)
         self.list.PostSizeEventToParent()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(820, 560),
+            "wireless",
+            default_dip=(820, 560),
             min_dip=(480, 360),
             max_ratio=0.90,
-            center=True,
         )
 
         # Connect Events
@@ -234,9 +233,9 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItem(index, 4, pair)
                         self.list.SetItem(index, 5, note)
                         if status == 'Success':
-                            row.SetTextColour(dark_green)
+                            row.SetTextColour(theme.get_success_colour())
                         elif status == 'Failed':
-                            row.SetTextColour(wx.RED)
+                            row.SetTextColour(theme.get_error_colour())
                         self.list.SetItem(row)
                         self.list.SetItemData(index, i + 1)
                         # hide image

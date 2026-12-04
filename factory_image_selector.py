@@ -37,7 +37,7 @@ import os
 from urllib.parse import urlparse
 
 import wx
-from ui_scaling import dip, fit_window_to_display
+from ui_scaling import dip, attach_window_geometry
 
 
 def show_factory_image_dialog(parent, title, instruction, root_label, nodes, size=(850, 620), download_button=False):
@@ -139,12 +139,12 @@ def show_factory_image_dialog(parent, title, instruction, root_label, nodes, siz
     dialog_sizer.Add(tree_ctrl, 1, wx.EXPAND | wx.ALL, pad)
     dialog_sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.ALL, pad)
     dialog.SetSizer(dialog_sizer)
-    fit_window_to_display(
+    attach_window_geometry(
         dialog,
-        desired_dip=size,
+        "factory_image_selector",
+        default_dip=size,
         min_dip=(480, 360),
         max_ratio=0.90,
-        center=True,
     )
     update_button_states()
 

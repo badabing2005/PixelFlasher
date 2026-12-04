@@ -41,7 +41,8 @@ import wx
 import images as images
 from runtime import *
 from i18n import _
-from ui_scaling import dip, dip_size, fit_window_to_display, get_list_header_font
+import theme
+from ui_scaling import dip, dip_size, attach_window_geometry, get_list_header_font
 
 
 # ============================================================================
@@ -57,7 +58,7 @@ class MyToolsDialog(wx.Dialog):
         self.list = wx.ListCtrl(parent=self, id=wx.ID_ANY, size=(-1, -1), style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.LC_SINGLE_SEL)
 
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(colText=wx.Colour('BLACK'), colBack=wx.Colour('DARK GREY'), font=get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
 
         # Enable checkboxes
         if hasattr(self.list, 'EnableCheckBoxes'):
@@ -158,12 +159,12 @@ class MyToolsDialog(wx.Dialog):
 
         self.SetSizer(vSizer)
         self.list.PostSizeEventToParent()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(880, 680),
+            "my_tools",
+            default_dip=(880, 680),
             min_dip=(520, 420),
             max_ratio=0.90,
-            center=True,
         )
 
         # Connect Events
@@ -200,7 +201,7 @@ class MyToolsDialog(wx.Dialog):
                     if data["enabled"]:
                         self.list.CheckItem(index, check=True)
                     else:
-                        self.list.SetItemTextColour(index, wx.Colour(128, 128, 128))
+                        self.list.SetItemTextColour(index, theme.get_muted_colour())
                         self.list.CheckItem(index, check=False)
 
                     # Measure text width of the current item

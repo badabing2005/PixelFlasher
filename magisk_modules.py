@@ -46,11 +46,12 @@ from runtime import *
 from constants import *
 from message_box_ex import MessageBoxEx
 from i18n import _
+import theme
 from ui_scaling import (
     dip,
     dip_size,
     create_scaled_image_list,
-    restore_window_geometry,
+    attach_window_geometry,
     save_window_size_dip,
     get_title_font,
     get_list_header_font,
@@ -111,7 +112,7 @@ class MagiskModules(wx.Dialog):
         self.message_label.Wrap(-1)
         self.message_label.Label = _("When you press the OK button, the Modules with checkbox selected will be enabled and the rest will be disabled.")
         self.message_label.SetFont(get_title_font(self, scale=1.15, bold=True))
-        self.message_label.SetForegroundColour(wx.Colour(255, 0, 0))
+        self.message_label.SetForegroundColour(theme.get_error_colour())
 
         # Module label
         self.modules_label = wx.StaticText(parent=self, id=wx.ID_ANY, label=_("Magisk Modules"))
@@ -125,9 +126,7 @@ class MagiskModules(wx.Dialog):
 
         # Change Log
         self.html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, -1, 180))
-        if darkdetect.isDark():
-            black_html = "<!DOCTYPE html>\n<html><body style=\"background-color:#1e1e1e;\"></body></html>"
-            self.html.SetPage(black_html)
+        theme.set_themed_html(self.html, "")
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             self.html.SetStandardFonts()
 
@@ -278,14 +277,21 @@ class MagiskModules(wx.Dialog):
         saved_w = config.magisk_width if config else None
         saved_h = config.magisk_height if config else None
         is_dip = getattr(config, 'geometry_in_dip', True) if config else True
-        restore_window_geometry(
+
+        def _sync_magisk_size(cfg, geom):
+            if "w" in geom and "h" in geom:
+                cfg.magisk_width, cfg.magisk_height = geom["w"], geom["h"]
+
+        attach_window_geometry(
             self,
-            saved_w,
-            saved_h,
+            "magisk_modules",
             default_dip=(MAGISK_WIDTH, MAGISK_HEIGHT),
-            is_dip=is_dip,
             min_dip=(560, 420),
             max_ratio=0.92,
+            legacy_width=saved_w,
+            legacy_height=saved_h,
+            legacy_is_dip=is_dip,
+            on_save=_sync_magisk_size,
         )
         self.Layout()
 
@@ -353,7 +359,7 @@ class MagiskModules(wx.Dialog):
         self.list.InsertColumn(3, 'VersionCode', wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(4, 'Description', wx.LIST_FORMAT_LEFT,  -1)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=True)
 
         self.list.EnableCheckBoxes()
         if modules:
@@ -415,7 +421,7 @@ class MagiskModules(wx.Dialog):
                 if module.state == 'enabled':
                     self.list.CheckItem(index, check=True)
                 elif module.state == 'remove':
-                    self.list.SetItemTextColour(index, wx.LIGHT_GREY)
+                    self.list.SetItemTextColour(index, theme.get_muted_colour())
 
                 i += 1
 
@@ -462,7 +468,7 @@ class MagiskModules(wx.Dialog):
             self.run_action_button.Enable(False)
         else:
             self.uninstall_module_button.Enable(True)
-            if self.list.GetItemTextColour(row) == wx.LIGHT_GREY:
+            if self.list.GetItemTextColour(row) == theme.get_muted_colour():
                 self.uninstall_module_button.SetLabel(_('Restore Module'))
             else:
                 self.uninstall_module_button.SetLabel(_('Uninstall Module'))
@@ -489,7 +495,7 @@ class MagiskModules(wx.Dialog):
         else:
             modules = device.get_magisk_detailed_modules(refresh=False)
         self.module = modules[self.currentItem]
-        self.html.SetPage('')
+        theme.set_themed_html(self.html, "")
         if self.module.updateAvailable:
             self.update_module_button.Enable(True)
         if self.module.updateDetails and self.module.updateDetails.changelog:
@@ -508,10 +514,9 @@ class MagiskModules(wx.Dialog):
     #                  outputMessage
     # -----------------------------------------------
     def outputMessage(self, md_message):
-        self.html.SetPage('')
         # convert markdown to html
         html_message = markdown.markdown(md_message)
-        self.html.SetPage(html_message)
+        theme.set_themed_html(self.html, html_message)
 
     # -----------------------------------------------
     #                  onCancel

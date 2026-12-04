@@ -72,7 +72,7 @@ jobs:
         run: |
           python --version
           pip install -U six wheel setuptools
-          pip install -U wxPython==4.2.2
+          pip install -U "wxPython>=4.3.2"
         shell: powershell
 
       - name: Install requirements

@@ -210,43 +210,28 @@ class DropDownLink(wx.BitmapButton):
 # ============================================================================
 #                               Class DropDownButton
 # ============================================================================
-class DropDownButton(buttons.GenBitmapTextButton):
+class DropDownButton(wx.Button):
     def __init__(self, parent, id, bitmap, label, pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
-        self._bitmap_bundle = None
-        if isinstance(bitmap, wx.BitmapBundle):
-            self._bitmap_bundle = bitmap
-            resolved_bitmap = bitmap.GetBitmapFor(parent) if bitmap.IsOk() else wx.NullBitmap
-        else:
-            resolved_bitmap = bitmap
-        super().__init__(parent, id, resolved_bitmap, label, pos, size, style)
+        super().__init__(parent, id, label=label, pos=pos, size=size, style=style)
+        if bitmap is not None and bitmap.IsOk():
+            super().SetBitmap(bitmap)
+            self.SetBitmapPosition(wx.LEFT)
+            self.SetBitmapMargins(self.FromDIP(wx.Size(4, 0)))
         self.Bind(wx.EVT_BUTTON, self.OnButtonClick)
-        if hasattr(wx, "EVT_DPI_CHANGED"):
-            self.Bind(wx.EVT_DPI_CHANGED, self._on_dpi_changed)
         self.popup_menu = wx.Menu()
 
-    def _on_dpi_changed(self, event):
-        if self._bitmap_bundle is not None and self._bitmap_bundle.IsOk():
-            self.SetBitmapLabel(self._bitmap_bundle.GetBitmapFor(self))
-            self.InvalidateBestSize()
-        event.Skip()
-
     def SetBitmap(self, bitmap):
-        if isinstance(bitmap, wx.BitmapBundle):
-            self._bitmap_bundle = bitmap
-            if bitmap.IsOk():
-                self.SetBitmapLabel(bitmap.GetBitmapFor(self))
-                self.InvalidateBestSize()
-            else:
-                print("Invalid bitmap")
-        elif bitmap.IsOk():
-            self._bitmap_bundle = None
-            self.SetBitmapLabel(bitmap)
+        if bitmap is not None and bitmap.IsOk():
+            super().SetBitmap(bitmap)
             self.InvalidateBestSize()
         else:
             print("Invalid bitmap")
 
     def OnButtonClick(self, event):
-        self.PopupMenu(self.popup_menu)
+        if self.popup_menu.GetMenuItemCount() > 0:
+            self.PopupMenu(self.popup_menu)
+        else:
+            event.Skip()
 
     def AddFunction(self, label, function, icon_bitmap=None, enabled=True):
         item = self.popup_menu.Append(wx.ID_ANY, label)

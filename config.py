@@ -74,6 +74,7 @@ class Config():
         self.pif_width = PIF_WIDTH
         self.pif_height = PIF_HEIGHT
         self.geometry_in_dip = True
+        self.window_geometry = {}
         self.boot_id = None
         self.selected_boot_md5 = None
         self.custom_rom = False
@@ -135,6 +136,7 @@ class Config():
         self.show_custom_rom_options = False
         self.sanitize_support_files = False
         self.language = 'en'
+        self.theme = 'system'
         self.keep_patch_temporary_files = False
         self.kb_index = False
         self.unmarked_entries_path = None
@@ -253,6 +255,9 @@ class Config():
                 # Legacy configs persisted raw physical pixels; mark them so they migrate safely once
                 conf.geometry_in_dip = bool(data.get('geometry_in_dip', False))
                 with contextlib.suppress(KeyError):
+                    if isinstance(data['window_geometry'], dict):
+                        conf.window_geometry = data['window_geometry']
+                with contextlib.suppress(KeyError):
                     conf.custom_rom = data['custom_rom']
                 with contextlib.suppress(KeyError):
                     conf.custom_rom_path = data['custom_rom_path']
@@ -364,6 +369,8 @@ class Config():
                     conf.sanitize_support_files = data['sanitize_support_files']
                 with contextlib.suppress(KeyError):
                     conf.language = data['language']
+                with contextlib.suppress(KeyError):
+                    conf.theme = data['theme']
                 with contextlib.suppress(KeyError):
                     conf.keep_patch_temporary_files = data['keep_patch_temporary_files']
                 with contextlib.suppress(KeyError):
@@ -519,6 +526,7 @@ class Config():
             'pif_width': self.pif_width,
             'pif_height': self.pif_height,
             'geometry_in_dip': True,
+            'window_geometry': self.window_geometry,
             'custom_rom': self.custom_rom,
             'custom_rom_path': self.custom_rom_path,
             'disable_verification': self.disable_verification,
@@ -576,6 +584,7 @@ class Config():
             'show_custom_rom_options': self.show_custom_rom_options,
             'sanitize_support_files': self.sanitize_support_files,
             'language': self.language,
+            'theme': self.theme,
             'keep_patch_temporary_files': self.keep_patch_temporary_files,
             'kb_index': self.kb_index,
             'unmarked_entries_path': self.unmarked_entries_path,

@@ -46,10 +46,11 @@ import wx.lib.wxpTag
 import images as images
 from runtime import *
 from i18n import _
+import theme
 from ui_scaling import (
     dip,
     create_scaled_image_list,
-    fit_window_to_display,
+    attach_window_geometry,
     get_title_font,
     get_list_header_font,
 )
@@ -96,7 +97,7 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
 
         self.list  = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'), wx.Colour('DARK GREY'), get_list_header_font(self, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         itemDataMap = self.PopulateList()
@@ -141,12 +142,12 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
 
         self.SetSizer(vSizer)
         self.list.PostSizeEventToParent()
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(840, 600),
+            "backup_manager",
+            default_dip=(840, 600),
             min_dip=(480, 360),
             max_ratio=0.90,
-            center=True,
         )
 
         # Connect Events
@@ -210,7 +211,7 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItem(index, 1, data.date)
                         self.list.SetItem(index, 2, str(data.firmware))
                         if self.sha1 and self.sha1 == data.value:
-                            row.SetTextColour(wx.RED)
+                            row.SetTextColour(theme.get_error_colour())
                         self.list.SetItem(row)
                         self.list.SetItemData(index, i + 1)
                     # hide image

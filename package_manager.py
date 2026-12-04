@@ -53,11 +53,13 @@ from runtime import *
 
 from datetime import datetime, timedelta
 from i18n import _
+import theme
 from ui_scaling import (
     dip,
     dip_size,
+    themed_bitmap,
     create_scaled_image_list,
-    fit_window_to_display,
+    attach_window_geometry,
     get_title_font,
     get_mono_font,
     get_list_header_font,
@@ -131,7 +133,7 @@ class SuPermissionDialog(wx.Dialog):
         sizer.Add(button_sizer, 0, wx.ALIGN_CENTER)
 
         self.SetSizerAndFit(sizer)
-        fit_window_to_display(self, min_dip=(320, 180), max_ratio=0.90)
+        attach_window_geometry(self, "su_permission", min_dip=(320, 180), max_ratio=0.90)
         self.Bind(wx.EVT_CLOSE, self.OnCancel)
 
     def OnAllow(self, event):
@@ -285,7 +287,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
 
         self.list  = ListCtrl(panel1, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'), wx.Colour('DARK GREY'), get_list_header_font(panel1, bold=True)))
+            theme.apply_list_header_style(self.list, get_list_header_font(panel1, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         listmix.ColumnSorterMixin.__init__(self, 8)
@@ -369,14 +371,14 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         splitter.SplitHorizontally(panel1, panel2)
         splitter.SetSashGravity(0.65)
 
-        # Autosize in DIPs and clamp cleanly to the active display
+        # Restore saved size/position or autosize in DIPs clamped to the active display
         self.SetSizer(vSizer)
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(1020, 740),
+            "package_manager",
+            default_dip=(1020, 740),
             min_dip=(560, 420),
             max_ratio=0.92,
-            center=True,
         )
         splitter.SetSashPosition(int(self.GetClientSize().height * 0.62))
 
@@ -497,13 +499,11 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItem(index, 6, str(data.uid))
                         self.list.SetItem(index, 7, str(data.label))
                         if data.type == 'System':
-                            row.SetTextColour(wx.RED)
-                        elif darkdetect.isLight():
-                            row.SetTextColour(wx.BLUE)
+                            row.SetTextColour(theme.get_error_colour())
                         else:
-                            row.SetTextColour(wx.CYAN)
+                            row.SetTextColour(theme.get_accent_colour())
                         if not data.enabled:
-                            row.SetTextColour(wx.LIGHT_GREY)
+                            row.SetTextColour(theme.get_muted_colour())
                         self.list.SetItem(row)
                         self.list.SetItemData(index, i + 1)
                     # hide image
@@ -1271,7 +1271,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         compileForSpeedItem.SetBitmap(images.compile_for_speed_24.GetBitmap())
         refreshItem.SetBitmap(images.scan_24.GetBitmap())
         checkItem.SetBitmap(images.check_24.GetBitmap())
-        unCheckItem.SetBitmap(images.uncheck_24.GetBitmap())
+        unCheckItem.SetBitmap(themed_bitmap(images.uncheck_24))
         clipboardItem.SetBitmap(images.clipboard_24.GetBitmap())
         addDenyItem.SetBitmap(images.magisk_24.GetBitmap())
         removeDenyItem.SetBitmap(images.magisk_24.GetBitmap())

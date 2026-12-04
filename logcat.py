@@ -338,7 +338,7 @@ class LogcatPanel(wx.Panel):
 # ============================================================================
 class LogcatDialog(wx.Dialog):
     def __init__(self, parent, title=_("Logcat")):
-        from ui_scaling import dip, fit_window_to_display
+        from ui_scaling import dip, attach_window_geometry
         wx.Dialog.__init__(self, parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.panel = LogcatPanel(self)
@@ -348,12 +348,12 @@ class LogcatDialog(wx.Dialog):
         sizer.Add(self.panel, 1, wx.EXPAND | wx.ALL, dip(self, 2))
         self.SetSizer(sizer)
 
-        fit_window_to_display(
+        attach_window_geometry(
             self,
-            desired_dip=(580, 460),
+            "logcat",
+            default_dip=(580, 460),
             min_dip=(440, 340),
             max_ratio=0.90,
-            center=True,
             allow_grow_from_sizer=True,
         )
         self.Bind(wx.EVT_CLOSE, self._on_close)

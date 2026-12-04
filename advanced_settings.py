@@ -41,7 +41,8 @@ from runtime import *
 from constants import *
 from config import DEFAULT_ROOTING_APP_PACKAGES
 from i18n import _
-from ui_scaling import dip, dip_size, make_bitmap_bundle, fit_window_to_display
+import theme
+from ui_scaling import dip, dip_size, make_bitmap_bundle, attach_window_geometry
 
 
 # ============================================================================
@@ -222,6 +223,13 @@ class AdvancedSettings(wx.Dialog):
         self.override_kmi.SetDescriptiveText(_("Example: 5.15.131-android14"))
         self.override_kmi.ShowSearchButton(False)
 
+        # Theme Selection
+        self.theme_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Theme"))
+        self._theme_modes = [theme.THEME_SYSTEM, theme.THEME_LIGHT, theme.THEME_DARK]
+        self._theme_labels = [_("System (Auto)"), _("Light"), _("Dark")]
+        self.theme_choice = wx.Choice(parent=scrolled_panel, id=wx.ID_ANY, choices=self._theme_labels)
+        self.theme_choice.SetToolTip(_("Select application appearance theme.\nRequires PixelFlasher restart to take effect."))
+
         # Use Custom Font
         self.use_custom_font_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Use Custom Fontface"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.use_custom_font_checkbox.SetToolTip(_("Use custom font for monospace fonts\nMight require PixelFlasher restart to properly apply to the Console window."))
@@ -241,12 +249,16 @@ class AdvancedSettings(wx.Dialog):
         self.font_size.SetToolTip(_('Select font size'))
         self._onFontSelect(None)
 
+        # build the StaticBox for scrcpy first so its child widgets are parented to it
+        scrcpy_sb = wx.StaticBox(scrolled_panel, -1, _("Scrcpy settings"))
+        scrcpy_vsizer = wx.StaticBoxSizer(scrcpy_sb, wx.VERTICAL)
+
         # scrcpy 1st row widgets, select path
-        self.scrcpy_path_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("scrcpy Path"))
-        self.scrcpy_link = wx.BitmapButton(parent=scrolled_panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
+        self.scrcpy_path_label = wx.StaticText(parent=scrcpy_sb, id=wx.ID_ANY, label=_("scrcpy Path"))
+        self.scrcpy_link = wx.BitmapButton(parent=scrcpy_sb, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
         self.scrcpy_link.SetBitmap(bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.scrcpy_link.SetToolTip(_("Download scrcpy"))
-        self.scrcpy_path_picker = wx.FilePickerCtrl(parent=scrolled_panel, id=wx.ID_ANY, path=wx.EmptyString, message=_("Select scrcpy executable"), wildcard=_("Scrcpy executable (*.exe;*)|*.exe;*"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.FLP_USE_TEXTCTRL)
+        self.scrcpy_path_picker = wx.FilePickerCtrl(parent=scrcpy_sb, id=wx.ID_ANY, path=wx.EmptyString, message=_("Select scrcpy executable"), wildcard=_("Scrcpy executable (*.exe;*)|*.exe;*"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.FLP_USE_TEXTCTRL)
 
         self.scrcpy_path_picker.SetToolTip(_("Select scrcpy executable"))
         self.scrcpy_h1sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
@@ -257,14 +269,11 @@ class AdvancedSettings(wx.Dialog):
         self.scrcpy_h1sizer.Add(window=self.scrcpy_path_picker, proportion=1, flag=wx.EXPAND)
 
         # scrcpy 2nd row flags
-        self.scrcpy_flags = wx.SearchCtrl(scrolled_panel, style=wx.TE_LEFT)
+        self.scrcpy_flags = wx.SearchCtrl(scrcpy_sb, style=wx.TE_LEFT)
         self.scrcpy_flags.ShowCancelButton(True)
         self.scrcpy_flags.SetDescriptiveText(_("Flags / Arguments (Example: --video-bit-rate 2M --max-fps=30 --max-size 1024)"))
         self.scrcpy_flags.ShowSearchButton(False)
 
-        # build the sizers for scrcpy
-        scrcpy_sb = wx.StaticBox(scrolled_panel, -1, _("Scrcpy settings"))
-        scrcpy_vsizer = wx.StaticBoxSizer(scrcpy_sb, wx.VERTICAL)
         scrcpy_vsizer.Add(self.scrcpy_h1sizer, proportion=1, flag=wx.ALL|wx.EXPAND, border=5)
         scrcpy_vsizer.Add(self.scrcpy_flags, proportion=1, flag=wx.ALL|wx.EXPAND, border=5)
         #
@@ -300,6 +309,8 @@ class AdvancedSettings(wx.Dialog):
         self.delete_bundled_libs.SetValue(self.Parent.config.delete_bundled_libs)
         self.override_kmi.SetValue(self.Parent.config.override_kmi)
         self.code_page.SetValue(str(self.Parent.config.custom_codepage))
+        current_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+        self.theme_choice.SetSelection(self._theme_modes.index(current_theme))
         self.use_custom_font_checkbox.SetValue(self.Parent.config.customize_font)
         self.font.SetStringSelection(self.Parent.config.pf_font_face)
 
@@ -357,6 +368,9 @@ class AdvancedSettings(wx.Dialog):
         fgs1.Add(self.override_kmi_label, 0, wx.EXPAND)
         fgs1.Add(self.override_kmi, 1, wx.EXPAND)
 
+        fgs1.Add(self.theme_label, 0, wx.ALIGN_CENTER_VERTICAL)
+        fgs1.Add(self.theme_choice, 0, wx.EXPAND)
+
         fgs1.Add(self.use_custom_font_checkbox, 0, wx.EXPAND)
         fgs1.Add(fonts_sizer, 1, wx.EXPAND)
 
@@ -405,26 +419,14 @@ class AdvancedSettings(wx.Dialog):
 
 
     def on_init_dialog(self, event):
-        # Autosize in DIPs and clamp cleanly to the active monitor's work area
-        fit_window_to_display(
+        # Restore saved size/position or autosize in DIPs clamped to the active monitor
+        attach_window_geometry(
             self,
-            desired_dip=(860, 780),
+            "advanced_settings",
+            default_dip=(860, 780),
             min_dip=(520, 400),
             max_ratio=0.90,
-            center=True,
         )
-        event.Skip()
-
-
-    def on_resize(self, event):
-        # Get the current size of the frame
-        frame_size = self.GetSize()
-
-        if frame_size.width > self.max_width or frame_size.height > self.max_height:
-            # Adjust the size to the maximum allowed size
-            new_width = min(frame_size.width, self.max_width)
-            new_height = min(frame_size.height, self.max_height)
-            self.SetSize((new_width, new_height))
         event.Skip()
 
 
@@ -627,10 +629,25 @@ class AdvancedSettings(wx.Dialog):
                 sys.stdout.write(f"Setting scrcpy flags to: {value}\n")
                 self.Parent.config.scrcpy['flags'] = value
 
+            theme_sel = self.theme_choice.GetSelection()
+            new_theme = self._theme_modes[theme_sel] if 0 <= theme_sel < len(self._theme_modes) else theme.THEME_SYSTEM
+            old_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+            theme_changed = new_theme != old_theme
+            if theme_changed:
+                sys.stdout.write(f"Setting Theme to: {new_theme}\n")
+                self.Parent.config.theme = new_theme
+                if hasattr(self.Parent, 'theme_menu_items'):
+                    for mode, menu_item in self.Parent.theme_menu_items.items():
+                        menu_item.Check(mode == new_theme)
+
             # update the runtime config
             set_config(self.Parent.config)
 
             if font_settings_changed:
                 self.Parent.set_ui_fonts()
+            if theme_changed:
+                self.Parent.config.save(get_config_file_path())
+                if hasattr(self.Parent, 'prompt_restart_for_theme'):
+                    self.Parent.prompt_restart_for_theme(new_theme, parent=self)
         finally:
             self.EndModal(wx.ID_OK)

@@ -78,7 +78,7 @@ class KsuAssetSelectorDialog(wx.Dialog):
         main_sizer.Add(filter_sizer, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
 
         # Asset list
-        from ui_scaling import dip, fit_window_to_display
+        from ui_scaling import dip, attach_window_geometry
         self.asset_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         self.asset_list.AppendColumn(_("Asset Name"), width=dip(self, 460))
         self.asset_list.AppendColumn(_("Version"), width=dip(self, 100))
@@ -115,13 +115,13 @@ class KsuAssetSelectorDialog(wx.Dialog):
 
         self.SetSizer(main_sizer)
 
-        # Size in DIPs and clamp cleanly to the active monitor's work area
-        fit_window_to_display(
+        # Restore saved size/position or autosize in DIPs clamped to the active monitor
+        attach_window_geometry(
             self,
-            desired_dip=(920, 720),
+            "ksu_asset_selector",
+            default_dip=(920, 720),
             min_dip=(520, 380),
             max_ratio=0.90,
-            center=True,
         )
 
         # Bind events

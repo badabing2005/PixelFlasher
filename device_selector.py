@@ -217,13 +217,13 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
     #                               Function _size_and_center
     # ============================================================================
     def _size_and_center(self):
-        from ui_scaling import fit_window_to_display
-        fit_window_to_display(
+        from ui_scaling import attach_window_geometry
+        attach_window_geometry(
             self,
-            desired_dip=(750, 680),
+            "device_selector",
+            default_dip=(750, 680),
             min_dip=(460, 360),
             max_ratio=0.90,
-            center=True,
         )
 
     # ============================================================================

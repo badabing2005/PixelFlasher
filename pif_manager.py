@@ -62,6 +62,10 @@ from ui_scaling import (
     get_title_font,
     get_mono_font,
     VerticalScrolledPanel,
+    make_button,
+    make_icon_button,
+    make_text_ctrl,
+    make_radio_box,
 )
 
 # ============================================================================
@@ -119,8 +123,7 @@ class PifManager(wx.Dialog):
         self.pif_modified_image.SetBitmap(make_bitmap_bundle(images.alert_gray_24, 20))
         self.pif_modified_image.SetToolTip(_("Active pif is not modified."))
         # Save pif
-        self.save_pif_button = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.save_pif_button.SetBitmap(make_bitmap_bundle(images.save_24, 20))
+        self.save_pif_button = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.save_24, 20), ghost=False)
         self.save_pif_button.SetToolTip(_("Save Active pif content to a json file on disk."))
         # Module version label
         self.pif_selection_combo = wx.ComboBox(self, choices=[], style=wx.CB_READONLY)
@@ -134,16 +137,14 @@ class PifManager(wx.Dialog):
         self.tf_targets_combo.SetMinSize(dip_size(self, 130, -1))
         self.tf_targets_combo.Enable(False)
         # Favorite button
-        self.favorite_pif_button = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.favorite_pif_button.SetBitmap(make_bitmap_bundle(images.heart_gray_24, 20))
+        self.favorite_pif_button = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.heart_gray_24, 20), ghost=False)
         self.favorite_pif_button.SetToolTip(_("Active pif is not saved in favorites."))
         # Combo Box of favorites
         pif_labels = [pif["label"] for pif in self.favorite_pifs.values()]
         self.pif_combo_box = wx.ComboBox(self, choices=pif_labels, style=wx.CB_READONLY)
         self.pif_combo_box.SetMinSize(dip_size(self, 120, -1))
         # Import button
-        self.import_pif_button = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.import_pif_button.SetBitmap(make_bitmap_bundle(images.import_24, 20))
+        self.import_pif_button = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.import_24, 20), ghost=False)
         self.import_pif_button.SetToolTip(_("Select a folder to import pif json files."))
 
         # Active Pif
@@ -160,18 +161,18 @@ class PifManager(wx.Dialog):
         self.active_pif_stc.SetMinSize(dip_size(self, 220, 80))
 
         # TargetedFix button row (initially hidden)
-        self.tf_add_target_button = wx.Button(self, wx.ID_ANY, _("Add TF Target"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.tf_add_target_button = make_button(self, wx.ID_ANY, _("Add TF Target"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.tf_add_target_button.SetToolTip(_("Add a new TargetedFix target by selecting from package list on device"))
 
-        self.tf_delete_target_button = wx.Button(self, wx.ID_ANY, _("Delete TF Target"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.tf_delete_target_button = make_button(self, wx.ID_ANY, _("Delete TF Target"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.tf_delete_target_button.SetToolTip(_("Delete the selected TargetedFix target"))
         self.tf_delete_target_button.Enable(False)
 
-        self.tf_edit_targets_button = wx.Button(self, wx.ID_ANY, _("Edit TF Targets"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.tf_edit_targets_button = make_button(self, wx.ID_ANY, _("Edit TF Targets"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.tf_edit_targets_button.SetToolTip(_("Edit TargetedFix targets file"))
         # self.tf_edit_targets_button.Enable(False)
 
-        self.tf_push_json_button = wx.Button(self, wx.ID_ANY, _("Push TF Json"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.tf_push_json_button = make_button(self, wx.ID_ANY, _("Push TF Json"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.tf_push_json_button.SetToolTip(_("Push Active pif content as JSON to the selected TargetedFix target"))
         self.tf_push_json_button.Enable(False)
 
@@ -194,40 +195,32 @@ class PifManager(wx.Dialog):
         self.console_label.SetToolTip(_("Console Output:\nIt could be the json output of processed prop\nor it could be the Play Integrity Check result.\n\nThis is not what currently is on the device."))
         self.console_label.SetFont(get_title_font(self, scale=1.1, bold=False))
         # Smart Paste Up
-        self.smart_paste_up = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.smart_paste_up.SetBitmap(make_bitmap_bundle(images.smart_paste_up_24, 20))
+        self.smart_paste_up = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.smart_paste_up_24, 20))
         self.smart_paste_up.SetToolTip(_("Smart Paste:\nSets First API to the set value if it is missing or forced.\nReprocesses the output window content to adapt to current module requirements.\nPastes to Active pif."))
         self.smart_paste_up.Enable(False)
         # Paste Up
-        self.paste_up = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.paste_up.SetBitmap(make_bitmap_bundle(images.paste_up_24, 20))
+        self.paste_up = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.paste_up_24, 20))
         self.paste_up.SetToolTip(_("Paste the console window content to Active pif."))
         self.paste_up.Enable(False)
         # Paste Down
-        self.paste_down = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.paste_down.SetBitmap(make_bitmap_bundle(images.paste_down_24, 20))
+        self.paste_down = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.paste_down_24, 20))
         self.paste_down.SetToolTip(_("Paste the Active pif to console window."))
         self.paste_down.Enable(False)
         # Reprocess
-        self.reprocess = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.reprocess.SetBitmap(make_bitmap_bundle(images.scan_24, 20))
+        self.reprocess = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.scan_24, 20))
         self.reprocess.SetToolTip(_("Reprocess current Active Pif window json.\nUseful if you changed module version which might require additional / different fields."))
         self.reprocess.Enable(False)
         # Reprocess Json File(s)
-        self.reprocess_json_file = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.reprocess_json_file.SetBitmap(make_bitmap_bundle(images.json_24, 20))
+        self.reprocess_json_file = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.json_24, 20))
         self.reprocess_json_file.SetToolTip(_("Reprocess one or many json file(s)\nUseful if you changed module version which might require additional / different fields.\nIf a single file is selected, the new json will output to console output\nHowever if multiple files are selected, the selected file will be updated in place."))
         # Env to Json
-        self.e2j = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.e2j.SetBitmap(make_bitmap_bundle(images.e2j_24, 20))
+        self.e2j = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.e2j_24, 20))
         self.e2j.SetToolTip(_("Convert console content from env (key=value) prop format to json"))
         # Json to Env
-        self.j2e = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.j2e.SetBitmap(make_bitmap_bundle(images.j2e_24, 20))
+        self.j2e = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.j2e_24, 20))
         self.j2e.SetToolTip(_("Convert console content from json to env (key=value) prop format"))
         # Get FP Code
-        self.get_fp_code = wx.BitmapButton(parent=self, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.get_fp_code.SetBitmap(make_bitmap_bundle(images.java_24, 20))
+        self.get_fp_code = make_icon_button(parent=self, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.java_24, 20))
         self.get_fp_code.SetToolTip(_("Process one or many json file(s) to generate the FrameworkPatcher formatted code excerpts.\n"))
         # Add missing keys checkbox
         self.add_missing_keys_checkbox = wx.CheckBox(parent=self, id=wx.ID_ANY, label=_("Add missing Keys from device"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -236,7 +229,7 @@ class PifManager(wx.Dialog):
         self.force_first_api_checkbox = wx.CheckBox(parent=self, id=wx.ID_ANY, label=_("Force First API to:"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.force_first_api_checkbox.SetToolTip(_("Forces First API value(s) to"))
         # Input box for the API value
-        self.api_value_input = wx.TextCtrl(parent=self, id=wx.ID_ANY, value="25", size=dip_size(self, 44, -1))
+        self.api_value_input = make_text_ctrl(parent=self, id=wx.ID_ANY, value="25", size=dip_size(self, 44, -1))
         # sort_keys
         self.sort_keys_checkbox = wx.CheckBox(parent=self, id=wx.ID_ANY, label=_("Sort Keys"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.sort_keys_checkbox.SetToolTip(_("Sorts json keys"))
@@ -266,66 +259,66 @@ class PifManager(wx.Dialog):
         self.console_stc.SetMinSize(dip_size(self, 220, 80))
 
         # Close button
-        self.close_button = wx.Button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button = make_button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
 
         # Vertically-scrollable sidebar that never clips buttons under its scrollbar
         self.sidebar_panel = VerticalScrolledPanel(self)
         sp = self.sidebar_panel
 
         # Create print button
-        self.create_pif_button = wx.Button(sp, wx.ID_ANY, _("Create print"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.create_pif_button = make_button(sp, wx.ID_ANY, _("Create print"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
         self.create_pif_button.SetToolTip(_("Create pif.json / spoof_build_vars"))
         self.create_pif_button.Enable(False)
 
         # Push print no validation button
-        self.push_pif_button = wx.Button(sp, wx.ID_ANY, _("Push print, no validation"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.push_pif_button = make_button(sp, wx.ID_ANY, _("Push print, no validation"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.push_pif_button.SetToolTip(_("Pushes the print as is without performing any validation.\nThis is useful to retain comments."))
         self.push_pif_button.Enable(False)
 
         # Reload print button
-        self.reload_pif_button = wx.Button(sp, wx.ID_ANY, _("Reload print"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.reload_pif_button = make_button(sp, wx.ID_ANY, _("Reload print"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.reload_pif_button.SetToolTip(_("Reload pif.json / spoof_build_vars from device."))
         self.reload_pif_button.Enable(False)
 
         # Clean DG button
-        self.cleanup_dg_button = wx.Button(sp, wx.ID_ANY, _("Cleanup DG"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.cleanup_dg_button = make_button(sp, wx.ID_ANY, _("Cleanup DG"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.cleanup_dg_button.SetToolTip(_("Cleanup Droidguard Cache"))
         self.cleanup_dg_button.Enable(False)
 
         # Push keybox button
-        self.push_kb_button = wx.Button(sp, wx.ID_ANY, _("Push keybox.xml"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.push_kb_button = make_button(sp, wx.ID_ANY, _("Push keybox.xml"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.push_kb_button.SetToolTip(_("Push a valid keybox.xml to device."))
         self.push_kb_button.Enable(False)
         self.push_kb_button.Show(False)
 
         # Edit Tricky Store target.txt button
-        self.edit_ts_target_button = wx.Button(sp, wx.ID_ANY, _("Edit TS Target"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.edit_ts_target_button = make_button(sp, wx.ID_ANY, _("Edit TS Target"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.edit_ts_target_button.SetToolTip(_("Edit Tricky Store target.txt file."))
         self.edit_ts_target_button.Enable(False)
         self.edit_ts_target_button.Show(False)
 
         # Edit Tricky Store security_patch.txt button
-        self.edit_security_patch_button = wx.Button(sp, wx.ID_ANY, _("Edit TS SP"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.edit_security_patch_button = make_button(sp, wx.ID_ANY, _("Edit TS SP"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.edit_security_patch_button.SetToolTip(_("Edit Tricky Store security_patch.txt file."))
         self.edit_security_patch_button.Enable(False)
         self.edit_security_patch_button.Show(False)
 
         # Run Module Action button
-        self.run_action_button = wx.Button(sp, wx.ID_ANY, _("Run Module Action"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.run_action_button = make_button(sp, wx.ID_ANY, _("Run Module Action"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.run_action_button.SetToolTip(_("Run Module Action"))
         self.run_action_button.Enable(False)
 
         # Process build.prop button
-        self.process_build_prop_button = wx.Button(sp, wx.ID_ANY, _("Process build.prop(s)"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.process_build_prop_button = make_button(sp, wx.ID_ANY, _("Process build.prop(s)"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.process_build_prop_button.SetToolTip(_("Process build.prop to extract a compatible print."))
 
         # Process bulk prop
-        self.process_bulk_prop_button = wx.Button(sp, wx.ID_ANY, _("Process bulk props"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.process_bulk_prop_button = make_button(sp, wx.ID_ANY, _("Process bulk props"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.process_bulk_prop_button.SetToolTip(_("Process a folder containing .prop files and convert then to .json files."))
         self.process_bulk_prop_button.Hide()
 
         # Process Image
-        self.process_img_button = wx.Button(sp, wx.ID_ANY, _("Process Image"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.process_img_button = make_button(sp, wx.ID_ANY, _("Process Image"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.process_img_button.SetToolTip(_("Process an image and get a print from it."))
         self.process_img_button.Hide()
         # if self.config.enable_pixel_img_process:
@@ -348,14 +341,14 @@ class PifManager(wx.Dialog):
 
         # option button PI Selection
         self.pi_choices = ["Play Integrity API Checker", "Simple Play Integrity Checker", "Android Integrity Checker", "Play Store"]
-        self.pi_option = wx.RadioBox(sp, choices=self.pi_choices, style=wx.RA_VERTICAL)
+        self.pi_option = make_radio_box(sp, choices=self.pi_choices, style=wx.RA_VERTICAL)
 
         # Disable UIAutomator
         self.disable_uiautomator_checkbox = wx.CheckBox(parent=sp, id=wx.ID_ANY, label=_("Disable UIAutomator"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.disable_uiautomator_checkbox.SetToolTip(_("Disables UIAutomator\nThis is useful for devices with buggy UIAutomator.\nNOTE: Create the coords.json file manually to make use of automated testing."))
 
         # Play Integrity API Checker button
-        self.pi_checker_button = wx.Button(sp, wx.ID_ANY, _("Play Integrity Check"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.pi_checker_button = make_button(sp, wx.ID_ANY, _("Play Integrity Check"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.pi_checker_button.SetToolTip(_("Play Integrity API Checker\nNote: Need to install app from Play store."))
 
         # Beta Pif version selection
@@ -365,20 +358,20 @@ class PifManager(wx.Dialog):
         self.rb_latest.SetValue(True)
 
         # Custom version input
-        self.custom_version = wx.TextCtrl(sp, wx.ID_ANY, "17", size=dip_size(sp, 70, -1))
+        self.custom_version = make_text_ctrl(sp, wx.ID_ANY, "17", size=dip_size(sp, 70, -1))
         self.custom_version.SetToolTip(_("Set a valid Android version code."))
         self.custom_version.Enable(False)
 
         # Get Beta Pif button
-        self.beta_pif_button = wx.Button(sp, wx.ID_ANY, _("Get Pixel Beta Pif"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.beta_pif_button = make_button(sp, wx.ID_ANY, _("Get Pixel Beta Pif"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.beta_pif_button.SetToolTip(_("Get the latest Pixel beta pif."))
 
         # Get the Canary miner button
-        self.canary_pif_button = wx.Button(sp, wx.ID_ANY, _("Get the Canary miner"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.canary_pif_button = make_button(sp, wx.ID_ANY, _("Get the Canary miner"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.canary_pif_button.SetToolTip(_("Get the latest Vagelis1608 Canary pif."))
 
         # Get TheFreeman193 Pif button
-        self.freeman_pif_button = wx.Button(sp, wx.ID_ANY, _("Get TheFreeman193 Random Pif"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.freeman_pif_button = make_button(sp, wx.ID_ANY, _("Get TheFreeman193 Random Pif"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.freeman_pif_button.SetToolTip(_("Get a random pif from TheFreeman193 repository.\nNote: The pif might or might not work."))
 
         pad = dip(self, 8)
@@ -400,52 +393,45 @@ class PifManager(wx.Dialog):
         self.beta_pif_hsizer.Add(self.rb_custom, 0, wx.RIGHT | wx.ALIGN_CENTER_VERTICAL, pad_sm)
         self.beta_pif_hsizer.Add(self.custom_version, 1, wx.ALIGN_CENTER_VERTICAL)
 
-        def _pair_row(*btns):
-            row = wx.BoxSizer(wx.HORIZONTAL)
-            for idx, b in enumerate(btns):
-                flag = wx.EXPAND | (wx.LEFT if idx > 0 else 0)
-                row.Add(b, 1, flag, pad_xs)
-            return row
-
         v_buttons_sizer = wx.BoxSizer(wx.VERTICAL)
-        v_buttons_sizer.Add(_pair_row(self.create_pif_button, self.reload_pif_button), 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.create_pif_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.push_pif_button, 0, wx.EXPAND | wx.TOP, pad_xs)
-        v_buttons_sizer.Add(_pair_row(self.cleanup_dg_button, self.run_action_button), 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.reload_pif_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.cleanup_dg_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.push_kb_button, 0, wx.EXPAND | wx.TOP, pad_xs)
-        v_buttons_sizer.Add(_pair_row(self.edit_ts_target_button, self.edit_security_patch_button), 0, wx.EXPAND | wx.TOP, pad_xs)
-        v_buttons_sizer.Add(wx.StaticLine(sp, style=wx.LI_HORIZONTAL), 0, wx.EXPAND | wx.TOP | wx.BOTTOM, pad_sm)
-        v_buttons_sizer.Add(_pair_row(self.process_build_prop_button, self.process_img_button), 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.edit_ts_target_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.edit_security_patch_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.run_action_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.AddSpacer(dip(sp, 12))
+        v_buttons_sizer.AddStretchSpacer(1)
+        v_buttons_sizer.Add(self.process_build_prop_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.process_bulk_prop_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.process_img_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.auto_update_pif_checkbox, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.auto_check_pi_checkbox, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.auto_run_migrate_checkbox, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.pi_option, 0, wx.EXPAND | wx.TOP, pad_sm)
         v_buttons_sizer.Add(self.disable_uiautomator_checkbox, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.pi_checker_button, 0, wx.EXPAND | wx.TOP, pad_xs)
-        v_buttons_sizer.Add(wx.StaticLine(sp, style=wx.LI_HORIZONTAL), 0, wx.EXPAND | wx.TOP | wx.BOTTOM, pad_sm)
+        v_buttons_sizer.AddSpacer(dip(sp, 6))
         v_buttons_sizer.Add(self.beta_pif_hsizer, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.beta_pif_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.canary_pif_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.freeman_pif_button, 0, wx.EXPAND | wx.TOP | wx.BOTTOM, pad_xs)
 
         sidebar_outer = wx.BoxSizer(wx.VERTICAL)
-        sidebar_outer.Add(v_buttons_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad_sm)
+        sidebar_outer.Add(v_buttons_sizer, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad_sm)
         sp.SetSizer(sidebar_outer)
 
         # Compute sidebar width across both visible and dynamically-shown rows + scrollbar width
         vscroll_w = wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, sp)
         if vscroll_w <= 0:
             vscroll_w = dip(sp, 18)
-        ts_pair_w = (
-            self.edit_ts_target_button.GetBestSize().width
-            + self.edit_security_patch_button.GetBestSize().width
-            + pad_xs
-            + pad_sm * 2
-        )
         sidebar_content_w = max(
             sidebar_outer.CalcMin().width,
-            ts_pair_w,
             self.push_kb_button.GetBestSize().width + pad_sm * 2,
+            self.edit_ts_target_button.GetBestSize().width + pad_sm * 2,
+            self.edit_security_patch_button.GetBestSize().width + pad_sm * 2,
             self.process_bulk_prop_button.GetBestSize().width + pad_sm * 2,
         )
         sp.SetMinSize(wx.Size(sidebar_content_w + vscroll_w + dip(sp, 4), -1))
@@ -494,7 +480,7 @@ class PifManager(wx.Dialog):
         outside_stc_sizer.Add(stc_sizer, 1, wx.EXPAND | wx.ALL, 0)
         outside_stc_sizer.Add(sp, 0, wx.EXPAND | wx.ALL, 0)
 
-        active_pif_label_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        active_pif_label_sizer = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
         active_pif_label_sizer.Add(self.active_pif_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, pad_sm)
         active_pif_label_sizer.Add(self.pif_modified_image, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, pad_sm)
         active_pif_label_sizer.Add(self.save_pif_button, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, pad)
@@ -1827,10 +1813,10 @@ class PifManager(wx.Dialog):
         if self.rb_latest.GetValue():
             self.beta_pif_version = 'latest'
         else:
-            # When switching to custom, validate existing text
+            # When switching to custom, preserve existing non-empty custom text
             try:
-                value = self.custom_version.GetValue()
-                if value.isdigit() or value.lower() == 'c' or value.startswith('CANARY') or value.lower() == 't':
+                value = self.custom_version.GetValue().strip()
+                if value:
                     self.beta_pif_version = str(value)
                 else:
                     self.beta_pif_version = 'latest'
@@ -2004,7 +1990,7 @@ class PifManager(wx.Dialog):
                 children = []
                 for image in images:
                     device_label = image.get('device', 'Unknown Device')
-                    image_type = image.get('type', 'Factory Image')
+                    image_type = image.get('type') or 'Factory Image'
                     children.append({
                         'label': f"{device_label} - {image_type}",
                         'data': image,
@@ -2025,7 +2011,7 @@ class PifManager(wx.Dialog):
             )
 
             if selected_image and isinstance(selected_image, dict):
-                print(f"Selected factory image: {selected_image.get('device', 'Unknown Device')} - {selected_image.get('type', 'Factory Image')}")
+                print(f"Selected factory image: {selected_image.get('device', 'Unknown Device')} - {selected_image.get('type') or 'Factory Image'}")
                 print(f"URL: {selected_image.get('url')}")
                 return selected_image.get('url')
             return None

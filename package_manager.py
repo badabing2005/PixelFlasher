@@ -63,6 +63,8 @@ from ui_scaling import (
     get_title_font,
     get_mono_font,
     get_list_header_font,
+    make_button,
+    make_search_ctrl,
 )
 
 
@@ -106,10 +108,10 @@ class SuPermissionDialog(wx.Dialog):
         self.until_dropdown.SetSelection(0)
 
         # Buttons
-        allow_button = wx.Button(self, label=_("Allow"))
-        deny_button = wx.Button(self, label=_("Deny"))
-        revoke_button = wx.Button(self, label=_("Revoke"))
-        cancel_button = wx.Button(self, label=_("Cancel"))
+        allow_button = make_button(self, label=_("Allow"), variant="primary")
+        deny_button = make_button(self, label=_("Deny"))
+        revoke_button = make_button(self, label=_("Revoke"))
+        cancel_button = make_button(self, label=_("Cancel"))
 
         # Bind buttons to functions
         allow_button.Bind(wx.EVT_BUTTON, self.OnAllow)
@@ -249,7 +251,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.message_label.Wrap(-1)
         self.message_label.Label = _("%s Packages") % self.package_count
         self.message_label.SetFont(get_title_font(panel1, scale=1.15, bold=True))
-        self.searchCtrl = wx.SearchCtrl(panel1, style=wx.TE_PROCESS_ENTER)
+        self.searchCtrl = make_search_ctrl(panel1, style=wx.TE_PROCESS_ENTER)
         self.searchCtrl.SetMinSize(dip_size(panel1, 160, -1))
         self.searchCtrl.ShowCancelButton(True)
 
@@ -270,7 +272,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.user_apps_checkbox.SetValue(True)
         self.hide_unchecked_checkbox = wx.CheckBox(panel1, wx.ID_ANY, _("Hide Unchecked"), wx.DefaultPosition, wx.DefaultSize)
 
-        self.button_get_names = wx.Button( panel1, wx.ID_ANY, _("Get Application Names"), wx.DefaultPosition, wx.DefaultSize, 0 )
+        self.button_get_names = make_button(panel1, wx.ID_ANY, _("Get Application Names"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.button_get_names.SetToolTip(_("Extracts App names, and caches them for faster loading in the future.\nNOTE: This could take a while."))
         cb_pad = dip(panel1, 5)
         hSizer1.Add(self.all_checkbox, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
@@ -309,57 +311,57 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
 
         if self.simplified_mode:
             # Simplified mode: only Add Target and Cancel buttons
-            self.add_target_button = wx.Button(panel2, wx.ID_OK, _("Add Target"))
+            self.add_target_button = make_button(panel2, wx.ID_OK, _("Add Target"), variant="primary")
             self.add_target_button.SetToolTip(_("Add selected package as TargetedFix target"))
             self.add_target_button.Enable(False)
             buttons_sizer.Add(self.add_target_button, 0, wx.ALL, btn_pad)
 
-            self.close_button = wx.Button(panel2, wx.ID_CANCEL, _("Cancel"))
+            self.close_button = make_button(panel2, wx.ID_CANCEL, _("Cancel"))
         else:
             # Full mode: all the original buttons
-            self.disable_button = wx.Button(panel2, wx.ID_ANY, _("Disable"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.disable_button = make_button(panel2, wx.ID_ANY, _("Disable"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.disable_button.SetToolTip(_("Disable checked packages"))
             self.disable_button.Enable(False)
             buttons_sizer.Add(self.disable_button, 0, wx.ALL, btn_pad)
 
-            self.enable_button = wx.Button(panel2, wx.ID_ANY, _("Enable"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.enable_button = make_button(panel2, wx.ID_ANY, _("Enable"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.enable_button.SetToolTip(_("Enable checked packages"))
             self.enable_button.Enable(False)
             buttons_sizer.Add(self.enable_button, 0, wx.ALL, btn_pad)
 
-            self.uninstall_button = wx.Button(panel2, wx.ID_ANY, _("Uninstall"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.uninstall_button = make_button(panel2, wx.ID_ANY, _("Uninstall"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.uninstall_button.SetToolTip(_("Uninstall checked packages"))
             self.uninstall_button.Enable(False)
             buttons_sizer.Add(self.uninstall_button, 0, wx.ALL, btn_pad)
 
-            self.add_to_deny_button = wx.Button(panel2, wx.ID_ANY, _("Add to Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.add_to_deny_button = make_button(panel2, wx.ID_ANY, _("Add to Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.add_to_deny_button.SetToolTip(_("Add package to Magisk Denylist"))
             self.add_to_deny_button.Enable(False)
             buttons_sizer.Add(self.add_to_deny_button, 0, wx.ALL, btn_pad)
 
-            self.rm_from_deny_button = wx.Button(panel2, wx.ID_ANY, _("Remove from Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.rm_from_deny_button = make_button(panel2, wx.ID_ANY, _("Remove from Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.rm_from_deny_button.SetToolTip(_("Remove package from Magisk Denylist"))
             self.rm_from_deny_button.Enable(False)
             buttons_sizer.Add(self.rm_from_deny_button, 0, wx.ALL, btn_pad)
 
-            self.install_apk_button = wx.Button(panel2, wx.ID_ANY, _("Install APK"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.install_apk_button = make_button(panel2, wx.ID_ANY, _("Install APK"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.install_apk_button.SetToolTip(_("Install an APK on the device"))
             buttons_sizer.Add(self.install_apk_button, 0, wx.ALL, btn_pad)
 
-            self.download_apk_button = wx.Button(panel2, wx.ID_ANY, _("Download APK"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.download_apk_button = make_button(panel2, wx.ID_ANY, _("Download APK"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.download_apk_button.SetToolTip(_("Extract and download APK"))
             self.download_apk_button.Enable(False)
             buttons_sizer.Add(self.download_apk_button, 0, wx.ALL, btn_pad)
 
-            self.export_list_button = wx.Button(panel2, wx.ID_ANY, _("Export List"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.export_list_button = make_button(panel2, wx.ID_ANY, _("Export List"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.export_list_button.SetToolTip(_("Export the package list in CSV format"))
             buttons_sizer.Add(self.export_list_button, 0, wx.ALL, btn_pad)
 
-            self.load_preset_button = wx.Button(panel2, wx.ID_ANY, _("Load Preset"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.load_preset_button = make_button(panel2, wx.ID_ANY, _("Load Preset"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.load_preset_button.SetToolTip(_("Select packages from a preset / debloat list file"))
             buttons_sizer.Add(self.load_preset_button, 0, wx.ALL, btn_pad)
 
-            self.close_button = wx.Button(panel2, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.close_button = make_button(panel2, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(_("Closes this dialog"))
         buttons_sizer.Add(self.close_button, 0, wx.ALL, btn_pad)
 

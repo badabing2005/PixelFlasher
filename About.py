@@ -51,7 +51,7 @@ from i18n import _
 import self_update
 from self_update import SelfUpdateError
 import theme
-from ui_scaling import dip, dip_size, attach_window_geometry
+from ui_scaling import dip, dip_size, attach_window_geometry, make_button
 
 # ============================================================================
 #                               Class AboutDlg
@@ -73,13 +73,6 @@ class AboutDlg(wx.Dialog):
     <p> Beware! </p>
     <p> If you are asked to donate or pay money for this program, check your source. </p>
     <p> This program is free, will always remain totally free, ad free, even donation free.</p>
-
-    <p>
-        <wxp module="wx" class="Button">
-            <param name="label" value="Close">
-            <param name="id" value="ID_OK">
-        </wxp>
-    </p>
 </center>
 '''
 
@@ -106,7 +99,7 @@ class AboutDlg(wx.Dialog):
             return
         self.l_version = l_version
         update_available = parse(VERSION) < parse(l_version)
-        _, _, link_hex = theme.get_html_colours(surface="panel")
+        _bg, _fg, link_hex = theme.get_html_colours(surface="panel")
         if update_available:
             update_text = f"<p><b>Update</b> <a style=\"color: {link_hex};\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v{l_version}</a> is available.</p>"
         else:
@@ -120,20 +113,24 @@ class AboutDlg(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(html, 1, wx.EXPAND | wx.ALL, dip(self, 5))
 
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
         # In-place update support: show action buttons when a newer version is
         # available and the running (frozen) binary belongs to a swappable
         # platform.
         if update_available and self_update.can_self_update():
-            button_sizer = wx.BoxSizer(wx.HORIZONTAL)
             # '&&' renders a literal ampersand in the button label
-            self.update_button = wx.Button(self, label=_("Download Update && Restart"), size=dip_size(self, -1, 32))
+            self.update_button = make_button(self, label=_("Download Update && Restart"), size=dip_size(self, -1, 32), variant="primary")
             self.update_button.Bind(wx.EVT_BUTTON, self._on_update_now)
             button_sizer.Add(self.update_button, 0, wx.ALL, dip(self, 5))
 
-            self.skip_button = wx.Button(self, label=_("Skip This Version"), size=dip_size(self, -1, 32))
+            self.skip_button = make_button(self, label=_("Skip This Version"), size=dip_size(self, -1, 32))
             self.skip_button.Bind(wx.EVT_BUTTON, self._on_skip_version)
             button_sizer.Add(self.skip_button, 0, wx.ALL, dip(self, 5))
-            sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, dip(self, 5))
+
+        close_variant = "default" if (update_available and self_update.can_self_update()) else "primary"
+        self.close_button = make_button(self, wx.ID_OK, _("Close"), size=dip_size(self, 96, 32), variant=close_variant)
+        button_sizer.Add(self.close_button, 0, wx.ALL, dip(self, 5))
+        sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, dip(self, 8))
 
         self.SetSizerAndFit(sizer)
         attach_window_geometry(self, "about", max_ratio=0.88)

@@ -52,6 +52,8 @@ from ui_scaling import (
     create_scaled_image_list,
     attach_window_geometry,
     get_list_header_font,
+    make_button,
+    make_search_ctrl,
 )
 import theme
 
@@ -74,7 +76,7 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         self.history = {}
         self.load_history()
 
-        self.searchCtrl = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.searchCtrl = make_search_ctrl(self, style=wx.TE_PROCESS_ENTER)
         self.searchCtrl.ShowCancelButton(True)
 
         self.il, [self.sm_up, self.sm_dn] = create_scaled_image_list(
@@ -90,35 +92,35 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
         listmix.ColumnSorterMixin.__init__(self, 6)
         self.Refresh()
 
-        self.ip_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.ip_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.ip_ctrl.SetMinSize(dip_size(self, 200, -1))
         self.ip_ctrl.ShowCancelButton(True)
         self.ip_ctrl.SetDescriptiveText("IP/Hostname")
         self.ip_ctrl.ShowSearchButton(False)
 
-        self.port = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.port = make_search_ctrl(self, style=wx.TE_LEFT)
         self.port.ShowCancelButton(True)
         self.port.SetDescriptiveText("Port (Default:5555)")
         self.port.ShowSearchButton(False)
 
-        self.pairing_code = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.pairing_code = make_search_ctrl(self, style=wx.TE_LEFT)
         self.pairing_code.ShowCancelButton(True)
         self.pairing_code.SetDescriptiveText("Pairing Code")
         self.pairing_code.ShowSearchButton(False)
 
-        self.connect_button = wx.Button(self, wx.ID_ANY, u"Connect", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.connect_button = make_button(self, wx.ID_ANY, u"Connect", wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
         self.connect_button.SetToolTip(u"Connect to device")
         self.connect_button.Disable()
 
-        self.disconnect_button = wx.Button(self, wx.ID_ANY, u"Disconnect", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.disconnect_button = make_button(self, wx.ID_ANY, u"Disconnect", wx.DefaultPosition, wx.DefaultSize, 0)
         self.disconnect_button.SetToolTip(u"Disconnect device")
         self.disconnect_button.Disable()
 
-        self.pair_button = wx.Button(self, wx.ID_ANY, u"Pair", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.pair_button = make_button(self, wx.ID_ANY, u"Pair", wx.DefaultPosition, wx.DefaultSize, 0)
         self.pair_button.SetToolTip(u"Pairs with device (only needed once per device)")
         self.pair_button.Disable()
 
-        self.close_button = wx.Button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button = make_button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(u"Closes this dialog")
 
         pad = dip(self, 10)

@@ -53,6 +53,8 @@ from ui_scaling import (
     attach_window_geometry,
     get_title_font,
     get_list_header_font,
+    make_button,
+    make_search_ctrl,
 )
 
 # ============================================================================
@@ -88,7 +90,7 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
 
         self.all_checkbox = wx.CheckBox(self, wx.ID_ANY, _("Check / Uncheck All"), wx.DefaultPosition, wx.DefaultSize, style=wx.CHK_3STATE)
 
-        self.searchCtrl = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.searchCtrl = make_search_ctrl(self, style=wx.TE_PROCESS_ENTER)
         self.searchCtrl.ShowCancelButton(True)
 
         self.il, [self.idx1, self.sm_up, self.sm_dn] = create_scaled_image_list(
@@ -105,17 +107,17 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.itemDataMap = itemDataMap
         listmix.ColumnSorterMixin.__init__(self, 6)
 
-        self.delete_button = wx.Button(self, wx.ID_ANY, _("Delete"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.delete_button = make_button(self, wx.ID_ANY, _("Delete"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.delete_button.SetToolTip(_("Delete checked backups"))
         self.delete_button.Enable(False)
 
-        self.add_backup_button = wx.Button(self, wx.ID_ANY, _("Add Backup from Computer"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.add_backup_button = make_button(self, wx.ID_ANY, _("Add Backup from Computer"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.add_backup_button.SetToolTip(_("Select a boot.img and create a backup from it.\nWARNING! No verification is done if the selected file is stock boot image or even for the correct device."))
 
-        self.auto_backup_button = wx.Button(self, wx.ID_ANY, _("Auto Create Backup"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.auto_backup_button = make_button(self, wx.ID_ANY, _("Auto Create Backup"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.auto_backup_button.SetToolTip(_("Checks current boot partition,\nFf it is a Magisk Patched with SHA1\nand the boot.img is available, then it\nAutomatically creates a backup of boot image."))
 
-        self.close_button = wx.Button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button = make_button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(_("Closes this dialog"))
 
         pad = dip(self, 10)

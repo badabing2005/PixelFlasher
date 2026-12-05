@@ -37,6 +37,7 @@
 import wx
 from runtime import *
 from i18n import _
+from ui_scaling import make_button
 
 # ============================================================================
 #                               Class LogcatPanel
@@ -221,15 +222,15 @@ class LogcatPanel(wx.Panel):
         button_sizer = wx.BoxSizer(wx.HORIZONTAL)        # Add spacer to center the buttons
         button_sizer.Add((0, 0), 1, wx.EXPAND)
 
-        self.view_btn = wx.Button(self, -1, _("View Logcat"))
+        self.view_btn = make_button(self, -1, _("View Logcat"), variant="primary")
         self.view_btn.SetToolTip(_("View logcat output with selected options"))
         self.view_btn.Bind(wx.EVT_BUTTON, self.on_view_logcat)
 
-        self.clear_btn = wx.Button(self, -1, _("Clear Logcat"))
+        self.clear_btn = make_button(self, -1, _("Clear Logcat"))
         self.clear_btn.SetToolTip(_("Clear logcat buffer"))
         self.clear_btn.Bind(wx.EVT_BUTTON, self.on_clear_logcat)
 
-        self.cancel_btn = wx.Button(self, -1, _("Cancel"))
+        self.cancel_btn = make_button(self, -1, _("Cancel"))
         self.cancel_btn.SetToolTip(_("Close this panel"))
         self.cancel_btn.Bind(wx.EVT_BUTTON, self.on_cancel)
 

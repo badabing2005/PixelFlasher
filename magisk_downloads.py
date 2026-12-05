@@ -57,6 +57,7 @@ from ui_scaling import (
     attach_window_geometry,
     get_title_font,
     get_list_header_font,
+    make_button,
 )
 
 
@@ -178,17 +179,17 @@ class MagiskDownloads(wx.Dialog):
         buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
         btn_pad = dip(self, 10)
-        self.install_button = wx.Button(self, wx.ID_ANY, _("Install"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.install_button = make_button(self, wx.ID_ANY, _("Install"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
         self.install_button.SetToolTip(_("WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\nFirst unhide Magisk before attempting an install."))
         self.install_button.Enable(False)
         buttons_sizer.Add(self.install_button, 0, wx.ALL, btn_pad)
 
-        self.download_button = wx.Button(self, wx.ID_ANY, _("Download"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.download_button = make_button(self, wx.ID_ANY, _("Download"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.download_button.SetToolTip(_("Download the rooting app."))
         self.download_button.Enable(False)
         buttons_sizer.Add(self.download_button, 0, wx.ALL, btn_pad)
 
-        self.cancel_button = wx.Button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.cancel_button = make_button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
         buttons_sizer.Add(self.cancel_button, 0, wx.ALL, btn_pad)
         buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
@@ -330,7 +331,7 @@ class MagiskDownloads(wx.Dialog):
             self.list.Select(row)
             item = self.list.GetItem(row)
             if sys.platform == "win32":
-                item.SetTextColour(theme.get_accent_colour())
+                item.SetTextColour(wx.WHITE if theme.is_dark_mode() else theme.get_accent_colour())
             self.list.SetItem(item)
             self.channel = self.list.GetItemText(row, col=0)
             self.version = self.list.GetItemText(row, col=1)

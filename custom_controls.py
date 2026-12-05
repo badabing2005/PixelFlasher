@@ -33,6 +33,7 @@
 # information on this, and how to apply and follow the GNU AGPL, see
 # <https://www.gnu.org/licenses/>.
 
+import sys
 import wx
 import wx.lib.buttons as buttons
 import os
@@ -43,6 +44,7 @@ import contextlib
 from datetime import datetime
 from runtime import get_device_images_history_file_path, detect_encoding, puml, get_phone
 from i18n import _
+from ui_scaling import ModernButton, ModernSurfaceFrame, make_button
 
 
 # ============================================================================
@@ -59,11 +61,11 @@ class FilePickerComboBox(wx.Panel):
 
         self.combo_box = wx.ComboBox(self, wx.ID_ANY, style=wx.CB_READONLY)
         self.combo_box.SetMinSize(wx.Size(self.FromDIP(100), -1))
-        self.browse_button = wx.Button(self, wx.ID_ANY, _('Browse'))
+        self.browse_button = make_button(self, wx.ID_ANY, _('Browse'))
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.combo_box, 1, wx.EXPAND)
-        sizer.Add(self.browse_button, 0, wx.EXPAND)
+        sizer.Add(self.browse_button, 0, wx.EXPAND | wx.LEFT, self.FromDIP(3))
         self.SetSizer(sizer)
 
         self.browse_button.Bind(wx.EVT_BUTTON, self.on_browse)
@@ -210,26 +212,16 @@ class DropDownLink(wx.BitmapButton):
 # ============================================================================
 #                               Class DropDownButton
 # ============================================================================
-class DropDownButton(wx.Button):
-    def __init__(self, parent, id, bitmap, label, pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
-        super().__init__(parent, id, label=label, pos=pos, size=size, style=style)
-        if bitmap is not None and bitmap.IsOk():
-            super().SetBitmap(bitmap)
-            self.SetBitmapPosition(wx.LEFT)
-            self.SetBitmapMargins(self.FromDIP(wx.Size(4, 0)))
-        self.Bind(wx.EVT_BUTTON, self.OnButtonClick)
-        self.popup_menu = wx.Menu()
+class _DropDownMenuMixin:
+    popup_menu: wx.Menu
 
-    def SetBitmap(self, bitmap):
-        if bitmap is not None and bitmap.IsOk():
-            super().SetBitmap(bitmap)
-            self.InvalidateBestSize()
-        else:
-            print("Invalid bitmap")
+    def _init_dropdown(self, owner: wx.Window) -> None:
+        owner.Bind(wx.EVT_BUTTON, self.OnButtonClick)
+        self.popup_menu = wx.Menu()
 
     def OnButtonClick(self, event):
         if self.popup_menu.GetMenuItemCount() > 0:
-            self.PopupMenu(self.popup_menu)
+            self.PopupMenu(self.popup_menu)  # type: ignore[attr-defined]
         else:
             event.Skip()
 
@@ -238,78 +230,279 @@ class DropDownButton(wx.Button):
         item.Enable(enabled)
         if icon_bitmap:
             item.SetBitmap(icon_bitmap)
-        self.Bind(wx.EVT_MENU, lambda event, function=function: self.OnFunctionSelected(event, function), item)
+        self.Bind(wx.EVT_MENU, lambda event, function=function: self.OnFunctionSelected(event, function), item)  # type: ignore[attr-defined]
         return item
 
     def OnFunctionSelected(self, event, function):
         # Call the selected function here
         function()
 
+
+if sys.platform == "win32":
+    class DropDownButton(ModernButton, _DropDownMenuMixin):
+        def __init__(self, parent, id, bitmap, label, pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
+            super().__init__(parent, id, label=label, pos=pos, size=size, style=style)
+            if bitmap is not None and bitmap.IsOk():
+                super().SetBitmap(bitmap)
+                self.SetBitmapPosition(wx.LEFT)
+                self.SetBitmapMargins(self.FromDIP(wx.Size(4, 0)))
+            self._init_dropdown(self)
+
+        def SetBitmap(self, bitmap, dir: int = wx.LEFT):
+            if bitmap is not None and bitmap.IsOk():
+                super().SetBitmap(bitmap, dir)
+            else:
+                print("Invalid bitmap")
+else:
+    class DropDownButton(wx.Button, _DropDownMenuMixin):
+        def __init__(self, parent, id, bitmap, label, pos=wx.DefaultPosition, size=wx.DefaultSize, style=0):
+            super().__init__(parent, id, label=label, pos=pos, size=size, style=style)
+            if bitmap is not None and bitmap.IsOk():
+                super().SetBitmap(bitmap)
+                self.SetBitmapPosition(wx.LEFT)
+                self.SetBitmapMargins(self.FromDIP(wx.Size(4, 0)))
+            self._init_dropdown(self)
+
+        def SetBitmap(self, bitmap, dir: int = wx.LEFT):
+            if bitmap is not None and bitmap.IsOk():
+                super().SetBitmap(bitmap, dir)
+                self.InvalidateBestSize()
+            else:
+                print("Invalid bitmap")
+
+
 # ============================================================================
-#                     Class ResizableButtonDirPickerCtrl
+#       Class _ModernPickerBase (Windows Modern Composite Picker Base)
 # ============================================================================
-class ResizableButtonDirPickerCtrl(wx.DirPickerCtrl):
-    # Custom DirPickerCtrl with ability to easily resize the browse button.
+class _ModernPickerBase(wx.Panel):
+    """Windows-only composite picker using ``wx.TextCtrl`` + ``ModernButton``.
 
-    def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a folder",
-                    style=wx.DIRP_USE_TEXTCTRL|wx.DIRP_DIR_MUST_EXIST,
-                    button_label=None, button_width=None):
-        super().__init__(parent, id, path, message, style=style)
+    Preserves the ``wx.DirPickerCtrl`` / ``wx.FilePickerCtrl`` API (``GetPath``,
+    ``SetPath``, ``GetTextCtrl``, ``GetPickerCtrl``, ``SetButtonLabel``,
+    ``SetButtonWidth``, ``GetButtonWidth``, ``SetToolTip``, and
+    ``EVT_DIRPICKER_CHANGED`` / ``EVT_FILEPICKER_CHANGED``) without Win32's
+    legacy white-bordered dark-mode button.
+    """
 
-        # Set button label if provided
-        if button_label is not None:
-            self.SetButtonLabel(button_label)
+    def __init__(
+        self,
+        parent: wx.Window,
+        id: int = wx.ID_ANY,
+        path: str = "",
+        message: str = "",
+        button_label: str = "Browse",
+        button_width=None,
+    ):
+        super().__init__(parent, id=id)
+        self._message = message
+        self._path = path or ""
+        self._field_frame = ModernSurfaceFrame(self, field=True)
+        self._text_ctrl = wx.TextCtrl(self._field_frame, wx.ID_ANY, value=self._path, style=wx.BORDER_NONE)
+        self._text_ctrl.SetMinSize(wx.Size(self.FromDIP(60), -1))
+        self._field_frame.set_child(self._text_ctrl)
+        self._browse_button = ModernButton(self, wx.ID_ANY, label=button_label)
 
-        # Set button width if provided
+        sizer = wx.BoxSizer(wx.HORIZONTAL)
+        sizer.Add(self._field_frame, 1, wx.EXPAND)
+        sizer.Add(self._browse_button, 0, wx.EXPAND | wx.LEFT, self.FromDIP(3))
+        self.SetSizer(sizer)
+
         if button_width is not None:
             self.SetButtonWidth(button_width)
 
-    def SetButtonLabel(self, label):
-        if self.GetPickerCtrl():
-            self.GetPickerCtrl().SetLabel(label)
+        self._browse_button.Bind(wx.EVT_BUTTON, self._on_browse)
+        self._text_ctrl.Bind(wx.EVT_TEXT, self._on_text_edited)
 
-    def SetButtonWidth(self, width):
-        if self.GetPickerCtrl():
-            self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
-            self.Layout()
+    def _event_type(self) -> int:
+        raise NotImplementedError
 
-    def GetButtonWidth(self):
-        if self.GetPickerCtrl():
-            return self.GetPickerCtrl().GetSize().GetWidth()
-        return 0
+    def _run_dialog(self) -> str:
+        raise NotImplementedError
+
+    def _emit_changed(self, new_path: str) -> None:
+        evt = wx.FileDirPickerEvent(self._event_type(), self, self.GetId(), new_path)
+        wx.PostEvent(self, evt)
+
+    def _on_browse(self, _event: wx.CommandEvent) -> None:
+        chosen = self._run_dialog()
+        if chosen:
+            self._path = chosen
+            self._text_ctrl.ChangeValue(chosen)
+            self._emit_changed(chosen)
+
+    def _on_text_edited(self, _event: wx.CommandEvent) -> None:
+        new_path = self._text_ctrl.GetValue()
+        if new_path != self._path:
+            self._path = new_path
+            self._emit_changed(new_path)
+
+    def GetPath(self) -> str:
+        return self._text_ctrl.GetValue()
+
+    def SetPath(self, path: str) -> None:
+        self._path = path or ""
+        self._text_ctrl.ChangeValue(self._path)
+
+    def GetTextCtrl(self) -> wx.TextCtrl:
+        return self._text_ctrl
+
+    def GetPickerCtrl(self) -> ModernButton:
+        return self._browse_button
+
+    def SetButtonLabel(self, label: str) -> None:
+        self._browse_button.SetLabel(label)
+
+    def SetButtonWidth(self, width: int) -> None:
+        self._browse_button.SetMinSize(wx.Size(width, -1))
+        self.Layout()
+
+    def GetButtonWidth(self) -> int:
+        return self._browse_button.GetSize().GetWidth()
+
+    def SetToolTip(self, tip) -> None:
+        super().SetToolTip(tip)
+        self._text_ctrl.SetToolTip(tip)
+        self._browse_button.SetToolTip(tip)
+
+
+# ============================================================================
+#                     Class ResizableButtonDirPickerCtrl
+# ============================================================================
+if sys.platform == "win32":
+    class ResizableButtonDirPickerCtrl(_ModernPickerBase):
+        # Custom DirPickerCtrl with modern Fluent browse button on Windows.
+
+        def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a folder",
+                    style=wx.DIRP_USE_TEXTCTRL | wx.DIRP_DIR_MUST_EXIST,
+                    button_label=None, button_width=None):
+            self._picker_style = style
+            super().__init__(
+                parent,
+                id=id,
+                path=path,
+                message=message,
+                button_label=button_label if button_label is not None else _("Browse"),
+                button_width=button_width,
+            )
+
+        def _event_type(self) -> int:
+            return wx.wxEVT_DIRPICKER_CHANGED
+
+        def _run_dialog(self) -> str:
+            dlg_style = wx.DD_DEFAULT_STYLE
+            if self._picker_style & wx.DIRP_DIR_MUST_EXIST:
+                dlg_style |= wx.DD_DIR_MUST_EXIST
+            initial = self.GetPath() if os.path.isdir(self.GetPath()) else ""
+            with wx.DirDialog(self, self._message, defaultPath=initial, style=dlg_style) as dlg:
+                if dlg.ShowModal() == wx.ID_OK:
+                    return dlg.GetPath()
+            return ""
+else:
+    class ResizableButtonDirPickerCtrl(wx.DirPickerCtrl):
+        # Custom DirPickerCtrl with ability to easily resize the browse button.
+
+        def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a folder",
+                     style=wx.DIRP_USE_TEXTCTRL | wx.DIRP_DIR_MUST_EXIST,
+                     button_label=None, button_width=None):
+            super().__init__(parent, id, path, message, style=style)
+
+            # Set button label if provided
+            if button_label is not None:
+                self.SetButtonLabel(button_label)
+
+            # Set button width if provided
+            if button_width is not None:
+                self.SetButtonWidth(button_width)
+
+        def SetButtonLabel(self, label):
+            if self.GetPickerCtrl():
+                self.GetPickerCtrl().SetLabel(label)
+
+        def SetButtonWidth(self, width):
+            if self.GetPickerCtrl():
+                self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
+                self.Layout()
+
+        def GetButtonWidth(self):
+            if self.GetPickerCtrl():
+                return self.GetPickerCtrl().GetSize().GetWidth()
+            return 0
+
 
 # ============================================================================
 #                     Class ResizableButtonFilePickerCtrl
 # ============================================================================
-class ResizableButtonFilePickerCtrl(wx.FilePickerCtrl):
-    # Custom FilePickerCtrl with ability to easily resize the browse button.
+if sys.platform == "win32":
+    class ResizableButtonFilePickerCtrl(_ModernPickerBase):
+        # Custom FilePickerCtrl with modern Fluent browse button on Windows.
 
-    def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a file",
-                    wildcard="All files (*.*)|*.*", style=wx.FLP_USE_TEXTCTRL,
-                    button_label=None, button_width=None):
-        super().__init__(parent, id, path, message, wildcard, style=style)
+        def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a file",
+                     wildcard="All files (*.*)|*.*", style=wx.FLP_USE_TEXTCTRL,
+                     button_label=None, button_width=None):
+            self._wildcard = wildcard
+            self._picker_style = style
+            super().__init__(
+                parent,
+                id=id,
+                path=path,
+                message=message,
+                button_label=button_label if button_label is not None else _("Browse"),
+                button_width=button_width,
+            )
 
-        # Set button label if provided
-        if button_label is not None:
-            self.SetButtonLabel(button_label)
+        def _event_type(self) -> int:
+            return wx.wxEVT_FILEPICKER_CHANGED
 
-        # Set button width if provided
-        if button_width is not None:
-            self.SetButtonWidth(button_width)
+        def _run_dialog(self) -> str:
+            dlg_style = wx.FD_SAVE if (self._picker_style & wx.FLP_SAVE) else wx.FD_OPEN
+            if self._picker_style & wx.FLP_FILE_MUST_EXIST:
+                dlg_style |= wx.FD_FILE_MUST_EXIST
+            if self._picker_style & wx.FLP_OVERWRITE_PROMPT:
+                dlg_style |= wx.FD_OVERWRITE_PROMPT
+            cur = self.GetPath()
+            default_dir = os.path.dirname(cur) if cur and os.path.isdir(os.path.dirname(cur)) else ""
+            default_file = os.path.basename(cur) if cur else ""
+            with wx.FileDialog(
+                self,
+                self._message,
+                defaultDir=default_dir,
+                defaultFile=default_file,
+                wildcard=self._wildcard,
+                style=dlg_style,
+            ) as dlg:
+                if dlg.ShowModal() == wx.ID_OK:
+                    return dlg.GetPath()
+            return ""
+else:
+    class ResizableButtonFilePickerCtrl(wx.FilePickerCtrl):
+        # Custom FilePickerCtrl with ability to easily resize the browse button.
 
-    def SetButtonLabel(self, label):
-        if self.GetPickerCtrl():
-            self.GetPickerCtrl().SetLabel(label)
+        def __init__(self, parent, id=wx.ID_ANY, path="", message="Select a file",
+                     wildcard="All files (*.*)|*.*", style=wx.FLP_USE_TEXTCTRL,
+                     button_label=None, button_width=None):
+            super().__init__(parent, id, path, message, wildcard, style=style)
 
-    def SetButtonWidth(self, width):
-        if self.GetPickerCtrl():
-            self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
-            self.Layout()
+            # Set button label if provided
+            if button_label is not None:
+                self.SetButtonLabel(button_label)
 
-    def GetButtonWidth(self):
-        if self.GetPickerCtrl():
-            return self.GetPickerCtrl().GetSize().GetWidth()
-        return 0
+            # Set button width if provided
+            if button_width is not None:
+                self.SetButtonWidth(button_width)
+
+        def SetButtonLabel(self, label):
+            if self.GetPickerCtrl():
+                self.GetPickerCtrl().SetLabel(label)
+
+        def SetButtonWidth(self, width):
+            if self.GetPickerCtrl():
+                self.GetPickerCtrl().SetMinSize(wx.Size(width, -1))
+                self.Layout()
+
+        def GetButtonWidth(self):
+            if self.GetPickerCtrl():
+                return self.GetPickerCtrl().GetSize().GetWidth()
+            return 0
 
 
 # ============================================================================

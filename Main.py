@@ -82,6 +82,12 @@ from ui_scaling import (
     get_list_header_font,
     VerticalScrolledPanel,
     ResponsiveToolBar,
+    ModernSurfaceFrame,
+    use_modern_buttons,
+    make_button,
+    make_icon_button,
+    make_divider,
+    show_confirm_dialog,
 )
 
 enable_dpi_awareness()
@@ -1166,11 +1172,13 @@ class PixelFlasher(wx.Frame):
         """Handle theme mode change from menu or settings."""
         theme_mode = theme.normalize_theme(theme_mode)
         self.config.theme = theme_mode
+        set_config(self.config)
         self.config.save(get_config_file_path())
 
         if hasattr(self, 'theme_menu_items'):
-            for mode, menu_item in self.theme_menu_items.items():
-                menu_item.Check(mode == theme_mode)
+            target_item = self.theme_menu_items.get(theme_mode)
+            if target_item is not None:
+                target_item.Check(True)
 
         print(f"Theme changed to {theme_mode}, a PixelFlasher restart is required.")
         self.prompt_restart_for_theme(theme_mode)
@@ -1198,18 +1206,13 @@ class PixelFlasher(wx.Frame):
             )
             return
 
-        dlg = wx.MessageDialog(
+        choice = show_confirm_dialog(
             dlg_parent,
-            _("Theme changed to %s. A restart is required for the theme to apply.") % label,
             _("Theme Changed"),
-            wx.YES_NO | wx.YES_DEFAULT | wx.ICON_INFORMATION,
+            _("Theme changed to %s. A restart is required for the theme to apply.") % label,
+            yes_label=_("Restart Now"),
+            no_label=_("Later"),
         )
-        with contextlib.suppress(Exception):
-            dlg.SetYesNoLabels(_("Restart Now"), _("Later"))
-        try:
-            choice = dlg.ShowModal()
-        finally:
-            dlg.Destroy()
 
         if choice == wx.ID_YES:
             wx.CallAfter(self.restart_app)
@@ -1408,7 +1411,7 @@ class PixelFlasher(wx.Frame):
 
             # Shell
             if self.config.toolbar['visible']['adb_shell']:
-                tb.AddTool(toolId=10, label=_("ADB Shell"), bitmap=_tb_icon(images.shell_64), bmpDisabled=_tb_icon(images.shell_64_disabled), kind=wx.ITEM_NORMAL, shortHelp=_("Open ADB shell to the device."), longHelp=_("Open adb shell to the device"), clientData=None)
+                tb.AddTool(toolId=10, label=_("ADB Shell"), bitmap=_tb_icon(images.shell_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Open ADB shell to the device."), longHelp=_("Open adb shell to the device"), clientData=None)
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=10)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=10)
 
@@ -1601,7 +1604,7 @@ class PixelFlasher(wx.Frame):
 
         is_vertical = position in ('left', 'right')
         sep_style = wx.LI_VERTICAL if is_vertical else wx.LI_HORIZONTAL
-        self.tb_separator = wx.StaticLine(self, style=sep_style)
+        self.tb_separator = make_divider(self, sep_style)
 
         tb = getattr(self, 'tb', None)
         frame_sizer = wx.BoxSizer(wx.HORIZONTAL if is_vertical else wx.VERTICAL)
@@ -1856,8 +1859,9 @@ class PixelFlasher(wx.Frame):
         ):
             t_item = theme_menu.AppendRadioItem(wx.ID_ANY, label)
             self.theme_menu_items[mode] = t_item
-            t_item.Check(mode == current_theme)
             self.Bind(wx.EVT_MENU, lambda evt, m=mode: self.on_theme_change(m), t_item)
+        if current_theme in self.theme_menu_items:
+            self.theme_menu_items[current_theme].Check(True)
         file_menu.AppendSubMenu(theme_menu, _("Theme"))
         # separator
         file_menu.AppendSeparator()
@@ -2705,12 +2709,13 @@ class PixelFlasher(wx.Frame):
             set_console_widget(None)
         except Exception:
             pass
-        if not self.IsIconized() and not self.IsMaximized():
-            self.config.pos_x, self.config.pos_y = self.GetPosition()
-            dip_wh = save_window_size_dip(self)
-            if dip_wh is not None:
-                self.config.width, self.config.height = dip_wh
-        self.config.save(get_config_file_path())
+        if not getattr(self, '_pf_restart_pending', False):
+            if not self.IsIconized() and not self.IsMaximized():
+                self.config.pos_x, self.config.pos_y = self.GetPosition()
+                dip_wh = save_window_size_dip(self)
+                if dip_wh is not None:
+                    self.config.width, self.config.height = dip_wh
+            self.config.save(get_config_file_path())
         puml(":Exit PixelFlasher;<<#palegreen>>\nend\n@enduml\n")
         wx.Exit()
 
@@ -6574,7 +6579,7 @@ class PixelFlasher(wx.Frame):
                 self.list.Select(row)
                 item = self.list.GetItem(row)
                 if sys.platform == "win32":
-                    item.SetTextColour(theme.get_accent_colour())
+                    item.SetTextColour(wx.WHITE if theme.is_dark_mode() else theme.get_accent_colour())
                 self.list.SetItem(item)
                 boot.boot_hash = self.list.GetItemText(row, col=0)
                 # get the raw data from db, listctrl is just a formatted display
@@ -7353,8 +7358,7 @@ class PixelFlasher(wx.Frame):
 
         # 1st row widgets, Android platform tools
         self.platform_tools_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Android Platform Tools"))
-        self.sdk_link = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.sdk_link.SetBitmap(bitmap=make_bitmap_bundle(images.open_link_24, 20))
+        self.sdk_link = make_icon_button(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.sdk_link.SetToolTip(_("Download Latest Android Platform-Tools"))
         self.platform_tools_picker = ResizableButtonDirPickerCtrl(
             parent=panel,
@@ -7367,20 +7371,19 @@ class PixelFlasher(wx.Frame):
         platform_tools_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         platform_tools_label_sizer.Add(window=self.platform_tools_label, proportion=0, flag=wx.ALL, border=0)
         platform_tools_label_sizer.AddStretchSpacer()
-        platform_tools_label_sizer.Add(window=self.sdk_link, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
+        platform_tools_label_sizer.Add(window=self.sdk_link, flag=wx.LEFT|wx.ALIGN_CENTER_VERTICAL, border=dip(panel, 4))
         self.sdk_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         self.sdk_sizer.Add(window=self.platform_tools_picker, proportion=1, flag=wx.EXPAND)
 
         # 2nd row widgets, Connected Devices
         self.device_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("ADB Connected Devices"))
         self.device_label.SetToolTip(_("Double click this label to issue the command:\nadb kill-server"))
-        self.wifi_adb = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.wifi_adb.SetBitmap(make_bitmap_bundle(images.wifi_adb_24, 20))
+        self.wifi_adb = make_icon_button(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.wifi_adb_24, 20))
         self.wifi_adb.SetToolTip(_("Open wireless manager dialog."))
         adb_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         adb_label_sizer.Add(window=self.device_label, proportion=0, flag=wx.ALL, border=0)
         adb_label_sizer.AddStretchSpacer()
-        adb_label_sizer.Add(window=self.wifi_adb, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
+        adb_label_sizer.Add(window=self.wifi_adb, flag=wx.LEFT|wx.ALIGN_CENTER_VERTICAL, border=dip(panel, 4))
         self.device_choice = NoScrollComboBox(parent=panel, id=wx.ID_ANY, value=wx.EmptyString, pos=wx.DefaultPosition, size=wx.DefaultSize, choices=[], style=wx.CB_DROPDOWN | wx.CB_READONLY)
         self.device_choice.SetMinSize(dip_size(panel, 120, -1))
         self.device_choice.SetSelection(-1)
@@ -7394,30 +7397,28 @@ class PixelFlasher(wx.Frame):
         device_tooltip += _("(sid) device is in sideload mode\n")
         device_tooltip += _("(rec) device is in recovery mode\n")
         self.device_choice.SetToolTip(device_tooltip)
-        self.scan_button = wx.Button(parent=panel, label=_("Scan"))
+        self.scan_button = make_button(parent=panel, label=_("Scan"))
         self.scan_button.SetToolTip(_("Scan only enabled Devices\nPlease manually select the device after the scan is completed."))
         self.scan_button.SetBitmap(make_bitmap_bundle(images.scan_24, 20))
         self.scan_button.SetBitmapMargins(dip_size(panel, 4, 0))
-        self.scan_all_button = wx.Button(parent=panel, label=_("Scan All"))
+        self.scan_all_button = make_button(parent=panel, label=_("Scan All"))
         self.scan_all_button.SetToolTip(_("Scan all Devices\nPlease manually select the device after the scan is completed."))
         self.scan_all_button.SetBitmap(make_bitmap_bundle(images.scan_all_24, 20))
         self.scan_all_button.SetBitmapMargins(dip_size(panel, 4, 0))
         device_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         device_sizer.Add(window=self.device_choice, proportion=1, flag=wx.EXPAND)
-        device_sizer.Add(window=self.scan_all_button, flag=wx.LEFT, border=dip(panel, 2))
-        device_sizer.Add(window=self.scan_button, flag=wx.LEFT, border=dip(panel, 2))
+        device_sizer.Add(window=self.scan_all_button, flag=wx.LEFT, border=dip(panel, 3))
+        device_sizer.Add(window=self.scan_button, flag=wx.LEFT, border=dip(panel, 3))
 
         # 3rd row Reboot buttons, device related buttons
         # removed
 
         # 4th row, empty row, static line
-        self.staticline1 = wx.StaticLine(parent=panel, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LI_HORIZONTAL)
-        self.staticline1.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHT))
+        self.staticline1 = make_divider(panel, wx.LI_HORIZONTAL)
 
         # 5th row widgets, firmware file
         firmware_label = wx.StaticText(parent=panel, label=_("Device Image"))
-        self.firmware_button = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_24, 20))
+        self.firmware_button = make_icon_button(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.firmware_button.SetToolTip(_("Download image file for current Pixel device."))
         self.firmware_picker = FilePickerComboBox(
             parent=panel,
@@ -7425,17 +7426,17 @@ class PixelFlasher(wx.Frame):
             wildcard="Factory Image files (*.zip;*.tgz;*.tar)|*.zip;*.tgz;*.tar"
         )
         self.firmware_picker.SetToolTip(_("Select Pixel Firmware"))
-        self.process_firmware = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.process_firmware = make_button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.process_firmware.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
         self.process_firmware.SetBitmapMargins(dip_size(panel, 4, 0))
         self.process_firmware.SetToolTip(_("Process the firmware file and extract the boot.img"))
         firmware_label_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         firmware_label_sizer.Add(window=firmware_label, proportion=0, flag=wx.ALL, border=dip(panel, 2))
         firmware_label_sizer.AddStretchSpacer(1)
-        firmware_label_sizer.Add(window=self.firmware_button, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
+        firmware_label_sizer.Add(window=self.firmware_button, proportion=0, flag=wx.LEFT|wx.ALIGN_CENTER_VERTICAL, border=dip(panel, 4))
         self.firmware_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         self.firmware_sizer.Add(window=self.firmware_picker, proportion=1, flag=wx.EXPAND)
-        self.firmware_sizer.Add(window=self.process_firmware, flag=wx.LEFT, border=dip(panel, 2))
+        self.firmware_sizer.Add(window=self.process_firmware, flag=wx.LEFT, border=dip(panel, 3))
 
         # 6th row widgets, custom_rom
         self.custom_rom_checkbox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("Apply Custom ROM"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7451,13 +7452,13 @@ class PixelFlasher(wx.Frame):
         )
         self.custom_rom.SetMinSize(dip_size(panel, 120, -1))
         self.custom_rom.SetToolTip(_("Select Custom ROM"))
-        self.process_rom = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.process_rom = make_button(parent=panel, id=wx.ID_ANY, label=_("Process"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.process_rom.SetBitmap(make_bitmap_bundle(images.process_file_24, 20))
         self.process_rom.SetBitmapMargins(dip_size(panel, 4, 0))
         self.process_rom.SetToolTip(_("Process the ROM file and extract the boot.img"))
         custom_rom_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         custom_rom_sizer.Add(window=self.custom_rom, proportion=1, flag=wx.EXPAND)
-        custom_rom_sizer.Add(window=self.process_rom, flag=wx.LEFT, border=dip(panel, 2))
+        custom_rom_sizer.Add(window=self.process_rom, flag=wx.LEFT, border=dip(panel, 3))
 
         # 7th row widgets, boot.img related widgets
         self.select_boot_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Select a boot/init_boot"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7478,8 +7479,18 @@ class PixelFlasher(wx.Frame):
         self.rooted_with_image.SetBitmap(wx.NullBitmap)
         self.rooted_with_image.SetToolTip("")
         # list control
-        self.list = wx.ListCtrl(parent=panel, id=-1, size=wx.Size(dip(panel, 120), max(dip(panel, 96), panel.GetCharHeight() * 6)), style=wx.LC_REPORT | wx.BORDER_SUNKEN)
+        if use_modern_buttons():
+            list_container = ModernSurfaceFrame(panel, field=False)
+            list_parent = list_container
+            list_style = wx.LC_REPORT | wx.BORDER_NONE
+        else:
+            list_container = None
+            list_parent = panel
+            list_style = wx.LC_REPORT | wx.BORDER_SUNKEN
+        self.list = wx.ListCtrl(parent=list_parent, id=-1, size=wx.Size(dip(panel, 120), max(dip(panel, 96), panel.GetCharHeight() * 6)), style=list_style)
         self.list.SetMinSize(wx.Size(dip(panel, 120), max(dip(panel, 96), panel.GetCharHeight() * 6)))
+        if list_container is not None:
+            list_container.set_child(self.list)
         self._rebuild_boot_image_list()
         self.list.InsertColumn(0, 'SHA1  ', wx.LIST_FORMAT_LEFT, width=-1)
         self.list.InsertColumn(1, _('Source SHA1  '), wx.LIST_FORMAT_LEFT, width=-1)
@@ -7567,16 +7578,21 @@ class PixelFlasher(wx.Frame):
         slot_root_sizer.Add(window=self.rooted_with_image, proportion=0, flag=wx.ALL, border=0)
         boot_label_v_sizer.Add(slot_root_sizer, proportion=0, flag=wx.ALL, border=0)
         image_buttons_sizer = wx.BoxSizer(orient=wx.VERTICAL)
-        btn_border = dip(panel, 2)
+        btn_border = dip(panel, 3)
+        btn_v_gap = dip(panel, 2)
         image_buttons_sizer.Add(self.patch_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.AddSpacer(btn_v_gap)
         image_buttons_sizer.Add(self.delete_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.AddSpacer(btn_v_gap)
         image_buttons_sizer.Add(self.add_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
         image_buttons_sizer.Add(self.get_boot_info_button, proportion=1, flag=wx.LEFT, border=btn_border)
         image_buttons_sizer.Add(self.folders_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.AddSpacer(btn_v_gap)
         image_buttons_sizer.Add(self.live_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
+        image_buttons_sizer.AddSpacer(btn_v_gap)
         image_buttons_sizer.Add(self.flash_boot_button, proportion=1, flag=wx.LEFT, border=btn_border)
         list_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
-        list_sizer.Add(self.list, proportion=1, flag=wx.ALL|wx.EXPAND)
+        list_sizer.Add(list_container if list_container is not None else self.list, proportion=1, flag=wx.ALL|wx.EXPAND)
         list_sizer.Add(image_buttons_sizer, proportion=0, flag=wx.ALL|wx.EXPAND)
 
         # 8th row widgets (Flash Mode)
@@ -7615,8 +7631,7 @@ class PixelFlasher(wx.Frame):
             button_label=_("Browse")
         )
         self.image_file_picker.SetMinSize(dip_size(panel, 120, -1))
-        self.paste_selection = wx.BitmapButton(parent=panel, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.paste_selection.SetBitmap(make_bitmap_bundle(images.paste_24, 20))
+        self.paste_selection = make_icon_button(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.paste_24, 20))
         self.paste_selection.SetToolTip(_("Depending on the flash selection, paste the appropriate path as custom image."))
         custom_flash_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
         custom_flash_sizer.Add(window=self.image_choice, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=btn_border)
@@ -7660,7 +7675,7 @@ class PixelFlasher(wx.Frame):
         self.advanced_options_sizer.Add(window=self.no_wipe_downgrade_checkbox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
 
         # 11th row widgets, Flash button
-        self.flash_button = wx.Button(parent=panel, id=-1, label=_("Flash Device"), pos=wx.DefaultPosition, size=dip_size(panel, -1, 40))
+        self.flash_button = make_button(parent=panel, id=-1, label=_("Flash Device"), pos=wx.DefaultPosition, size=dip_size(panel, -1, 40), variant="primary", center_content=True)
         self.flash_button.SetMinSize(dip_size(panel, -1, 40))
         self.flash_button.SetFont(get_bold_font(panel))
         self.flash_button.SetToolTip(_("Flashes the selected device with chosen flash options."))
@@ -7674,7 +7689,7 @@ class PixelFlasher(wx.Frame):
         self.spinner_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Please be patient ..."), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.spinner_label.SetForegroundColour(theme.get_error_colour())
         self.spinner_label.SetFont(get_bold_font(panel))
-        self.support_button = wx.Button(parent=panel, id=wx.ID_ANY, label=_("Support"), size=dip_size(panel, -1, 30), style=0)
+        self.support_button = make_button(parent=panel, id=wx.ID_ANY, label=_("Support"), size=dip_size(panel, -1, 30), style=0)
         self.support_button.SetMinSize(dip_size(panel, -1, 30))
         self.support_button.SetBitmap(make_bitmap_bundle(images.support_24, 20))
         self.support_button.SetBitmapMargins(dip_size(panel, 8, -1))
@@ -7687,8 +7702,18 @@ class PixelFlasher(wx.Frame):
         console_v_sizer.Add(self.spinner_label, flag=wx.ALL, border=0)
         console_v_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=0)
         console_v_sizer.Add(self.support_button, proportion=0, flag=wx.ALL|wx.EXPAND, border=0)
-        self.console_ctrl = wx.TextCtrl(parent=panel, id=wx.ID_ANY, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, pos=wx.DefaultPosition, size=wx.DefaultSize)
+        if use_modern_buttons():
+            console_container = ModernSurfaceFrame(panel, field=False, bg_colour=theme.get_console_colours()[0])
+            console_parent = console_container
+            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.BORDER_NONE
+        else:
+            console_container = None
+            console_parent = panel
+            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2
+        self.console_ctrl = wx.TextCtrl(parent=console_parent, id=wx.ID_ANY, style=console_style, pos=wx.DefaultPosition, size=wx.DefaultSize)
         self.console_ctrl.SetMinSize(dip_size(panel, 120, 120))
+        if console_container is not None:
+            console_container.set_child(self.console_ctrl)
         set_console_widget(self.console_ctrl)
         if not self.config.customize_font:
             self.spinner_label.SetFont(get_bold_font(panel))
@@ -7698,7 +7723,7 @@ class PixelFlasher(wx.Frame):
         # 13th row widgets, debug and clear button
         self.verbose_checkBox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("Debug"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.verbose_checkBox.SetToolTip(_("Enable Debug Messages in the console."))
-        clear_button = wx.Button(parent=panel, id=-1, label=_("Clear Console"), pos=wx.DefaultPosition)
+        clear_button = make_button(parent=panel, id=-1, label=_("Clear Console"), pos=wx.DefaultPosition)
 
         # add the rows to flexgrid
         row_b = dip(panel, 4)
@@ -7716,7 +7741,7 @@ class PixelFlasher(wx.Frame):
                     (self.advanced_options_label, 0, wx.EXPAND|wx.ALIGN_CENTER_VERTICAL, row_b), (self.advanced_options_sizer, 1, wx.EXPAND),
                     (wx.StaticText(panel, label="")), (self.flash_button, 1, wx.EXPAND),
                     # (wx.StaticText(panel, label="")), (wx.StaticText(panel, label="")),
-                    (console_v_sizer, 0, wx.EXPAND), (self.console_ctrl, 1, wx.EXPAND),
+                    (console_v_sizer, 0, wx.EXPAND), (console_container if console_container is not None else self.console_ctrl, 1, wx.EXPAND),
                     (self.verbose_checkBox), (clear_button, 1, wx.EXPAND)
         ])
 

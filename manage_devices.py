@@ -43,7 +43,7 @@ from runtime import (
                         toggle_device_enabled,
                         format_device_model_display
                     )
-from ui_scaling import dip, attach_window_geometry
+from ui_scaling import dip, attach_window_geometry, make_button, make_divider, make_text_ctrl
 
 
 # ============================================================================
@@ -108,30 +108,30 @@ class ManageDevicesDialog(wx.Dialog):
         # Selected device info
         self.selected_text = wx.StaticText(control_box, label=_("No device selected"))
         control_sizer.Add(self.selected_text, 0, wx.ALL, 5)
-        control_sizer.Add(wx.StaticLine(control_box), 0, wx.EXPAND | wx.ALL, 5)
+        control_sizer.Add(make_divider(control_box, wx.LI_HORIZONTAL), 0, wx.EXPAND | wx.ALL, 5)
 
         # Custom Label section
         label_text = wx.StaticText(control_box, label=_("Custom Display Label:"))
         control_sizer.Add(label_text, 0, wx.ALL, 5)
 
-        self.custom_label_ctrl = wx.TextCtrl(control_box)
+        self.custom_label_ctrl = make_text_ctrl(control_box)
         self.custom_label_ctrl.SetHint(_("Enter custom name"))
         self.custom_label_ctrl.SetToolTip(_("Set a custom label for this device to easily identify it in the menu.\nThis does not affect the actual device name or functionality.\ne.g., OnePlus 5 - Daily Driver"))
         control_sizer.Add(self.custom_label_ctrl, 0, wx.EXPAND | wx.ALL, 5)
 
-        update_label_btn = wx.Button(control_box, label=_("Update Label"))
+        update_label_btn = make_button(control_box, label=_("Update Label"))
         update_label_btn.Bind(wx.EVT_BUTTON, self.on_update_label)
         control_sizer.Add(update_label_btn, 0, wx.EXPAND | wx.ALL, 5)
 
-        control_sizer.Add(wx.StaticLine(control_box), 0, wx.EXPAND | wx.ALL, 5)
+        control_sizer.Add(make_divider(control_box, wx.LI_HORIZONTAL), 0, wx.EXPAND | wx.ALL, 5)
 
         # Action buttons
-        self.toggle_btn = wx.Button(control_box, label=_("Enable / Disable"))
+        self.toggle_btn = make_button(control_box, label=_("Enable / Disable"))
         self.toggle_btn.Bind(wx.EVT_BUTTON, self.on_toggle_enabled)
         self.toggle_btn.Enable(False)
         control_sizer.Add(self.toggle_btn, 0, wx.EXPAND | wx.ALL, 5)
 
-        self.delete_btn = wx.Button(control_box, label=_("Delete Device"))
+        self.delete_btn = make_button(control_box, label=_("Delete Device"))
         self.delete_btn.Bind(wx.EVT_BUTTON, self.on_delete)
         self.delete_btn.Enable(False)
         control_sizer.Add(self.delete_btn, 0, wx.EXPAND | wx.ALL, 5)
@@ -147,13 +147,12 @@ class ManageDevicesDialog(wx.Dialog):
         main_sizer.Add(h_sizer, 1, wx.EXPAND)
 
         # Bottom button sizer
-        btn_sizer = wx.StdDialogButtonSizer()
+        btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        close_btn = wx.Button(self, wx.ID_CLOSE)
+        close_btn = make_button(self, wx.ID_CLOSE)
         close_btn.Bind(wx.EVT_BUTTON, self.on_close)
-        btn_sizer.AddButton(close_btn)
+        btn_sizer.Add(close_btn, 0)
 
-        btn_sizer.Realize()
         main_sizer.Add(btn_sizer, 0, wx.ALIGN_RIGHT | wx.ALL, 10)
 
         self.SetSizer(main_sizer)

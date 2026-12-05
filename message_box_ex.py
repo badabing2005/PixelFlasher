@@ -44,7 +44,7 @@ import wx.lib.scrolledpanel as scrolled
 from runtime import *
 from i18n import _
 import theme
-from ui_scaling import dip, dip_size, attach_window_geometry, get_mono_font, get_display_client_area
+from ui_scaling import dip, dip_size, attach_window_geometry, get_mono_font, get_display_client_area, make_button
 
 class MessageBoxEx(wx.Dialog):
     def __init__(
@@ -252,7 +252,7 @@ class MessageBoxEx(wx.Dialog):
         if button_texts is not None:
             btn_pad = dip(self, 10)
             for i, button_text in enumerate(button_texts):
-                button = wx.Button(self, wx.ID_ANY, button_text, wx.DefaultPosition, wx.DefaultSize, 0)
+                button = make_button(self, wx.ID_ANY, button_text, wx.DefaultPosition, wx.DefaultSize, 0)
                 self.buttons.append(button)
                 buttons_sizer.Add(button, 0, wx.ALL, btn_pad)
                 button.Bind(wx.EVT_BUTTON, lambda e, i=i: self._onButtonClick(e, i))

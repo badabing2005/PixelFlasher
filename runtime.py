@@ -68,6 +68,7 @@ import xml.etree.ElementTree as ET
 import urllib3
 import warnings
 from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from os import path
 from urllib.parse import urlparse, quote
 import xml.etree.ElementTree as ET
@@ -167,6 +168,52 @@ ROOTING_APP_PACKAGE_FALLBACKS = {
     'sukisu': ('com.sukisu.nova', 'com.sukisu.ultra'),
 }
 
+# ============================================================================
+#                      Flashstation API Beta Helpers
+# ============================================================================
+FLASHSTATION_DEFAULT_PIXEL_DEVICES = [
+    ('bluejay', 'Pixel 6a'),
+    ('panther', 'Pixel 7'),
+    ('cheetah', 'Pixel 7 Pro'),
+    ('lynx', 'Pixel 7a'),
+    ('felix', 'Pixel Fold'),
+    ('tangorpro', 'Pixel Tablet'),
+    ('shiba', 'Pixel 8'),
+    ('husky', 'Pixel 8 Pro'),
+    ('akita', 'Pixel 8a'),
+    ('tokay', 'Pixel 9'),
+    ('caiman', 'Pixel 9 Pro'),
+    ('komodo', 'Pixel 9 Pro XL'),
+    ('comet', 'Pixel 9 Pro Fold'),
+    ('tegu', 'Pixel 9a'),
+    ('frankel', 'Pixel 10'),
+    ('blazer', 'Pixel 10 Pro'),
+    ('mustang', 'Pixel 10 Pro XL'),
+    ('rango', 'Pixel 10 Pro Fold'),
+    ('stallion', 'Pixel 10a'),
+    ('cubs', 'Pixel 11'),
+    ('grizzly', 'Pixel 11 Pro'),
+    ('kodiak', 'Pixel 11 Pro XL'),
+    ('yogi', 'Pixel 11 Pro Fold'),
+]
+
+_FLASHSTATION_PAGE_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+}
+
+_FLASHSTATION_API_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+    "Accept": "application/json",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://flash.android.com",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+}
+
 
 # ============================================================================
 #                               Class Boot
@@ -212,6 +259,14 @@ class BetaData:
         self.model_list: list | None = None
         self.product_list: list | None = None
         self.release_href: str | None = None
+        self.flashstation_api_key: str | None = None
+        self.flashstation_preview_id: str | None = None
+        self.flashstation_track: str | None = None
+        self.flashstation_version_name: str | None = None
+        self.flashstation_major_version: int = 0
+        self.flashstation_qpr_version: int = 0
+        self.flashstation_candidates: list[tuple[str, str]] | None = None
+        self.flashstation_devices_populated: bool = False
 
 
 # ============================================================================
@@ -4683,16 +4738,29 @@ def get_gsi_data(force_version=None, latest_version_url=None) -> tuple[BetaData 
         # Parse GSI HTML
         soup = BeautifulSoup(gsi_html, 'html.parser')
 
+        force_version_norm = None
         if force_version:
-            force_version = str(force_version)
-            force_version = force_version.replace('/', '-')
-            force_version = force_version.replace('\'', '-')
-        id_to_find = f"android-gsi-{force_version}"
-        # get the position of id_to_find
-        pos = gsi_html.find(id_to_find)
-        if pos == -1:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: GSI version {force_version} not found in HTML")
-            return None, False, None
+            force_version_norm = str(force_version).replace('/', '-').replace('\'', '-')
+            id_to_find = f"android-gsi-{force_version_norm}"
+            # get the position of id_to_find
+            pos = gsi_html.find(id_to_find)
+            if pos == -1:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: GSI version {force_version_norm} not found in HTML")
+                return None, False, None
+        else:
+            # Latest mode: find the newest available GSI section (highest major version, then highest QPR)
+            candidates = []
+            for m in re.finditer(r'id=["\'](android-gsi-(\d+)(?:-qpr(\d+))?)["\']', gsi_html, re.IGNORECASE):
+                gsi_id = m.group(1)
+                major = int(m.group(2))
+                qpr = int(m.group(3)) if m.group(3) else 0
+                candidates.append((major, qpr, m.start(), gsi_id))
+            if not candidates:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: No GSI versions found in HTML")
+                return None, False, None
+            candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            _, _, pos, id_to_find = candidates[0]
+            debug(f"Selected latest available GSI section: {id_to_find}")
         # Move to that position
         gsi_html = gsi_html[pos:]
         # Parse the HTML again with the new gsi_html
@@ -4721,8 +4789,10 @@ def get_gsi_data(force_version=None, latest_version_url=None) -> tuple[BetaData 
             release_qpr = href_parts[4]
             if release_qpr == 'get':
                 release_qpr = ''
-        if release_version != str(force_version):
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Fetched Release version {release_version} does not match requested version {force_version}")
+        if force_version_norm:
+            fetched_full = f"{release_version}-{release_qpr}" if release_qpr else release_version
+            if force_version_norm.lower() not in (release_version.lower(), fetched_full.lower()):
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Fetched Release version {fetched_full} does not match requested version {force_version_norm}")
 
         # Find the build ID inside <code> blocks
         build_id_text = None
@@ -4884,6 +4954,7 @@ def get_telegram_factory_images(max_pages=3):
         # Load existing cached data
         cached_images = []
         cached_message_ids = set()
+        cached_by_uid = {}
         if os.path.exists(telegram_factory_images_file):
             try:
                 with open(telegram_factory_images_file, 'r', encoding='utf-8') as f:
@@ -4894,15 +4965,35 @@ def get_telegram_factory_images(max_pages=3):
                         # Create a unique identifier from device, build_id, and url
                         unique_id = f"{image.get('device', '')}|{image.get('build_id', '')}|{image.get('url', '')}"
                         cached_message_ids.add(unique_id)
+                        if unique_id not in cached_by_uid:
+                            cached_by_uid[unique_id] = image
             except (json.JSONDecodeError, KeyError) as e:
                 debug(f"Could not load cached data: {e}, starting fresh")
                 cached_images = []
                 cached_message_ids = set()
+                cached_by_uid = {}
+
+        # ============================================
+        # Sub Function    _extract_telegram_image_type
+        # ============================================
+        def _extract_telegram_image_type(msg_html: str) -> str | None:
+            type_match = re.search(r'<b>Type:<\/b>\s*([^<]+)', msg_html)
+            if type_match and type_match.group(1).strip():
+                return type_match.group(1).strip()
+            android_ver_match = re.search(r'<b>Android Version:<\/b>\s*([^<]+)', msg_html)
+            release_track_match = re.search(r'<b>Release Track:<\/b>\s*([^<]+)', msg_html)
+            type_parts = [
+                m.group(1).strip()
+                for m in (android_ver_match, release_track_match)
+                if m and m.group(1).strip()
+            ]
+            return " ".join(type_parts) if type_parts else None
 
         factory_images = []
         all_message_ids = set()
         found_cached_content = False
         new_images_count = 0
+        updated_cached_count = 0
 
         # Start with the first page
         current_url: str = base_url
@@ -4926,6 +5017,7 @@ def get_telegram_factory_images(max_pages=3):
                 break
 
             page_has_new_messages = False
+            page_updated_cached = 0
             for container in message_containers:
                 # Get message ID to avoid duplicates
                 message_id = container.get('data-post')
@@ -4944,8 +5036,9 @@ def get_telegram_factory_images(max_pages=3):
                 current_unique_id = None
                 if "New Pixel Factory Image Detected" in message_text_div.get_text():
                     # Extract basic info to create unique identifier
-                    device_match = re.search(r'<b>Device:<\/b>\s*([^<]+)<br', str(message_text_div))
-                    build_id_match = re.search(r'<b>Build ID:<\/b>\s*<code>([^<]+)<\/code>', str(message_text_div))
+                    msg_html = str(message_text_div)
+                    device_match = re.search(r'<b>Device:<\/b>\s*([^<]+)<br', msg_html)
+                    build_id_match = re.search(r'<b>Build ID:<\/b>\s*<code>([^<]+)<\/code>', msg_html)
                     link = message_text_div.find('a', href=True)
 
                     if device_match and link:
@@ -4958,6 +5051,13 @@ def get_telegram_factory_images(max_pages=3):
                         # Continue processing the rest of the page since newest entries are at the bottom
                         if current_unique_id in cached_message_ids:
                             found_cached_content = True
+                            cached_entry = cached_by_uid.get(current_unique_id)
+                            if cached_entry and not cached_entry.get('type'):
+                                parsed_type = _extract_telegram_image_type(msg_html)
+                                if parsed_type:
+                                    cached_entry['type'] = parsed_type
+                                    page_updated_cached += 1
+                                    updated_cached_count += 1
                             debug(f"Found cached content for {device}, but continuing to process rest of page")
                             continue
 
@@ -4969,19 +5069,18 @@ def get_telegram_factory_images(max_pages=3):
                     image_type = None
                     build_id = None
                     download_url = None
+                    msg_html = str(message_text_div)
 
                     # Extract device info
-                    device_match = re.search(r'<b>Device:<\/b>\s*([^<]+)<br', str(message_text_div))
+                    device_match = re.search(r'<b>Device:<\/b>\s*([^<]+)<br', msg_html)
                     if device_match:
                         device = device_match.group(1).strip()
 
                     # Extract type info
-                    type_match = re.search(r'<b>Type:<\/b>\s*([^<]+)<br', str(message_text_div))
-                    if type_match:
-                        image_type = type_match.group(1).strip()
+                    image_type = _extract_telegram_image_type(msg_html)
 
                     # Extract build ID
-                    build_id_match = re.search(r'<b>Build ID:<\/b>\s*<code>([^<]+)<\/code>', str(message_text_div))
+                    build_id_match = re.search(r'<b>Build ID:<\/b>\s*<code>([^<]+)<\/code>', msg_html)
                     if build_id_match:
                         build_id = build_id_match.group(1).strip()
 
@@ -5001,11 +5100,11 @@ def get_telegram_factory_images(max_pages=3):
                         })
                         new_images_count += 1
 
-            # If we found cached content or no new messages, break
-            if not page_has_new_messages:
+            # If we found cached content or no new messages, break (unless we are still backfilling missing cached types)
+            if not page_has_new_messages and page_updated_cached == 0:
                 debug(f"No new messages found on page {page_count + 1}, stopping pagination")
                 break
-            elif found_cached_content and new_images_count == 0:
+            elif found_cached_content and new_images_count == 0 and page_updated_cached == 0:
                 debug(f"Stopped fetching at page {page_count + 1} due to reaching only cached content")
                 break
 
@@ -5114,24 +5213,12 @@ def get_api_level(android_version) -> int:
 
 
 # ============================================================================
-#                               Function get_beta_factory_object
+#                 Function _get_flashstation_api_key
 # ============================================================================
-def get_beta_factory_object(product, canary = True, active = True, latest = True):
+def _get_flashstation_api_key(session=None) -> str | None:
     try:
-        debug(f"Retrieving canary data for product: {product}")
-
-        if 'beta' not in product:
-            product += '_beta'
-
-        page_headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Cache-Control": "no-cache",
-            "Pragma": "no-cache",
-        }
-
-        response = requests.get("https://flash.android.com", headers=page_headers, timeout=20)
+        http_client = session or requests
+        response = http_client.get("https://flash.android.com", headers=_FLASHSTATION_PAGE_HEADERS, timeout=20)
         response.raise_for_status()
 
         soup = BeautifulSoup(response.text, "html.parser")
@@ -5151,22 +5238,379 @@ def get_beta_factory_object(product, canary = True, active = True, latest = True
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to extract key from flash.android.com")
             return None
 
-        api_key = key_match.group(1)
+        return key_match.group(1)
+    except Exception as e:
+        debug(f"Failed to retrieve Flashstation API key: {e}")
+        return None
+
+
+# ============================================================================
+#                 Function _get_flashstation_builds_for_product
+# ============================================================================
+def _get_flashstation_builds_for_product(product: str, api_key: str, session=None) -> dict | None:
+    try:
+        if 'beta' not in product:
+            product += '_beta'
         api_url = f"https://content-flashstation-pa.googleapis.com/v1/builds?key={api_key}&product={product}"
         debug(f"Querying Flashstation API: {api_url}")
+        http_client = session or requests
+        api_response = http_client.get(api_url, headers=_FLASHSTATION_API_HEADERS, timeout=30)
+        api_response.raise_for_status()
+        return api_response.json()
+    except Exception as e:
+        debug(f"Failed to query Flashstation builds for {product}: {e}")
+        return None
 
-        api_headers = {
-            "User-Agent": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
-            "Accept": "application/json",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Referer": "https://flash.android.com",
-            "Cache-Control": "no-cache",
-            "Pragma": "no-cache",
+
+# ============================================================================
+#                 Function _parse_flashstation_release_version
+# ============================================================================
+def _parse_flashstation_release_version(build: dict) -> tuple[int, int]:
+    preview = build.get("previewMetadata") or {}
+    track_name = str(preview.get("releaseTrackName") or "")
+    preview_id = str(preview.get("id") or "")
+
+    major = 0
+    qpr = 0
+    major_match = re.search(r'\bAndroid\s+(\d+)\b', track_name, re.IGNORECASE)
+    if major_match:
+        major = int(major_match.group(1))
+    qpr_match = re.search(r'\bQPR(\d+)\b', track_name, re.IGNORECASE) or re.search(r'(?:^|-)qpr(\d+)(?:-|$)', preview_id, re.IGNORECASE)
+    if qpr_match:
+        qpr = int(qpr_match.group(1))
+    return major, qpr
+
+
+# ============================================================================
+#                 Function _match_flashstation_build
+# ============================================================================
+def _match_flashstation_build(builds: list[dict], force_version=None) -> dict | None:
+    if not builds:
+        return None
+
+    active_betas = []
+    for build in builds:
+        if not isinstance(build, dict):
+            continue
+        preview = build.get("previewMetadata") or {}
+        if not preview.get("active"):
+            continue
+        if preview.get("canary"):
+            continue
+        if not build.get("factoryImageDownloadUrl"):
+            continue
+        active_betas.append(build)
+
+    if not active_betas:
+        return None
+
+    matched = active_betas
+    if force_version is not None and str(force_version).strip():
+        force_str = str(force_version).strip()
+        structured = re.fullmatch(r'(\d+)(?:/qpr(\d+))?', force_str, re.IGNORECASE)
+        if structured:
+            forced_major = int(structured.group(1))
+            forced_qpr = int(structured.group(2)) if structured.group(2) else None
+            matched = []
+            for build in active_betas:
+                major, qpr = _parse_flashstation_release_version(build)
+                if major != forced_major:
+                    continue
+                if forced_qpr is not None and qpr != forced_qpr:
+                    continue
+                matched.append(build)
+        else:
+            needle = force_str.lower()
+            matched = []
+            for build in active_betas:
+                preview = build.get("previewMetadata") or {}
+                haystack = " ".join([
+                    str(preview.get("id") or ""),
+                    str(preview.get("releaseTrackName") or ""),
+                    str(preview.get("releaseTrackVersionName") or ""),
+                    str(build.get("releaseCandidateName") or ""),
+                    str(build.get("factoryImageDownloadUrl") or ""),
+                ]).lower()
+                if needle in haystack:
+                    matched.append(build)
+
+    if not matched:
+        return None
+
+    # ============================================
+    # Sub Function                       _sort_key
+    # ============================================
+    def _sort_key(entry: dict):
+        major, qpr = _parse_flashstation_release_version(entry)
+        try:
+            build_num = int(entry.get("buildId", "0"))
+        except (TypeError, ValueError):
+            build_num = 0
+        return (major, qpr, build_num)
+
+    matched.sort(key=_sort_key, reverse=True)
+    selected = matched[0].copy()
+    selected.pop("licenseText", None)
+    return selected
+
+
+# ============================================================================
+#                 Function _get_flashstation_build_release_date
+# ============================================================================
+def _get_flashstation_build_release_date(build: dict, session=None) -> str:
+    url = build.get("factoryImageDownloadUrl")
+    if url:
+        try:
+            http_client = session or requests
+            head_resp = http_client.head(url, allow_redirects=True, timeout=10)
+            last_mod = head_resp.headers.get("Last-Modified")
+            if last_mod:
+                dt = parsedate_to_datetime(last_mod)
+                return f"{dt.strftime('%B')} {dt.day}, {dt.year}"
+        except Exception as e:
+            debug(f"Could not read Last-Modified header for {url}: {e}")
+
+    rc_name = str(build.get("releaseCandidateName") or "")
+    date_match = re.search(r'\.(\d{6})\.', rc_name)
+    if date_match:
+        d = date_match.group(1)
+        try:
+            dt = datetime(2000 + int(d[:2]), int(d[2:4]), int(d[4:6]))
+            return f"{dt.strftime('%B')} {dt.day}, {dt.year}"
+        except ValueError:
+            pass
+
+    now = datetime.now()
+    return f"{now.strftime('%B')} {now.day}, {now.year}"
+
+
+# ============================================================================
+#                 Function _get_flashstation_candidate_devices
+# ============================================================================
+def _get_flashstation_candidate_devices(ota_data=None, factory_data=None) -> list[tuple[str, str]]:
+    seen: dict[str, str] = {}
+
+    def _add_device(codename: str, display_name: str):
+        code = codename.strip().lower()
+        if code.endswith('_beta'):
+            code = code[:-5]
+        elif code.startswith('beta_'):
+            code = code[5:]
+        if not code:
+            return
+        if code not in seen:
+            seen[code] = display_name.strip() or code
+
+    for source in (ota_data, factory_data):
+        if source and isinstance(source, BetaData) and getattr(source, 'devices', None):
+            for dev in source.devices:
+                zip_name = str(dev.get('zip_filename') or '')
+                code = zip_name.split('-')[0] if zip_name else ''
+                name = str(dev.get('device') or code)
+                _add_device(code, name)
+
+    try:
+        config_path = get_config_path()
+        if config_path:
+            catalog_path = os.path.join(config_path, 'canary_miner_catalog.json')
+            if os.path.exists(catalog_path):
+                with open(catalog_path, 'r', encoding='utf-8') as f:
+                    catalog = json.load(f)
+                if isinstance(catalog, dict):
+                    for section_name in ('betas', 'canaries'):
+                        section = catalog.get(section_name, {})
+                        if isinstance(section, dict):
+                            for code, info in section.items():
+                                name = info.get('name') if isinstance(info, dict) else code
+                                _add_device(str(code), str(name or code))
+    except Exception:
+        pass
+
+    for code, name in FLASHSTATION_DEFAULT_PIXEL_DEVICES:
+        _add_device(code, name)
+
+    return list(seen.items())
+
+
+# ============================================================================
+#                 Function get_flashstation_beta_data
+# ============================================================================
+def get_flashstation_beta_data(force_version=None, ota_data=None, factory_data=None, probe_device=None) -> tuple[BetaData | None, str | None]:
+    try:
+        session = requests.Session()
+        api_key = _get_flashstation_api_key(session=session)
+        if not api_key:
+            return None, None
+
+        candidates = _get_flashstation_candidate_devices(ota_data=ota_data, factory_data=factory_data)
+        candidate_map = dict(candidates)
+
+        probe_codenames: list[str] = []
+        if probe_device and str(probe_device).strip().lower() not in ('random', 'all', '_select_'):
+            probe_codenames.append(str(probe_device).strip().lower().replace('_beta', ''))
+        for default_probe in ('tokay', 'caiman', 'stallion'):
+            if default_probe not in probe_codenames:
+                probe_codenames.append(default_probe)
+        if candidates and candidates[-1][0] not in probe_codenames:
+            probe_codenames.append(candidates[-1][0])
+
+        matched_build = None
+        matched_codename = None
+        for code in probe_codenames:
+            data = _get_flashstation_builds_for_product(code, api_key, session=session)
+            if not data:
+                continue
+            builds = data.get("flashstationBuild", [])
+            matched_build = _match_flashstation_build(builds, force_version=force_version)
+            if matched_build:
+                matched_codename = code
+                break
+
+        if not matched_build or not matched_codename:
+            return None, None
+
+        preview = matched_build.get("previewMetadata") or {}
+        preview_id = str(preview.get("id") or "")
+        track_name = str(preview.get("releaseTrackName") or "")
+        version_name = str(preview.get("releaseTrackVersionName") or "")
+        build_rc = str(matched_build.get("releaseCandidateName") or "")
+        incremental = str(matched_build.get("buildId") or "")
+        url = str(matched_build.get("factoryImageDownloadUrl") or "")
+
+        release_date = _get_flashstation_build_release_date(matched_build, session=session)
+        beta_expiry_date = ""
+        try:
+            rel_dt = datetime.strptime(release_date, "%B %d, %Y")
+            beta_expiry_date = (rel_dt + timedelta(weeks=6)).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+
+        category = f"{track_name} {version_name}".strip() or "Beta"
+        display_name = candidate_map.get(matched_codename, matched_codename)
+        probe_entry = {
+            'device': display_name,
+            'category': category,
+            'zip_filename': os.path.basename(urlparse(url).path),
+            'hash': '',
+            'url': url,
+            'error': False,
         }
 
-        api_response = requests.get(api_url, headers=api_headers, timeout=30)
-        api_response.raise_for_status()
-        data = api_response.json()
+        major, qpr = _parse_flashstation_release_version(matched_build)
+        beta_data = BetaData(
+            release_date,
+            build_rc,
+            "",
+            "",
+            "",
+            beta_expiry_date,
+            incremental,
+            "",
+            [probe_entry],
+        )
+        beta_data.flashstation_api_key = api_key
+        beta_data.flashstation_preview_id = preview_id
+        beta_data.flashstation_track = track_name
+        beta_data.flashstation_version_name = version_name
+        beta_data.flashstation_major_version = major
+        beta_data.flashstation_qpr_version = qpr
+        beta_data.flashstation_candidates = candidates
+        beta_data.flashstation_devices_populated = False
+
+        version_parts = [p for p in (track_name, version_name) if p]
+        version_string = " ".join(version_parts)
+        if preview_id:
+            version_string = f"{version_string} ({preview_id})" if version_string else preview_id
+        elif not version_string:
+            version_string = build_rc
+
+        return beta_data, version_string
+    except Exception as e:
+        debug(f"Error probing Flashstation beta data: {e}")
+        return None, None
+
+
+# ============================================================================
+#                 Function populate_flashstation_beta_devices
+# ============================================================================
+def populate_flashstation_beta_devices(flashstation_data: BetaData) -> list[dict]:
+    if not flashstation_data or not isinstance(flashstation_data, BetaData):
+        return []
+    if getattr(flashstation_data, 'flashstation_devices_populated', False):
+        return flashstation_data.devices
+
+    api_key = getattr(flashstation_data, 'flashstation_api_key', None)
+    candidates = getattr(flashstation_data, 'flashstation_candidates', None) or list(FLASHSTATION_DEFAULT_PIXEL_DEVICES)
+    target_preview_id = getattr(flashstation_data, 'flashstation_preview_id', '') or ''
+    target_build = flashstation_data.build or ''
+    track_name = getattr(flashstation_data, 'flashstation_track', '') or ''
+    version_name = getattr(flashstation_data, 'flashstation_version_name', '') or ''
+    category = f"{track_name} {version_name}".strip() or "Beta"
+
+    if not api_key:
+        api_key = _get_flashstation_api_key()
+        if not api_key:
+            return flashstation_data.devices
+
+    def _fetch_one(item: tuple[str, str]):
+        codename, display_name = item
+        data = _get_flashstation_builds_for_product(codename, api_key)
+        if not data:
+            return None
+        builds = data.get("flashstationBuild", [])
+        for build in builds:
+            if not isinstance(build, dict):
+                continue
+            preview = build.get("previewMetadata") or {}
+            if not preview.get("active") or preview.get("canary"):
+                continue
+            url = build.get("factoryImageDownloadUrl")
+            if not url:
+                continue
+            pid = str(preview.get("id") or "")
+            rc = str(build.get("releaseCandidateName") or "")
+            if (target_preview_id and pid == target_preview_id) or (not target_preview_id and target_build and rc == target_build):
+                return {
+                    'device': display_name,
+                    'category': category,
+                    'zip_filename': os.path.basename(urlparse(url).path),
+                    'hash': '',
+                    'url': url,
+                    'error': False,
+                }
+        return None
+
+    populated: list[dict] = []
+    try:
+        max_workers = min(8, max(1, len(candidates)))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+            for result in executor.map(_fetch_one, candidates):
+                if result:
+                    populated.append(result)
+    except Exception as e:
+        debug(f"Error populating Flashstation beta devices: {e}")
+
+    if populated:
+        flashstation_data.devices = populated
+        flashstation_data.flashstation_devices_populated = True
+
+    return flashstation_data.devices
+
+
+# ============================================================================
+#                               Function get_beta_factory_object
+# ============================================================================
+def get_beta_factory_object(product, canary = True, active = True, latest = True):
+    try:
+        debug(f"Retrieving canary data for product: {product}")
+
+        api_key = _get_flashstation_api_key()
+        if not api_key:
+            return None
+
+        data = _get_flashstation_builds_for_product(product, api_key)
+        if data is None:
+            return None
 
         if not latest:
             return data
@@ -5454,9 +5898,9 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
     # Get the latest Android version
     latest_version, latest_version_url = get_latest_android_version(force_version)
     print(f"Selected Version:         {latest_version}")
-    if latest_version == -1:
-        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get the latest Android version")
-        return -1
+    devsite_failed = (latest_version == -1)
+    if devsite_failed:
+        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get the latest Android version from developer.android.com")
 
     canary_data = False
     beta_type = "Beta"
@@ -5465,6 +5909,16 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
     ota_data: BetaData | None = None
     factory_data: BetaData | None = None
     gsi_data: BetaData | None = None
+    flashstation_data: BetaData | None = None
+    ota_error = False
+    factory_error = False
+    gsi_error = False
+    ota_url = ''
+    factory_url = ''
+    ota_version_string = ''
+    factory_version_string = ''
+    gsi_version_string = None
+    flashstation_version_string = None
     model_list = []
     product_list = []
     build_id = ''
@@ -5475,54 +5929,92 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
         # the code should never get here
         pass
     else:
-        # If force_version is provided but no valid latest version is found, use the forced version
-        if force_version and latest_version == 0:
-            latest_version = force_version
-        # set the url to the latest version url or the default url if not available
-        ota_version_string = ''
-        if latest_version_url:
-            ota_url = f"{latest_version_url}/download-ota"
-            factory_url = f"{latest_version_url}/download"
-            ota_version_string = f"{latest_version}/{latest_version_url.split('/')[-1]}"
-            factory_version_string = f"{latest_version}/{latest_version_url.split('/')[-1]}"
-        else:
-            ota_url = f"https://developer.android.com/about/versions/{latest_version}/download-ota"
-            factory_url = f"https://developer.android.com/about/versions/{latest_version}/download"
-            ota_version_string = str(latest_version)
-            factory_version_string = str(latest_version)
-        if not force_version and latest_version_url:
-            ota_url = f"{latest_version_url}/download-ota"
-            factory_url = f"{latest_version_url}/download"
-        if force_version:
-            ota_version_string = str(force_version)
-            factory_version_string = str(force_version)
+        if not devsite_failed:
+            def _format_devsite_version_string(ver, ver_url):
+                if ver_url:
+                    tail = ver_url.rstrip('/').split('/')[-1]
+                    if tail and tail.lower() != str(ver).lower():
+                        return f"{ver}/{tail}"
+                return str(ver)
 
-        # Fetch OTA HTML
-        ota_data, ota_error = get_beta_data(ota_url)
-        if not ota_data:
-            print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview OTA data for Android {latest_version}")
-        # print(ota_data.__dict__)
+            # If force_version is provided but no valid latest version is found, use the forced version
+            if force_version and latest_version == 0:
+                latest_version = force_version
+            # set the url to the latest version url or the default url if not available
+            if latest_version_url:
+                ota_url = f"{latest_version_url}/download-ota"
+                factory_url = f"{latest_version_url}/download"
+                ota_version_string = _format_devsite_version_string(latest_version, latest_version_url)
+                factory_version_string = _format_devsite_version_string(latest_version, latest_version_url)
+            else:
+                ota_url = f"https://developer.android.com/about/versions/{latest_version}/download-ota"
+                factory_url = f"https://developer.android.com/about/versions/{latest_version}/download"
+                ota_version_string = str(latest_version)
+                factory_version_string = str(latest_version)
+            if force_version:
+                ota_version_string = str(force_version)
+                factory_version_string = str(force_version)
 
-        # Fetch Factory HTML
-        factory_data, factory_error = get_beta_data(factory_url)
-        if not factory_data:
-            print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview Factory data for Android {latest_version}")
-        # print(factory_data.__dict__)
+            # Fetch OTA HTML
+            ota_data, ota_error = get_beta_data(ota_url)
+            if not ota_data:
+                print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview OTA data for Android {latest_version}")
+            # print(ota_data.__dict__)
 
-        # Fetch GSI HTML
-        gsi_data, gsi_error, gsi_version_string = get_gsi_data(force_version=force_version or str(latest_version), latest_version_url=latest_version_url)
+            # Fetch Factory HTML
+            factory_data, factory_error = get_beta_data(factory_url)
+            if not factory_data:
+                print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview Factory data for Android {latest_version}")
+            # print(factory_data.__dict__)
+
+            # In Latest mode, if OTA or Factory is not published for latest_version yet,
+            # fall back to the previous major Android version for whichever path is unavailable.
+            if not force_version and (not ota_data or not factory_data) and isinstance(latest_version, int) and latest_version > 1:
+                prev_version, prev_version_url = get_latest_android_version(latest_version - 1)
+                if prev_version not in (-1, 0):
+                    prev_base = prev_version_url or f"https://developer.android.com/about/versions/{prev_version}"
+                    prev_ver_str = _format_devsite_version_string(prev_version, prev_version_url)
+                    if not ota_data:
+                        fallback_ota_url = f"{prev_base}/download-ota"
+                        fallback_ota_data, fallback_ota_error = get_beta_data(fallback_ota_url)
+                        if fallback_ota_data:
+                            ota_data = fallback_ota_data
+                            ota_error = fallback_ota_error
+                            ota_url = fallback_ota_url
+                            ota_version_string = prev_ver_str
+                    if not factory_data:
+                        fallback_factory_url = f"{prev_base}/download"
+                        fallback_factory_data, fallback_factory_error = get_beta_data(fallback_factory_url)
+                        if fallback_factory_data:
+                            factory_data = fallback_factory_data
+                            factory_error = fallback_factory_error
+                            factory_url = fallback_factory_url
+                            factory_version_string = prev_ver_str
+
+        # Fetch GSI HTML (in Latest mode, pass force_version=None to get newest available GSI)
+        gsi_data, gsi_error, gsi_version_string = get_gsi_data(force_version=force_version, latest_version_url=latest_version_url)
         if not gsi_data:
-            print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview GSI data for Android {latest_version}")
+            print(f"❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to get beta or Developer Preview GSI data for Android {force_version or 'latest'}")
         # print(gsi_data.__dict__)
 
-        if not ota_data and not factory_data and not gsi_data and not canary_data:
+        # Probe Android Flash Tool (Flashstation API) for beta factory images
+        probe_dev = device_model if device_model not in ('random', 'all', '_select_', None, '') else None
+        flashstation_data, flashstation_version_string = get_flashstation_beta_data(
+            force_version=force_version,
+            ota_data=ota_data,
+            factory_data=factory_data,
+            probe_device=probe_dev,
+        )
+
+        if not ota_data and not factory_data and not gsi_data and not flashstation_data and not canary_data:
             return -1
-        if not ota_data and not factory_data and not canary_data:
+        if not ota_data and not factory_data and not flashstation_data and not canary_data:
             print(f"Getting beta print from GSI data, version {latest_version} ...")
 
         ota_date_object = None
         factory_date_object = None
         gsi_date_object = None
+        flashstation_date_object = None
         model_list = []
         product_list = []
         if ota_data:
@@ -5561,6 +6053,15 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             print(f"Beta GSI:                 Unavailable")
         print(f"Beta GSI URL:             https://developer.android.com/topic/generic-system-image/releases")
 
+        if flashstation_data:
+            flashstation_date = flashstation_data.__dict__['release_date']
+            flashstation_date_object = datetime.strptime(flashstation_date, "%B %d, %Y")
+            print(f"Beta Flash Tool Date:     {flashstation_date}")
+            print(f"Beta Flash Tool Version:  {flashstation_version_string}")
+            print(f"Beta Flash Tool Build:    {flashstation_data.build}")
+        else:
+            print(f"Beta Flash Tool:          Unavailable")
+
         # Determine the latest date(s)
         newest_data = []
         dates = []
@@ -5568,6 +6069,8 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             dates.append((ota_date_object, 'ota'))
         if factory_date_object and not factory_error:
             dates.append((factory_date_object, 'factory'))
+        if flashstation_date_object:
+            dates.append((flashstation_date_object, 'flashstation'))
         if gsi_date_object and not gsi_error:
             dates.append((gsi_date_object, 'gsi'))
         if ota_date_object and ota_error:
@@ -5577,27 +6080,42 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
         if gsi_date_object and gsi_error:
             dates.append((gsi_date_object, 'gsi_error'))
 
-        # Sort dates in descending order
-        dates.sort(key=lambda x: (x[0], {'ota': 0, 'factory': 1, 'gsi': 2, 'ota_error': 3, 'factory_error': 4, 'gsi_error': 5}[x[1]]), reverse=True)
+        source_priority = {
+            'ota': 0,
+            'factory': 1,
+            'flashstation': 2,
+            'gsi': 3,
+            'ota_error': 4,
+            'factory_error': 5,
+            'gsi_error': 6,
+        }
+        def _leading_major(ver_str) -> int:
+            m = re.match(r'(\d+)', str(ver_str or ''))
+            return int(m.group(1)) if m else 0
+
+        flashstation_major_version = getattr(flashstation_data, 'flashstation_major_version', 0) or 0
+
+        def _source_major(src: str) -> int:
+            base = src.replace('_error', '')
+            if base == 'ota':
+                return _leading_major(ota_version_string)
+            if base == 'factory':
+                return _leading_major(factory_version_string)
+            if base == 'gsi':
+                return _leading_major(gsi_version_string)
+            if base == 'flashstation':
+                return flashstation_major_version
+            return _leading_major(latest_version)
+
+        # Sort descending by date, then major Android version, then source priority (ota > factory > flashstation > gsi)
+        dates.sort(key=lambda x: (x[0], _source_major(x[1]), -source_priority[x[1]]), reverse=True)
 
         if not dates:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to determine the latest date")
             return -1
 
         latest_date = dates[0][0]
-
-        # Group dates by their value
-        date_groups = {}
-        for date, source in dates:
-            if date not in date_groups:
-                date_groups[date] = []
-            date_groups[date].append(source)
-
-        # Process groups in descending date order
-        for date in sorted(date_groups.keys(), reverse=True):
-            # Sort sources within each date group to maintain ota, factory, gsi order
-            sources = sorted(date_groups[date], key=lambda x: {'ota': 0, 'factory': 1, 'gsi': 2, 'ota_error': 3, 'factory_error': 4, 'gsi_error': 5}[x])
-            newest_data.extend(sources)
+        newest_data = [source for _, source in dates]
 
         def get_model_and_prod_list(data):
             for device in data.__dict__['devices']:
@@ -5614,16 +6132,26 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
         # setup the dialog options
         title = f"Select Beta print source"
         message = ""
-        size = (580, 360)
-        button_texts = [_('Automatic'), _('OTA Image'), _('Factory Image'), _('GSI Image'), _("Cancel")]
+        size = (640, 380)
+        button_texts = [_('Automatic'), _('OTA Image'), _('Factory Image'), _('GSI Image'), _('Flash Tool'), _("Cancel")]
         default_button = 1
+        disable_buttons = []
+        if not ota_data:
+            disable_buttons.append(2)
+        if not factory_data:
+            disable_buttons.append(3)
+        if not gsi_data:
+            disable_buttons.append(4)
+        if not flashstation_data:
+            disable_buttons.append(5)
 
         message = '''
 # Available Beta sources<br/>
 - **Automatic:** PixelFlasher automatically chooses the most recent option.
 - **OTA:** Sourced from Pixel beta OTA images.
 - **Factory:** Sourced from Pixel beta factory images.
-- **GSI** Sourced from Pixel GSI images.
+- **GSI:** Sourced from Pixel GSI images.
+- **Flash Tool:** Sourced from Android Flash Tool (Flashstation API) beta factory images.
 '''
 
         # Additional message details
@@ -5632,6 +6160,7 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             the_date = item[0]
             source = item[1]
             source = source.replace("_error", "")
+            source_label = source
             # message += f"{source}:  {the_date}\n"
             if source == 'ota':
                 version_string = ota_version_string
@@ -5639,9 +6168,12 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                 version_string = factory_version_string
             elif source == 'gsi':
                 version_string = gsi_version_string
+            elif source == 'flashstation':
+                source_label = 'flash tool'
+                version_string = flashstation_version_string
             else:
                 version_string = ''
-            message += f"{source:<10}: {the_date.strftime('%B %d, %Y')}  [{version_string}]\n"
+            message += f"{source_label:<10}: {the_date.strftime('%B %d, %Y')}  [{version_string}]\n"
         message += f"</pre>"
 
         clean_message = message.replace("<br/>", "").replace("</pre>", "").replace("<pre>", "")
@@ -5655,7 +6187,7 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             message=message,
             button_texts=button_texts,
             default_button=default_button,
-            disable_buttons=None,
+            disable_buttons=disable_buttons or None,
             is_md=True,
             size=size,
             checkbox_labels=None,
@@ -5674,7 +6206,8 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
         result = dlg.ShowModal()
 
         dlg.Destroy()
-        print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {button_texts[result -1]}")
+        if 1 <= result <= len(button_texts):
+            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {button_texts[result - 1]}")
 
         if result == 1:
             # User selected Automatic
@@ -5688,9 +6221,11 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
         elif result == 4:
             # User selected GSI
             newest_data = ['gsi']
+        elif result == 5:
+            # User selected Flash Tool
+            newest_data = ['flashstation']
         else:
-            # result = 5
-            # user selected CANCEL
+            # result = 6 (Cancel) or closed
             return -1
 
         fingerprint = None
@@ -5808,8 +6343,56 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                     expiry_date = factory_data.__dict__['beta_expiry_date']
                     if model_list and product_list:
                         break
+            elif data == 'flashstation' and flashstation_data:
+                print(f"  Extracting PIF from Android Flash Tool ({flashstation_version_string}) ...")
+                populate_flashstation_beta_devices(flashstation_data)
+                selected_url = None
+                if device_model == '_select_':
+                    try:
+                        from device_selector import show_device_selector
+                        devices = flashstation_data.__dict__['devices']
+                        selected_device = show_device_selector(
+                            parent=None,
+                            devices=devices,
+                            title="Select Flash Tool Beta Device",
+                            message="Select a Flash Tool Beta device:"
+                        )
+                        if selected_device:
+                            selected_url = selected_device['url']
+                            zip_filename = selected_device['zip_filename']
+                            device_model = zip_filename.split('-')[0]
+                            device_model = device_model.lower().replace('_beta', '').replace('beta_', '')
+                            print(f"  Selected: {selected_device['device']} - {selected_device['zip_filename']}")
+                            print(f"  Selected image url: {selected_url}")
+                        else:
+                            print("Selection cancelled.")
+                            return "Selection cancelled."
+                    except ImportError:
+                        selected_url = None
+                elif device_model != 'random':
+                    for device in flashstation_data.__dict__['devices']:
+                        if device_model.lower() in device['zip_filename'].lower():
+                            selected_url = device['url']
+                            debug(f"  Found matching Flash Tool device: {device['zip_filename']}")
+                            break
+                if selected_url is None and flashstation_data.__dict__['devices']:
+                    selected_url = flashstation_data.__dict__['devices'][-1]['url']
+                    debug(f"  Using last Flash Tool device: {flashstation_data.__dict__['devices'][-1]['zip_filename']}")
+                if not selected_url:
+                    continue
+                fingerprint, security_patch, _expiry = url2fpsp(selected_url, "factory", state=state)
+                if state and state.stop_event.is_set() and (not fingerprint or not security_patch):
+                    debug("Processing aborted by user in Flash Tool")
+                    return -1
+                if beta_data_is_usable(fingerprint, security_patch):
+                    model_list = []
+                    product_list = []
+                    model_list, product_list = get_model_and_prod_list(flashstation_data)
+                    expiry_date = flashstation_data.__dict__['beta_expiry_date']
+                    if model_list and product_list:
+                        break
             elif data in ['gsi', 'gsi_error'] and gsi_data:
-                print(f"  Extracting beta print from GSI data version {latest_version} ...")
+                print(f"  Extracting beta print from GSI data version {gsi_version_string or latest_version} ...")
                 fingerprint, security_patch, _expiry = url2fpsp(gsi_data.__dict__['devices'][0]['url'], "gsi", state=state)
                 # Check if abort was triggered (but not if we got valid results - stop_event is set on success too)
                 if state and state.stop_event.is_set() and (not fingerprint or not security_patch):
@@ -5860,11 +6443,15 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                             security_patch = security_patch_level  # Fallback to original value
                     if not fingerprint:
                         build_id = gsi_data.__dict__['build']
-                        if latest_version and str(latest_version).startswith("17"):
+                        gsi_ver = gsi_version_string or str(latest_version)
+                        if gsi_ver and str(gsi_ver).startswith("18"):
+                            # for Android 18, the version in the fingerprint is "Daifuku" (Android 18's codename), not "18"
+                            AndroidCode = "Daifuku"
+                        elif gsi_ver and str(gsi_ver).startswith("17"):
                             # for Android 17, the version in the fingerprint is "CinnamonBun" (Android 17's codename), not "17"
                             AndroidCode = "CinnamonBun"
                         else:
-                            AndroidCode = latest_version
+                            AndroidCode = str(gsi_ver).split('/')[0]
                         fingerprint = f"google/gsi_gms_arm64/gsi_arm64:{AndroidCode}/{build_id}/{incremental}:user/release-keys"
                     if beta_data_is_usable(fingerprint, security_patch):
                         break
@@ -6232,6 +6819,8 @@ def get_latest_android_version(force_version=None):
 
     # Determine best beta link
     if forced_version is not None:
+        if version == 0:
+            version = forced_version
         # Try to find beta link for forced version
         if forced_version in beta_links:
             beta_link_url = beta_links[forced_version]
@@ -6241,6 +6830,26 @@ def get_latest_android_version(force_version=None):
             max_ver = max(beta_links.keys())
             beta_link_url = beta_links[max_ver]
             debug(f"Using beta link for version {max_ver}: {beta_link_url}")
+
+    # Probe for a newer major Android version page that isn't linked on /about/versions yet
+    if not force_version and version > 0:
+        next_version = version + 1
+        while True:
+            candidate_ver_url = f"https://developer.android.com/about/versions/{next_version}"
+            try:
+                candidate_response = requests.get(candidate_ver_url, timeout=15)
+            except requests.RequestException:
+                break
+            if candidate_response.status_code != 200:
+                break
+            candidate_soup = BeautifulSoup(candidate_response.text, 'html.parser')
+            page_title = candidate_soup.title.get_text(' ', strip=True) if candidate_soup.title else ''
+            if not re.search(rf'\bAndroid\s+{next_version}\b', page_title, re.IGNORECASE):
+                break
+            print(f"Found newer Android version page: Android {next_version}")
+            version = next_version
+            beta_link_url = candidate_ver_url
+            next_version += 1
 
     # Check for QPR updates on the specific version page
     if version > 0:

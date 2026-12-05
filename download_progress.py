@@ -35,7 +35,7 @@
 
 import wx
 from i18n import _
-from ui_scaling import dip, dip_size, attach_window_geometry
+from ui_scaling import dip, dip_size, attach_window_geometry, make_button, make_divider
 
 # ============================================================================
 #                               Class DownloadProgressWindow
@@ -84,7 +84,7 @@ class DownloadProgressWindow(wx.Frame):
         # Progress bar and cancel button
         gauge_sizer = wx.BoxSizer(wx.HORIZONTAL)
         gauge = wx.Gauge(item_panel, range=100, size=dip_size(item_panel, -1, 20), style=wx.GA_HORIZONTAL | wx.GA_SMOOTH)
-        cancel_button = wx.Button(item_panel, label=_("Cancel"))
+        cancel_button = make_button(item_panel, label=_("Cancel"))
 
         gauge_sizer.Add(gauge, 1, wx.EXPAND | wx.RIGHT, 5)
         gauge_sizer.Add(cancel_button, 0)
@@ -92,7 +92,7 @@ class DownloadProgressWindow(wx.Frame):
         item_sizer.Add(label_sizer, 0, wx.EXPAND | wx.BOTTOM, 5)
         item_sizer.Add(gauge_sizer, 0, wx.EXPAND)
 
-        separator = wx.StaticLine(item_panel)
+        separator = make_divider(item_panel, wx.LI_HORIZONTAL)
         item_sizer.Add(separator, 0, wx.EXPAND | wx.TOP | wx.BOTTOM, 10)
 
         item_panel.SetSizer(item_sizer)

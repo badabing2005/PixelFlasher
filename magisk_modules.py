@@ -56,6 +56,8 @@ from ui_scaling import (
     get_title_font,
     get_list_header_font,
     VerticalScrolledPanel,
+    make_button,
+    make_divider,
 )
 
 
@@ -131,72 +133,72 @@ class MagiskModules(wx.Dialog):
             self.html.SetStandardFonts()
 
         # Ok button
-        self.ok_button = wx.Button(self, wx.ID_ANY, _("OK"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.ok_button = make_button(self, wx.ID_ANY, _("OK"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
 
         # Vertically-scrollable sidebar that never clips buttons under its scrollbar
         self.buttons_panel = VerticalScrolledPanel(self)
         bp = self.buttons_panel
 
         # Install module button
-        self.install_module_button = wx.Button(bp, wx.ID_ANY, _("Install Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.install_module_button = make_button(bp, wx.ID_ANY, _("Install Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.install_module_button.SetToolTip(_("Install magisk module."))
 
         # update module button
-        self.update_module_button = wx.Button(bp, wx.ID_ANY, _("Update Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.update_module_button = make_button(bp, wx.ID_ANY, _("Update Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.update_module_button.SetToolTip(_("Update magisk module."))
         self.update_module_button.Enable(False)
 
         # UnInstall module button
-        self.uninstall_module_button = wx.Button(bp, wx.ID_ANY, _("Uninstall Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.uninstall_module_button = make_button(bp, wx.ID_ANY, _("Uninstall Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.uninstall_module_button.SetToolTip(_("Uninstall magisk module."))
         self.uninstall_module_button.Enable(False)
 
         # Run Module Action button
-        self.run_action_button = wx.Button(bp, wx.ID_ANY, _("Run Action"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.run_action_button = make_button(bp, wx.ID_ANY, _("Run Action"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.run_action_button.SetToolTip(_("Run Module action.sh."))
         self.run_action_button.Enable(False)
 
         # Play Integrity Fix Install button
-        self.pif_install_button = wx.Button(bp, wx.ID_ANY, _("Install Pif / TS / TargetedFix Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.pif_install_button = make_button(bp, wx.ID_ANY, _("Install Pif / TS / TargetedFix Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.pif_install_button.SetToolTip(_("Install Play Integrity Fix related modules."))
 
         # Zygisk Install button
-        self.zygisk_install_button = wx.Button(bp, wx.ID_ANY, _("Install Zygisk Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.zygisk_install_button = make_button(bp, wx.ID_ANY, _("Install Zygisk Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.zygisk_install_button.SetToolTip(_("Install ZygiskNext, ReZygisk or NeoZygisk module."))
 
         # Systemless hosts button
-        self.systemless_hosts_button = wx.Button(bp, wx.ID_ANY, _("Systemless Hosts"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.systemless_hosts_button = make_button(bp, wx.ID_ANY, _("Systemless Hosts"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.systemless_hosts_button.SetToolTip(_("Add Systemless Hosts Module."))
 
         # Enable zygisk button
-        self.enable_zygisk_button = wx.Button(bp, wx.ID_ANY, _("Enable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.enable_zygisk_button = make_button(bp, wx.ID_ANY, _("Enable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.enable_zygisk_button.SetToolTip(_("Enable Magisk zygisk (requires reboot)"))
 
         # Disable zygisk button
-        self.disable_zygisk_button = wx.Button(bp, wx.ID_ANY, _("Disable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.disable_zygisk_button = make_button(bp, wx.ID_ANY, _("Disable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.disable_zygisk_button.SetToolTip(_("Disable Magisk zygisk (requires reboot)"))
 
         # Enable denlylist button
-        self.enable_denylist_button = wx.Button(bp, wx.ID_ANY, _("Enable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.enable_denylist_button = make_button(bp, wx.ID_ANY, _("Enable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.enable_denylist_button.SetToolTip(_("Enable Magisk denylist"))
 
         # Disable denylist button
-        self.disable_denylist_button = wx.Button(bp, wx.ID_ANY, _("Disable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.disable_denylist_button = make_button(bp, wx.ID_ANY, _("Disable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.disable_denylist_button.SetToolTip(_("Disable Magisk denylist"))
 
         # Superuser Access button
-        self.superuser_access_button = wx.Button(bp, wx.ID_ANY, _("Superuser Access"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.superuser_access_button = make_button(bp, wx.ID_ANY, _("Superuser Access"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.superuser_access_button.SetToolTip(_("Superuser Access (requires reboot)"))
 
         # Refresh
-        self.refresh_button = wx.Button(bp, wx.ID_ANY, _("Refresh"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.refresh_button = make_button(bp, wx.ID_ANY, _("Refresh"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.refresh_button.SetToolTip(_("Refresh Magisk modules list."))
 
         # static line
-        self.staticline1 = wx.StaticLine(parent=bp, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LI_HORIZONTAL)
+        self.staticline1 = make_divider(bp, wx.LI_HORIZONTAL)
 
         # Cancel button
-        self.cancel_button = wx.Button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.cancel_button = make_button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
 
         # Sidebar buttons list (stretched uniformly by v_buttons_sizer inside VerticalScrolledPanel)
         sidebar_buttons = [

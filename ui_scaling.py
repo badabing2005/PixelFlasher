@@ -44,6 +44,17 @@ import theme
 _BUNDLE_CACHE: dict[Any, wx.BitmapBundle] = {}
 _SCALE_STEPS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
 
+_STOCK_BUTTON_LABELS: dict[int, str] = {
+    wx.ID_OK: "OK",
+    wx.ID_CANCEL: "Cancel",
+    wx.ID_CLOSE: "Close",
+    wx.ID_YES: "Yes",
+    wx.ID_NO: "No",
+    wx.ID_APPLY: "Apply",
+    wx.ID_SAVE: "Save",
+    wx.ID_HELP: "Help",
+}
+
 
 # ============================================================================
 #                 Class Vertical-Only Responsive ScrolledPanel
@@ -116,16 +127,374 @@ class VerticalScrolledPanel(wx.ScrolledWindow):
 
 
 # ============================================================================
+#                           Class _FlatToolButton
+# ============================================================================
+class _FlatToolButton(wx.Control):
+    """Modern borderless flat toolbar button with smooth hover/press pills.
+
+    - At rest: completely flat/transparent over the toolbar surface (no button box).
+    - On hover / press: anti-aliased rounded pill via ``wx.GraphicsContext``.
+    - Disabled: softly faded icon and subdued label text in both light & dark modes.
+    - Keyboard accessible: supports focus outline and Space/Enter activation.
+    """
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        tool_id: int,
+        label: str = "",
+        bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None,
+        bmp_disabled: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None,
+        show_icon: bool = True,
+        show_text: bool = True,
+        fallback_bmp_size: Optional[wx.Size] = None,
+    ):
+        super().__init__(parent, id=tool_id, style=wx.BORDER_NONE | wx.WANTS_CHARS)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._label = label if show_text else ""
+        if self._label:
+            super().SetLabel(self._label)
+        self._bitmap_source = bitmap if show_icon else None
+        self._disabled_source = bmp_disabled if show_icon else None
+        self._show_icon = show_icon
+        self._show_text = show_text
+        self._fallback_bmp_size = fallback_bmp_size or dip_size(self, 24, 24)
+        self._hovered = False
+        self._pressed = False
+        self._cache_key: Optional[tuple[float, bool]] = None
+        self._cached_normal: Optional[wx.Bitmap] = None
+        self._cached_disabled: Optional[wx.Bitmap] = None
+
+        if self._show_text:
+            tb_font = get_base_font(self)
+            tb_font.Scale(0.90)
+            super().SetFont(tb_font)
+
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_ENTER_WINDOW, self._on_enter)
+        self.Bind(wx.EVT_LEAVE_WINDOW, self._on_leave)
+        self.Bind(wx.EVT_LEFT_DOWN, self._on_left_down)
+        self.Bind(wx.EVT_LEFT_DCLICK, self._on_left_down)
+        self.Bind(wx.EVT_LEFT_UP, self._on_left_up)
+        self.Bind(wx.EVT_MOTION, self._on_motion)
+        self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_capture_lost)
+        self.Bind(wx.EVT_SET_FOCUS, self._on_focus_change)
+        self.Bind(wx.EVT_KILL_FOCUS, self._on_focus_change)
+        self.Bind(wx.EVT_KEY_DOWN, self._on_key_down)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self._on_theme_or_dpi_change)
+        dpi_evt = getattr(wx, "EVT_DPI_CHANGED", None)
+        if dpi_evt is not None:
+            self.Bind(dpi_evt, self._on_theme_or_dpi_change)
+
+        self.InvalidateBestSize()
+        self.SetInitialSize(wx.DefaultSize)
+
+    def _invalidate_bitmap_cache(self) -> None:
+        self._cache_key = None
+        self._cached_normal = None
+        self._cached_disabled = None
+
+    def _get_bitmaps(self) -> tuple[Optional[wx.Bitmap], Optional[wx.Bitmap]]:
+        if not self._show_icon or self._bitmap_source is None:
+            return None, None
+        scale = float(self.GetDPIScaleFactor()) if hasattr(self, "GetDPIScaleFactor") else 1.0
+        key = (round(scale, 2), theme.is_dark_mode())
+        if self._cache_key != key:
+            normal = _resolve_toolbar_bitmap(self, self._bitmap_source)
+            disabled = _resolve_toolbar_bitmap(self, self._disabled_source)
+            if disabled is None and normal is not None:
+                disabled = _make_disabled_toolbar_bitmap(normal)
+            self._cached_normal = normal
+            self._cached_disabled = disabled
+            self._cache_key = key
+        return self._cached_normal, self._cached_disabled
+
+    def GetLabel(self) -> str:
+        return self._label
+
+    def SetLabel(self, label: str) -> None:
+        self._label = label if self._show_text else ""
+        super().SetLabel(self._label)
+        self.InvalidateBestSize()
+        self.Refresh()
+
+    def GetBitmap(self) -> wx.Bitmap:
+        normal, _ = self._get_bitmaps()
+        return normal if normal is not None else wx.NullBitmap
+
+    def SetFont(self, font: wx.Font) -> bool:
+        res = super().SetFont(font)
+        self.InvalidateBestSize()
+        self.Refresh()
+        return res
+
+    def Enable(self, enable: bool = True) -> bool:
+        res = super().Enable(bool(enable))
+        if not enable:
+            if self.HasCapture():
+                with contextlib.suppress(Exception):
+                    self.ReleaseMouse()
+            self._hovered = False
+            self._pressed = False
+        self.Refresh()
+        return res
+
+    def Disable(self) -> bool:
+        return self.Enable(False)
+
+    def DoGetBestClientSize(self) -> wx.Size:
+        normal, _ = self._get_bitmaps()
+        has_icon = normal is not None
+        has_text = bool(self._label)
+
+        bmp_w, bmp_h = _bitmap_logical_size(normal) if normal is not None else (0, 0)
+        text_w, text_h = (0, 0)
+        if has_text:
+            dc = wx.ClientDC(self)
+            dc.SetFont(self.GetFont())
+            text_w, text_h = dc.GetTextExtent(self._label)
+
+        if has_icon and has_text:
+            pad_x = dip(self, 7)
+            pad_y = dip(self, 4)
+            gap = dip(self, 3)
+            w = max(dip(self, 48), max(bmp_w, text_w) + 2 * pad_x)
+            h = bmp_h + gap + text_h + 2 * pad_y
+            return wx.Size(w, h)
+        if has_icon:
+            pad_x = dip(self, 7)
+            pad_y = dip(self, 6)
+            return wx.Size(bmp_w + 2 * pad_x, bmp_h + 2 * pad_y)
+        if has_text:
+            pad_x = dip(self, 9)
+            pad_y = dip(self, 6)
+            return wx.Size(max(dip(self, 44), text_w + 2 * pad_x), text_h + 2 * pad_y)
+        return wx.Size(self._fallback_bmp_size.width + dip(self, 12), self._fallback_bmp_size.height + dip(self, 10))
+
+    def _on_theme_or_dpi_change(self, event: wx.Event) -> None:
+        self._invalidate_bitmap_cache()
+        self.InvalidateBestSize()
+        self.Refresh()
+        event.Skip()
+
+    def _on_focus_change(self, event: wx.FocusEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def _on_enter(self, event: wx.MouseEvent) -> None:
+        if self.IsEnabled() and not self._hovered:
+            self._hovered = True
+            self.Refresh()
+        event.Skip()
+
+    def _on_leave(self, event: wx.MouseEvent) -> None:
+        if self._hovered and not self._pressed:
+            self._hovered = False
+            self.Refresh()
+        event.Skip()
+
+    def _on_left_down(self, event: wx.MouseEvent) -> None:
+        if not self.IsEnabled():
+            return
+        self._pressed = True
+        self._hovered = True
+        if not self.HasCapture():
+            with contextlib.suppress(Exception):
+                self.CaptureMouse()
+        self.Refresh()
+
+    def _on_motion(self, event: wx.MouseEvent) -> None:
+        if self._pressed and self.IsEnabled():
+            inside = self.GetClientRect().Contains(event.GetPosition())
+            if inside != self._hovered:
+                self._hovered = inside
+                self.Refresh()
+        event.Skip()
+
+    def _on_left_up(self, event: wx.MouseEvent) -> None:
+        was_pressed = self._pressed
+        if self.HasCapture():
+            with contextlib.suppress(Exception):
+                self.ReleaseMouse()
+        inside = self.GetClientRect().Contains(event.GetPosition())
+        self._pressed = False
+        self._hovered = inside and self.IsEnabled()
+        self.Refresh()
+        if was_pressed and inside and self.IsEnabled():
+            self._fire_click()
+
+    def _on_capture_lost(self, _event: wx.MouseCaptureLostEvent) -> None:
+        self._pressed = False
+        self._hovered = False
+        self.Refresh()
+
+    def _on_key_down(self, event: wx.KeyEvent) -> None:
+        if self.IsEnabled() and event.GetKeyCode() in (wx.WXK_SPACE, wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self._fire_click()
+            return
+        event.Skip()
+
+    def _fire_click(self) -> None:
+        evt = wx.CommandEvent(wx.wxEVT_BUTTON, self.GetId())
+        evt.SetEventObject(self)
+        wx.PostEvent(self, evt)
+
+    def _surface_bg(self) -> wx.Colour:
+        parent = self.GetParent()
+        if parent is not None:
+            col = parent.GetBackgroundColour()
+            if col.IsOk():
+                return col
+        return theme.get_panel_bg()
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+
+        dark = theme.is_dark_mode()
+        enabled = _is_control_enabled(self)
+        if self._hovered and not self._pressed:
+            with contextlib.suppress(Exception):
+                if not self.GetScreenRect().Contains(wx.GetMousePosition()):
+                    self._hovered = False
+        bg = self._surface_bg()
+
+        dc.SetBackground(wx.Brush(bg))
+        dc.Clear()
+
+        # Draw subtle rounded pill on hover / press, plus keyboard focus ring when focused
+        show_pill = enabled and (self._hovered or self._pressed)
+        show_focus = enabled and self.HasFocus()
+        if show_pill or show_focus:
+            gc = wx.GraphicsContext.Create(dc)
+            if gc is not None:
+                radius = float(dip(self, 5))
+                if show_pill:
+                    if self._pressed and self._hovered:
+                        fill = wx.Colour(255, 255, 255, 38) if dark else wx.Colour(0, 0, 0, 26)
+                        stroke = wx.Colour(255, 255, 255, 52) if dark else wx.Colour(0, 0, 0, 42)
+                    else:
+                        fill = wx.Colour(255, 255, 255, 22) if dark else wx.Colour(0, 0, 0, 14)
+                        stroke = wx.Colour(255, 255, 255, 34) if dark else wx.Colour(0, 0, 0, 26)
+                    gc.SetBrush(gc.CreateBrush(wx.Brush(fill)))
+                    gc.SetPen(gc.CreatePen(wx.Pen(stroke, 1)))
+                    gc.DrawRoundedRectangle(0.5, 0.5, max(1.0, w - 1.0), max(1.0, h - 1.0), radius)
+
+                if show_focus:
+                    acc = theme.get_accent_colour()
+                    ring = wx.Colour(acc.Red(), acc.Green(), acc.Blue(), 190)
+                    gc.SetBrush(wx.NullGraphicsBrush)
+                    gc.SetPen(gc.CreatePen(wx.Pen(ring, 1)))
+                    gc.DrawRoundedRectangle(1.0, 1.0, max(1.0, w - 2.0), max(1.0, h - 2.0), max(1.0, radius - 0.5))
+                del gc
+
+        normal, disabled = self._get_bitmaps()
+        bmp = normal if enabled else (disabled if disabled is not None else normal)
+        has_icon = bmp is not None and bmp.IsOk()
+        has_text = bool(self._label)
+        press_dy = 1 if (enabled and self._pressed and self._hovered) else 0
+
+        bmp_w, bmp_h = _bitmap_logical_size(bmp) if (has_icon and bmp is not None) else (0, 0)
+        text_w, text_h = (0, 0)
+        if has_text:
+            dc.SetFont(self.GetFont())
+            text_w, text_h = dc.GetTextExtent(self._label)
+
+        if has_icon and has_text and bmp is not None:
+            gap = dip(self, 3)
+            total_h = bmp_h + gap + text_h
+            top = max(dip(self, 2), (h - total_h) // 2) + press_dy
+            bx = (w - bmp_w) // 2
+            dc.DrawBitmap(bmp, bx, top, True)
+            tx = (w - text_w) // 2
+            ty = top + bmp_h + gap
+            fg = self._label_colour(enabled, dark)
+            dc.SetTextForeground(fg)
+            dc.DrawText(self._label, tx, ty)
+        elif has_icon and bmp is not None:
+            bx = (w - bmp_w) // 2
+            by = (h - bmp_h) // 2 + press_dy
+            dc.DrawBitmap(bmp, bx, by, True)
+        elif has_text:
+            tx = (w - text_w) // 2
+            ty = (h - text_h) // 2 + press_dy
+            fg = self._label_colour(enabled, dark)
+            dc.SetTextForeground(fg)
+            dc.DrawText(self._label, tx, ty)
+
+    @staticmethod
+    def _label_colour(enabled: bool, dark: bool) -> wx.Colour:
+        if enabled:
+            return wx.Colour(236, 236, 236) if dark else theme.get_text_colour()
+        return wx.Colour(125, 125, 125) if dark else wx.Colour(145, 145, 145)
+
+
+# ============================================================================
+#                          Class _FlatToolSeparator
+# ============================================================================
+class _FlatToolSeparator(wx.Window):
+    """Crisp 1px muted hairline divider for ``ResponsiveToolBar``."""
+
+    def __init__(self, parent: wx.Window, vertical_bar: bool = False, height_hint: int = 24):
+        super().__init__(parent, id=wx.ID_ANY, style=wx.BORDER_NONE)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._vertical_bar = vertical_bar
+        if vertical_bar:
+            self.SetMinSize(wx.Size(-1, dip(self, 9)))
+        else:
+            self.SetMinSize(wx.Size(dip(self, 9), max(dip(self, 20), height_hint)))
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self._on_sys_colour_changed)
+
+    def _on_sys_colour_changed(self, event: wx.SysColourChangedEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def AcceptsFocus(self) -> bool:
+        return False
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+        parent = self.GetParent()
+        bg = parent.GetBackgroundColour() if parent is not None and parent.GetBackgroundColour().IsOk() else theme.get_panel_bg()
+        dc.SetBackground(wx.Brush(bg))
+        dc.Clear()
+
+        line_col = wx.Colour(255, 255, 255, 42) if theme.is_dark_mode() else wx.Colour(0, 0, 0, 38)
+        gc = wx.GraphicsContext.Create(dc)
+        if gc is not None:
+            gc.SetPen(gc.CreatePen(wx.Pen(line_col, 1)))
+            if self._vertical_bar:
+                margin = float(dip(self, 8))
+                y = h / 2.0
+                if w > 2 * margin:
+                    gc.StrokeLine(margin, y, w - margin, y)
+            else:
+                x = w / 2.0
+                pad = max(2.0, h * 0.16)
+                if h > 2 * pad:
+                    gc.StrokeLine(x, pad, x, h - pad)
+            del gc
+
+
+# ============================================================================
 #                           Class _ResponsiveToolItem
 # ============================================================================
 class _ResponsiveToolItem:
     """Lightweight handle returned by ``ResponsiveToolBar.GetToolByPos``."""
 
-    def __init__(self, tool_id, button):
+    def __init__(self, tool_id: int, button: _FlatToolButton):
         self._id = tool_id
         self.button = button
 
-    def GetId(self):
+    def GetId(self) -> int:
         return self._id
 
 
@@ -133,7 +502,7 @@ class _ResponsiveToolItem:
 #                           Class ResponsiveToolBar
 # ============================================================================
 class ResponsiveToolBar(wx.Panel):
-    """Cross-platform wrapping toolbar that never clips buttons or text on resize.
+    """Cross-platform modern flat wrapping toolbar that never clips buttons or text.
 
     Drop-in compatible with the subset of ``wx.ToolBar`` API used by PixelFlasher:
     ``SetToolBitmapSize``, ``AddTool``, ``AddSeparator``, ``AddStretchableSpace``,
@@ -148,24 +517,29 @@ class ResponsiveToolBar(wx.Panel):
         self._show_text = bool(flags & wx.TB_TEXT)
         self._show_icons = not bool(flags & wx.TB_NOICONS)
         self._tool_sep = dip(self, 2)
-        self._bitmap_size = dip_size(self, 28, 28)
-        self._tools = []            # list[_ResponsiveToolItem]
-        self._tools_by_id = {}      # dict[int, wx.Button]
+        self._bitmap_size = dip_size(self, 24, 24)
+        self._tools: list[_ResponsiveToolItem] = []
+        self._tools_by_id: dict[int, _FlatToolButton] = {}
         self._realized = False
+        self._has_tools = False
+        self._pending_separator = False
 
-        self._h_pad = dip(self, 6)
+        self._h_pad = dip(self, 8)
+        self._v_pad = dip(self, 4)
         if self._is_vertical:
-            self._container = VerticalScrolledPanel(self)
-            self._wrap_sizer = wx.BoxSizer(wx.VERTICAL)
+            self._container: wx.Window = VerticalScrolledPanel(self)
+            self._wrap_sizer: wx.Sizer = wx.BoxSizer(wx.VERTICAL)
             self._container.SetSizer(self._wrap_sizer)
             outer = wx.BoxSizer(wx.VERTICAL)
-            outer.Add(self._container, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, dip(self, 4))
+            outer.Add(self._container, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP | wx.BOTTOM, dip(self, 4))
             self.SetSizer(outer)
         else:
             self._container = self
             self._wrap_sizer = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
+            inner_v = wx.BoxSizer(wx.VERTICAL)
+            inner_v.Add(self._wrap_sizer, 1, wx.EXPAND | wx.TOP | wx.BOTTOM, self._v_pad)
             outer = wx.BoxSizer(wx.HORIZONTAL)
-            outer.Add(self._wrap_sizer, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self._h_pad)
+            outer.Add(inner_v, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self._h_pad)
             self.SetSizer(outer)
 
     def SetToolBitmapSize(self, size):
@@ -181,7 +555,16 @@ class ResponsiveToolBar(wx.Panel):
         self._tool_sep = max(1, int(separation))
 
     def GetMargins(self):
-        return wx.Size(0, 0)
+        return wx.Size(self._h_pad, self._v_pad)
+
+    def _insert_separator_widget(self) -> None:
+        if self._is_vertical:
+            sep = _FlatToolSeparator(self._container, vertical_bar=True)
+            self._wrap_sizer.Add(sep, 0, wx.EXPAND | wx.TOP | wx.BOTTOM, dip(self, 2))
+        else:
+            sep_h = max(dip(self, 24), self._bitmap_size.height + (dip(self, 14) if self._show_text else dip(self, 4)))
+            sep = _FlatToolSeparator(self._container, vertical_bar=False, height_hint=sep_h)
+            self._wrap_sizer.Add(sep, 0, wx.ALIGN_CENTER_VERTICAL)
 
     def AddTool(
         self,
@@ -194,39 +577,20 @@ class ResponsiveToolBar(wx.Panel):
         longHelp: str = "",
         clientData: Any = None,
     ):
-        btn_label = label if self._show_text else ""
-        btn = wx.Button(
+        if self._pending_separator and self._has_tools:
+            self._insert_separator_widget()
+            self._pending_separator = False
+
+        btn = _FlatToolButton(
             self._container,
-            id=toolId,
-            label=btn_label,
-            style=wx.BORDER_NONE | wx.BU_EXACTFIT,
+            tool_id=toolId,
+            label=label,
+            bitmap=bitmap,
+            bmp_disabled=bmpDisabled,
+            show_icon=self._show_icons,
+            show_text=self._show_text,
+            fallback_bmp_size=self._bitmap_size,
         )
-        if self._show_text:
-            tb_font = get_base_font(btn)
-            tb_font.Scale(0.92)
-            btn.SetFont(tb_font)
-
-        if self._show_icons and bitmap is not None:
-            is_valid = False
-            if isinstance(bitmap, wx.BitmapBundle):
-                is_valid = bitmap.IsOk()
-            elif isinstance(bitmap, wx.Bitmap):
-                is_valid = bitmap.IsOk()
-            if is_valid:
-                btn.SetBitmap(bitmap)
-                if self._show_text:
-                    btn.SetBitmapPosition(wx.TOP)
-                btn.SetBitmapMargins(dip_size(btn, 2, 2))
-
-        if self._show_icons and bmpDisabled is not None:
-            is_dis_valid = False
-            if isinstance(bmpDisabled, wx.BitmapBundle):
-                is_dis_valid = bmpDisabled.IsOk()
-            elif isinstance(bmpDisabled, wx.Bitmap):
-                is_dis_valid = bmpDisabled.IsOk()
-            if is_dis_valid:
-                with contextlib.suppress(Exception):
-                    btn.SetBitmapDisabled(bmpDisabled)
 
         if shortHelp:
             btn.SetToolTip(shortHelp)
@@ -244,24 +608,21 @@ class ResponsiveToolBar(wx.Panel):
         item = _ResponsiveToolItem(toolId, btn)
         self._tools.append(item)
         self._tools_by_id[toolId] = btn
+        self._has_tools = True
         return item
 
     def AddSeparator(self):
-        if self._is_vertical:
-            line = wx.StaticLine(self._container, style=wx.LI_HORIZONTAL)
-            self._wrap_sizer.Add(line, 0, wx.EXPAND | wx.TOP | wx.BOTTOM, dip(self, 3))
-        else:
-            line = wx.StaticLine(self._container, style=wx.LI_VERTICAL)
-            line_h = max(dip(self, 20), self._bitmap_size.height)
-            line.SetMinSize(wx.Size(dip(self, 2), line_h))
-            self._wrap_sizer.Add(line, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, dip(self, 3))
+        # Deferred insertion prevents leading, trailing, or consecutive double '||' dividers.
+        if self._has_tools:
+            self._pending_separator = True
 
     def AddStretchableSpace(self):
-        # WrapSizer flows items tightly; add a small visual separator instead of pushing items off-screen.
+        # WrapSizer flows items cleanly; group trailing tools with a single deduplicated divider.
         if not self._is_vertical:
             self.AddSeparator()
 
     def Realize(self):
+        self._pending_separator = False
         self._realized = True
         self.reflow_for_parent()
         return True
@@ -296,13 +657,14 @@ class ResponsiveToolBar(wx.Panel):
         if cw <= 0:
             return
         avail_w = max(1, cw - 2 * self._h_pad)
-        self._wrap_sizer.SetDimension(self._h_pad, 0, avail_w, -1)
+        self._wrap_sizer.SetDimension(self._h_pad, self._v_pad, avail_w, -1)
         needed_h = self._wrap_sizer.CalcMin().height
         if needed_h <= 0:
             needed_h = self._bitmap_size.height + dip(self, 12)
-        if self.GetMinSize().height != needed_h:
-            self.SetMinSize(wx.Size(-1, needed_h))
-        self._wrap_sizer.SetDimension(self._h_pad, 0, avail_w, needed_h)
+        total_h = needed_h + 2 * self._v_pad
+        if self.GetMinSize().height != total_h:
+            self.SetMinSize(wx.Size(-1, total_h))
+        self._wrap_sizer.SetDimension(self._h_pad, self._v_pad, avail_w, needed_h)
 
     def _emit_tool_event(self, event_type, tool_id):
         evt = wx.CommandEvent(event_type, tool_id)
@@ -320,6 +682,1113 @@ class ResponsiveToolBar(wx.Panel):
                 else:
                     parent.statusBar.SetStatusText("", 0)
         event.Skip()
+
+
+# ============================================================================
+#                             Class ModernButton
+# ============================================================================
+class ModernButton(wx.Control):
+    """Windows 11 Fluent-style custom-drawn button, drop-in compatible with ``wx.Button``.
+
+    Replaces Win32 ``DarkMode_Explorer`` sharp-cornered white-bordered buttons on Windows
+    with smooth rounded buttons (``5 DIP`` radius) and low-contrast hairline borders that
+    mesh cleanly with ``ResponsiveToolBar`` in both Dark and Light modes.
+
+    Variants:
+    - ``"default"``: subtle elevated surface with low-contrast hairline border.
+    - ``"primary"``: Fluent accent fill when enabled (e.g. ``Flash Device``), receding to
+      the neutral disabled surface when disabled.
+    - ``"ghost"``: borderless at rest with a rounded hover/press pill (for icon buttons).
+    """
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        id: int = wx.ID_ANY,
+        label: str = "",
+        pos: wx.Point = wx.DefaultPosition,
+        size: wx.Size = wx.DefaultSize,
+        style: int = 0,
+        *,
+        bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None,
+        variant: str = "default",
+        center_content: bool = False,
+    ):
+        super().__init__(parent, id=id, pos=pos, size=size, style=wx.BORDER_NONE | wx.WANTS_CHARS)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        resolved_label = label or ""
+        if not resolved_label and id in _STOCK_BUTTON_LABELS:
+            try:
+                resolved_label = wx.GetStockLabel(id, wx.STOCK_NOFLAGS) or _STOCK_BUTTON_LABELS[id]
+            except Exception:
+                resolved_label = _STOCK_BUTTON_LABELS[id]
+        self._label = resolved_label
+        if self._label:
+            super().SetLabel(self._label)
+        self._variant = variant
+        self._center_content = center_content
+        self._bitmap_source: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = bitmap
+        self._disabled_source: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None
+        self._bitmap_pos = wx.LEFT
+        self._bitmap_margin_x = dip(self, 4)
+        self._bitmap_margin_y = 0
+        self._hovered = False
+        self._pressed = False
+        self._cache_key: Optional[tuple[float, bool]] = None
+        self._cached_normal: Optional[wx.Bitmap] = None
+        self._cached_disabled: Optional[wx.Bitmap] = None
+
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_ENTER_WINDOW, self._on_enter)
+        self.Bind(wx.EVT_LEAVE_WINDOW, self._on_leave)
+        self.Bind(wx.EVT_LEFT_DOWN, self._on_left_down)
+        self.Bind(wx.EVT_LEFT_DCLICK, self._on_left_down)
+        self.Bind(wx.EVT_LEFT_UP, self._on_left_up)
+        self.Bind(wx.EVT_MOTION, self._on_motion)
+        self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._on_capture_lost)
+        self.Bind(wx.EVT_SET_FOCUS, self._on_focus_change)
+        self.Bind(wx.EVT_KILL_FOCUS, self._on_focus_change)
+        self.Bind(wx.EVT_KEY_DOWN, self._on_key_down)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self._on_theme_or_dpi_change)
+        dpi_evt = getattr(wx, "EVT_DPI_CHANGED", None)
+        if dpi_evt is not None:
+            self.Bind(dpi_evt, self._on_theme_or_dpi_change)
+
+        self.InvalidateBestSize()
+        self.SetInitialSize(size)
+
+    def _invalidate_bitmap_cache(self) -> None:
+        self._cache_key = None
+        self._cached_normal = None
+        self._cached_disabled = None
+
+    def _get_bitmaps(self) -> tuple[Optional[wx.Bitmap], Optional[wx.Bitmap]]:
+        if self._bitmap_source is None:
+            return None, None
+        scale = float(self.GetDPIScaleFactor()) if hasattr(self, "GetDPIScaleFactor") else 1.0
+        key = (round(scale, 2), theme.is_dark_mode())
+        if self._cache_key != key:
+            normal = _resolve_toolbar_bitmap(self, self._bitmap_source)
+            disabled = _resolve_toolbar_bitmap(self, self._disabled_source)
+            if disabled is None and normal is not None:
+                disabled = _make_disabled_toolbar_bitmap(normal)
+            self._cached_normal = normal
+            self._cached_disabled = disabled
+            self._cache_key = key
+        return self._cached_normal, self._cached_disabled
+
+    def SetVariant(self, variant: str) -> None:
+        self._variant = variant
+        self.Refresh()
+
+    def GetLabel(self) -> str:
+        return self._label
+
+    def SetLabel(self, label: str) -> None:
+        self._label = label or ""
+        super().SetLabel(self._label)
+        self.InvalidateBestSize()
+        self.Refresh()
+
+    def _display_label(self) -> str:
+        if not self._label:
+            return ""
+        return wx.Control.RemoveMnemonics(self._label).strip()
+
+    def SetBitmap(self, bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]], dir: int = wx.LEFT) -> None:
+        self._bitmap_source = bitmap
+        if dir:
+            self._bitmap_pos = dir
+        self._invalidate_bitmap_cache()
+        self.InvalidateBestSize()
+        if self.GetMinSize() == wx.DefaultSize:
+            self.SetInitialSize(wx.DefaultSize)
+        self.Refresh()
+
+    def SetBitmapDisabled(self, bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]]) -> None:
+        self._disabled_source = bitmap
+        self._invalidate_bitmap_cache()
+        self.Refresh()
+
+    def SetBitmapPosition(self, dir: int) -> None:
+        self._bitmap_pos = dir
+        self.InvalidateBestSize()
+        self.Refresh()
+
+    def SetBitmapMargins(self, x_or_size: Union[wx.Size, int], y: Optional[int] = None) -> None:
+        if isinstance(x_or_size, wx.Size):
+            if x_or_size.width >= 0:
+                self._bitmap_margin_x = x_or_size.width
+            if x_or_size.height >= 0:
+                self._bitmap_margin_y = x_or_size.height
+        else:
+            if int(x_or_size) >= 0:
+                self._bitmap_margin_x = int(x_or_size)
+            if y is not None and int(y) >= 0:
+                self._bitmap_margin_y = int(y)
+        self.InvalidateBestSize()
+        self.Refresh()
+
+    def GetBitmap(self) -> wx.Bitmap:
+        normal, _ = self._get_bitmaps()
+        return normal if normal is not None else wx.NullBitmap
+
+    def SetFont(self, font: wx.Font) -> bool:
+        res = super().SetFont(font)
+        self.InvalidateBestSize()
+        self.Refresh()
+        return res
+
+    def SetDefault(self) -> None:
+        self._variant = "primary"
+        self.Refresh()
+
+    def Enable(self, enable: bool = True) -> bool:
+        res = super().Enable(bool(enable))
+        if not enable:
+            if self.HasCapture():
+                with contextlib.suppress(Exception):
+                    self.ReleaseMouse()
+            self._hovered = False
+            self._pressed = False
+        self.Refresh()
+        return res
+
+    def Disable(self) -> bool:
+        return self.Enable(False)
+
+    def DoGetBestClientSize(self) -> wx.Size:
+        normal, _ = self._get_bitmaps()
+        has_icon = normal is not None
+        display_text = self._display_label()
+        has_text = bool(display_text)
+
+        bmp_w, bmp_h = _bitmap_logical_size(normal) if normal is not None else (0, 0)
+        text_w, text_h = (0, 0)
+        if has_text:
+            dc = wx.ClientDC(self)
+            dc.SetFont(self.GetFont())
+            text_w, text_h = dc.GetTextExtent(display_text)
+
+        if self._variant == "ghost" and has_icon and not has_text:
+            pad_x = dip(self, 4)
+            pad_y = dip(self, 4)
+            return wx.Size(bmp_w + 2 * pad_x, bmp_h + 2 * pad_y)
+
+        pad_x = dip(self, 10)
+        pad_y = dip(self, 3)
+        min_h = dip(self, 24)
+        if has_icon and has_text:
+            gap = max(dip(self, 6), self._bitmap_margin_x + dip(self, 2))
+            if self._bitmap_pos in (wx.TOP, wx.BOTTOM):
+                w = max(dip(self, 56), max(bmp_w, text_w) + 2 * pad_x)
+                h = max(min_h, bmp_h + dip(self, 3) + text_h + 2 * pad_y)
+            else:
+                w = max(dip(self, 68), pad_x + bmp_w + gap + text_w + pad_x)
+                h = max(min_h, max(bmp_h, text_h) + 2 * pad_y)
+            return wx.Size(w, h)
+        if has_icon:
+            pad_icon = dip(self, 4)
+            return wx.Size(max(dip(self, 28), bmp_w + 2 * pad_icon), max(min_h, bmp_h + 2 * pad_icon))
+        if has_text:
+            return wx.Size(max(dip(self, 64), text_w + 2 * dip(self, 12)), max(min_h, text_h + 2 * pad_y))
+        return wx.Size(dip(self, 64), min_h)
+
+    def _on_theme_or_dpi_change(self, event: wx.Event) -> None:
+        self._invalidate_bitmap_cache()
+        self.InvalidateBestSize()
+        self.Refresh()
+        event.Skip()
+
+    def _on_focus_change(self, event: wx.FocusEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def _on_enter(self, event: wx.MouseEvent) -> None:
+        if self.IsEnabled() and not self._hovered:
+            self._hovered = True
+            self.Refresh()
+        event.Skip()
+
+    def _on_leave(self, event: wx.MouseEvent) -> None:
+        if self._hovered and not self._pressed:
+            self._hovered = False
+            self.Refresh()
+        event.Skip()
+
+    def _on_left_down(self, event: wx.MouseEvent) -> None:
+        if not self.IsEnabled():
+            return
+        self._pressed = True
+        self._hovered = True
+        if not self.HasCapture():
+            with contextlib.suppress(Exception):
+                self.CaptureMouse()
+        self.Refresh()
+
+    def _on_motion(self, event: wx.MouseEvent) -> None:
+        if self._pressed and self.IsEnabled():
+            inside = self.GetClientRect().Contains(event.GetPosition())
+            if inside != self._hovered:
+                self._hovered = inside
+                self.Refresh()
+        event.Skip()
+
+    def _on_left_up(self, event: wx.MouseEvent) -> None:
+        was_pressed = self._pressed
+        if self.HasCapture():
+            with contextlib.suppress(Exception):
+                self.ReleaseMouse()
+        inside = self.GetClientRect().Contains(event.GetPosition())
+        self._pressed = False
+        self._hovered = inside and self.IsEnabled()
+        self.Refresh()
+        if was_pressed and inside and self.IsEnabled():
+            self._fire_click()
+
+    def _on_capture_lost(self, _event: wx.MouseCaptureLostEvent) -> None:
+        self._pressed = False
+        self._hovered = False
+        self.Refresh()
+
+    def _on_key_down(self, event: wx.KeyEvent) -> None:
+        if self.IsEnabled() and event.GetKeyCode() in (wx.WXK_SPACE, wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self._fire_click()
+            return
+        event.Skip()
+
+    def _fire_click(self) -> None:
+        evt = wx.CommandEvent(wx.wxEVT_BUTTON, self.GetId())
+        evt.SetEventObject(self)
+        wx.PostEvent(self, evt)
+
+    def _surface_bg(self) -> wx.Colour:
+        parent = self.GetParent()
+        if parent is not None:
+            col = parent.GetBackgroundColour()
+            if col.IsOk():
+                return col
+        return theme.get_panel_bg()
+
+    def _resolve_colors(self, enabled: bool, dark: bool) -> tuple[Optional[wx.Colour], Optional[wx.Colour], wx.Colour]:
+        """Return ``(fill_colour, border_colour, text_colour)`` for current state."""
+        hovered = enabled and self._hovered
+        pressed = enabled and self._pressed and self._hovered
+
+        if self._variant == "ghost":
+            text_col = (
+                (wx.Colour(236, 236, 236) if dark else theme.get_text_colour())
+                if enabled
+                else (wx.Colour(120, 120, 120) if dark else wx.Colour(150, 150, 150))
+            )
+            if pressed:
+                fill = wx.Colour(255, 255, 255, 38) if dark else wx.Colour(0, 0, 0, 26)
+                border = wx.Colour(255, 255, 255, 50) if dark else wx.Colour(0, 0, 0, 40)
+                return fill, border, text_col
+            if hovered:
+                fill = wx.Colour(255, 255, 255, 24) if dark else wx.Colour(0, 0, 0, 14)
+                border = wx.Colour(255, 255, 255, 34) if dark else wx.Colour(0, 0, 0, 26)
+                return fill, border, text_col
+            return None, None, text_col
+
+        if self._variant == "primary" and enabled:
+            text_col = wx.Colour(255, 255, 255)
+            if dark:
+                if pressed:
+                    return wx.Colour(0, 101, 179), wx.Colour(255, 255, 255, 26), text_col
+                if hovered:
+                    return wx.Colour(25, 134, 218), wx.Colour(255, 255, 255, 50), text_col
+                return wx.Colour(0, 120, 212), wx.Colour(255, 255, 255, 36), text_col
+            else:
+                if pressed:
+                    return wx.Colour(0, 86, 161), wx.Colour(0, 0, 0, 32), text_col
+                if hovered:
+                    return wx.Colour(24, 117, 198), wx.Colour(0, 0, 0, 32), text_col
+                return wx.Colour(0, 103, 192), wx.Colour(0, 0, 0, 26), text_col
+
+        # Default (or disabled primary)
+        if not enabled:
+            if dark:
+                return wx.Colour(34, 34, 36), wx.Colour(255, 255, 255, 14), wx.Colour(118, 118, 118)
+            return wx.Colour(243, 243, 243), wx.Colour(0, 0, 0, 20), wx.Colour(152, 152, 152)
+
+        if dark:
+            text_col = wx.Colour(238, 238, 238)
+            if pressed:
+                return wx.Colour(37, 37, 40), wx.Colour(255, 255, 255, 22), text_col
+            if hovered:
+                return wx.Colour(56, 56, 60), wx.Colour(255, 255, 255, 46), text_col
+            return wx.Colour(45, 45, 48), wx.Colour(255, 255, 255, 28), text_col
+        else:
+            text_col = theme.get_text_colour()
+            if pressed:
+                return wx.Colour(232, 232, 232), wx.Colour(0, 0, 0, 44), text_col
+            if hovered:
+                return wx.Colour(243, 243, 243), wx.Colour(0, 0, 0, 52), text_col
+            return wx.Colour(252, 252, 252), wx.Colour(0, 0, 0, 38), text_col
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+
+        dark = theme.is_dark_mode()
+        enabled = _is_control_enabled(self)
+        if self._hovered and not self._pressed:
+            with contextlib.suppress(Exception):
+                if not self.GetScreenRect().Contains(wx.GetMousePosition()):
+                    self._hovered = False
+        bg = self._surface_bg()
+
+        dc.SetBackground(wx.Brush(bg))
+        dc.Clear()
+
+        fill, border, text_col = self._resolve_colors(enabled, dark)
+        show_focus = enabled and self.HasFocus()
+        if fill is not None or border is not None or show_focus:
+            gc = wx.GraphicsContext.Create(dc)
+            if gc is not None:
+                radius = float(dip(self, 5))
+                if fill is not None or border is not None:
+                    gc.SetBrush(gc.CreateBrush(wx.Brush(fill)) if fill is not None else wx.NullGraphicsBrush)
+                    gc.SetPen(gc.CreatePen(wx.Pen(border, 1)) if border is not None else wx.NullGraphicsPen)
+                    gc.DrawRoundedRectangle(0.5, 0.5, max(1.0, w - 1.0), max(1.0, h - 1.0), radius)
+                if show_focus:
+                    acc = theme.get_accent_colour()
+                    ring = wx.Colour(255, 255, 255, 210) if self._variant == "primary" else wx.Colour(acc.Red(), acc.Green(), acc.Blue(), 195)
+                    gc.SetBrush(wx.NullGraphicsBrush)
+                    gc.SetPen(gc.CreatePen(wx.Pen(ring, 1)))
+                    gc.DrawRoundedRectangle(1.5, 1.5, max(1.0, w - 3.0), max(1.0, h - 3.0), max(1.0, radius - 1.0))
+                del gc
+
+        normal, disabled = self._get_bitmaps()
+        bmp = normal if enabled else (disabled if disabled is not None else normal)
+        has_icon = bmp is not None and bmp.IsOk()
+        display_text = self._display_label()
+        has_text = bool(display_text)
+        press_dy = 1 if (enabled and self._pressed and self._hovered) else 0
+
+        bmp_w, bmp_h = _bitmap_logical_size(bmp) if (has_icon and bmp is not None) else (0, 0)
+        text_w, text_h = (0, 0)
+        if has_text:
+            dc.SetFont(self.GetFont())
+            text_w, text_h = dc.GetTextExtent(display_text)
+
+        if has_icon and has_text and bmp is not None:
+            gap = max(dip(self, 6), self._bitmap_margin_x + dip(self, 2))
+            if self._bitmap_pos in (wx.TOP, wx.BOTTOM):
+                v_gap = dip(self, 3)
+                total_h = bmp_h + v_gap + text_h
+                top = max(dip(self, 2), (h - total_h) // 2) + press_dy
+                dc.DrawBitmap(bmp, (w - bmp_w) // 2, top, True)
+                dc.SetTextForeground(text_col)
+                dc.DrawText(display_text, (w - text_w) // 2, top + bmp_h + v_gap)
+            elif self._center_content:
+                total_w = bmp_w + gap + text_w
+                start_x = max(dip(self, 8), (w - total_w) // 2)
+                dc.DrawBitmap(bmp, start_x, (h - bmp_h) // 2 + press_dy, True)
+                dc.SetTextForeground(text_col)
+                dc.DrawText(display_text, start_x + bmp_w + gap, (h - text_h) // 2 + press_dy)
+            else:
+                left_pad = max(dip(self, 8), self._bitmap_margin_x + dip(self, 4))
+                bx = left_pad
+                by = (h - bmp_h) // 2 + press_dy
+                dc.DrawBitmap(bmp, bx, by, True)
+                content_left = bx + bmp_w + gap
+                avail_w = max(text_w, w - content_left - dip(self, 6))
+                tx = content_left + max(0, (avail_w - text_w) // 2)
+                ty = (h - text_h) // 2 + press_dy
+                dc.SetTextForeground(text_col)
+                dc.DrawText(display_text, tx, ty)
+        elif has_icon and bmp is not None:
+            dc.DrawBitmap(bmp, (w - bmp_w) // 2, (h - bmp_h) // 2 + press_dy, True)
+        elif has_text:
+            dc.SetTextForeground(text_col)
+            dc.DrawText(display_text, (w - text_w) // 2, (h - text_h) // 2 + press_dy)
+
+
+# ============================================================================
+#                          Class ModernSurfaceFrame
+# ============================================================================
+class ModernSurfaceFrame(wx.Panel):
+    """Windows 11 Fluent-style rounded container that replaces harsh Win32 borders.
+
+    Wraps a borderless child (``wx.TextCtrl``, ``wx.ListCtrl``, etc.) inside a
+    ``5 DIP`` rounded surface with a low-contrast hairline border (and a subtle
+    Fluent accent focus underline/ring when ``field=True``).
+    """
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        *,
+        field: bool = False,
+        bg_colour: Optional[wx.Colour] = None,
+    ):
+        super().__init__(parent, id=wx.ID_ANY, style=wx.BORDER_NONE | wx.TAB_TRAVERSAL | wx.CLIP_CHILDREN)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._field = field
+        self._custom_bg = bg_colour
+        self._child: Optional[wx.Window] = None
+        self._focused = False
+
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_SIZE, self._on_size)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self._on_sys_colour_changed)
+
+    def _on_size(self, event: wx.SizeEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def _on_sys_colour_changed(self, event: wx.SysColourChangedEvent) -> None:
+        self._sync_child_bg()
+        self.Refresh()
+        event.Skip()
+
+    def _surface_fill(self) -> wx.Colour:
+        if self._custom_bg is not None and self._custom_bg.IsOk():
+            return self._custom_bg
+        dark = theme.is_dark_mode()
+        if self._field:
+            if not _is_control_enabled(self):
+                return wx.Colour(28, 28, 30) if dark else wx.Colour(244, 244, 244)
+            return wx.Colour(43, 43, 43) if dark else wx.Colour(255, 255, 255)
+        return theme.get_window_bg()
+
+    def _sync_child_bg(self) -> None:
+        if self._child is None:
+            return
+        if self._field:
+            fill = self._surface_fill()
+            self._child.SetBackgroundColour(fill)
+            self._child.SetForegroundColour(theme.get_text_colour())
+
+    def set_child(self, child: wx.Window) -> wx.Window:
+        """Attach ``child`` inside the rounded surface and bind focus tracking."""
+        self._child = child
+        self._sync_child_bg()
+        sizer = wx.BoxSizer(wx.HORIZONTAL)
+        if self._field:
+            pad_x = dip(self, 7)
+            pad_y = dip(self, 4)
+            v_wrap = wx.BoxSizer(wx.VERTICAL)
+            v_wrap.AddStretchSpacer(1)
+            v_wrap.Add(child, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, pad_x)
+            v_wrap.AddStretchSpacer(1)
+            sizer.Add(v_wrap, 1, wx.EXPAND | wx.TOP | wx.BOTTOM, pad_y)
+            self.SetMinSize(wx.Size(dip(self, 80), dip(self, 26)))
+        else:
+            pad = dip(self, 3)
+            sizer.Add(child, 1, wx.EXPAND | wx.ALL, pad)
+        self.SetSizer(sizer)
+        child.Bind(wx.EVT_SET_FOCUS, self._on_child_focus)
+        child.Bind(wx.EVT_KILL_FOCUS, self._on_child_blur)
+        return child
+
+    def _on_child_focus(self, event: wx.FocusEvent) -> None:
+        self._focused = True
+        self.Refresh()
+        event.Skip()
+
+    def _on_child_blur(self, event: wx.FocusEvent) -> None:
+        self._focused = False
+        self.Refresh()
+        event.Skip()
+
+    def Enable(self, enable: bool = True) -> bool:
+        res = super().Enable(bool(enable))
+        self._sync_child_bg()
+        self.Refresh()
+        if self._child is not None:
+            self._child.Refresh()
+        return res
+
+    def Disable(self) -> bool:
+        return self.Enable(False)
+
+    def _parent_bg(self) -> wx.Colour:
+        parent = self.GetParent()
+        if parent is not None:
+            col = parent.GetBackgroundColour()
+            if col.IsOk():
+                return col
+        return theme.get_panel_bg()
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+        dark = theme.is_dark_mode()
+        dc.SetBackground(wx.Brush(self._parent_bg()))
+        dc.Clear()
+
+        enabled = _is_control_enabled(self)
+        fill = self._surface_fill()
+        if not enabled:
+            border = wx.Colour(255, 255, 255, 14) if dark else wx.Colour(0, 0, 0, 20)
+        elif self._field and self._focused:
+            acc = theme.get_accent_colour()
+            border = wx.Colour(acc.Red(), acc.Green(), acc.Blue(), 190)
+        else:
+            border = wx.Colour(255, 255, 255, 28) if dark else wx.Colour(0, 0, 0, 38)
+
+        gc = wx.GraphicsContext.Create(dc)
+        if gc is not None:
+            radius = float(dip(self, 5))
+            gc.SetBrush(gc.CreateBrush(wx.Brush(fill)))
+            gc.SetPen(gc.CreatePen(wx.Pen(border, 1)))
+            gc.DrawRoundedRectangle(0.5, 0.5, max(1.0, w - 1.0), max(1.0, h - 1.0), radius)
+            if self._field and self._focused and enabled:
+                acc = theme.get_accent_colour()
+                inset = max(2.0, radius * 0.65)
+                if w > 2 * inset:
+                    gc.SetPen(gc.CreatePen(wx.Pen(acc, 2)))
+                    gc.StrokeLine(inset, h - 1.0, w - inset, h - 1.0)
+            del gc
+
+
+# ============================================================================
+#                            Class ModernDivider
+# ============================================================================
+class ModernDivider(wx.Window):
+    """Subtle 1px hairline divider replacing harsh etched Win32 ``wx.StaticLine``."""
+
+    def __init__(self, parent: wx.Window, orient: int = wx.LI_HORIZONTAL):
+        super().__init__(parent, id=wx.ID_ANY, style=wx.BORDER_NONE)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._is_vertical = bool(orient & wx.LI_VERTICAL)
+        thickness = max(1, dip(self, 1))
+        if self._is_vertical:
+            self.SetMinSize(wx.Size(thickness, -1))
+        else:
+            self.SetMinSize(wx.Size(-1, thickness))
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_SIZE, self._on_size)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self._on_sys_colour_changed)
+
+    def AcceptsFocus(self) -> bool:
+        return False
+
+    def _on_size(self, event: wx.SizeEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def _on_sys_colour_changed(self, event: wx.SysColourChangedEvent) -> None:
+        self.Refresh()
+        event.Skip()
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+        parent = self.GetParent()
+        bg = parent.GetBackgroundColour() if parent is not None and parent.GetBackgroundColour().IsOk() else theme.get_panel_bg()
+        dc.SetBackground(wx.Brush(bg))
+        dc.Clear()
+
+        line_col = wx.Colour(255, 255, 255, 26) if theme.is_dark_mode() else wx.Colour(0, 0, 0, 26)
+        gc = wx.GraphicsContext.Create(dc)
+        if gc is not None:
+            gc.SetPen(gc.CreatePen(wx.Pen(line_col, 1)))
+            if self._is_vertical:
+                x = w / 2.0
+                gc.StrokeLine(x, 0.0, x, float(h))
+            else:
+                y = h / 2.0
+                gc.StrokeLine(0.0, y, float(w), y)
+            del gc
+
+
+# ============================================================================
+#                            Class ModernTextCtrl
+# ============================================================================
+class ModernTextCtrl(ModernSurfaceFrame):
+    """Windows Fluent rounded single-line text input, drop-in compatible with ``wx.TextCtrl``."""
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        id: int = wx.ID_ANY,
+        value: str = "",
+        pos: wx.Point = wx.DefaultPosition,
+        size: wx.Size = wx.DefaultSize,
+        style: int = 0,
+    ):
+        super().__init__(parent, field=True)
+        inner_style = (style & ~wx.BORDER_MASK) | wx.BORDER_NONE
+        self._text = wx.TextCtrl(self, id=wx.ID_ANY, value=value or "", style=inner_style)
+        self._text.SetMinSize(wx.Size(dip(self, 24), -1))
+        self.set_child(self._text)
+        min_w = size.width if (isinstance(size, wx.Size) and size.width > 0) else dip(self, 60)
+        min_h = size.height if (isinstance(size, wx.Size) and size.height > 0) else dip(self, 26)
+        self.SetMinSize(wx.Size(min_w, min_h))
+
+        self._text.Bind(wx.EVT_TEXT, self._forward_text)
+        if inner_style & wx.TE_PROCESS_ENTER:
+            self._text.Bind(wx.EVT_TEXT_ENTER, self._forward_enter)
+
+    def _forward_text(self, event: wx.CommandEvent) -> None:
+        evt = wx.CommandEvent(wx.wxEVT_TEXT, self.GetId())
+        evt.SetEventObject(self)
+        evt.SetString(self._text.GetValue())
+        self.ProcessWindowEvent(evt)
+        event.Skip()
+
+    def _forward_enter(self, event: wx.CommandEvent) -> None:
+        evt = wx.CommandEvent(wx.wxEVT_TEXT_ENTER, self.GetId())
+        evt.SetEventObject(self)
+        evt.SetString(self._text.GetValue())
+        self.ProcessWindowEvent(evt)
+        event.Skip()
+
+    def SetMinSize(self, size: wx.Size) -> None:
+        w = size.width if isinstance(size, wx.Size) else int(size[0])
+        h = size.height if isinstance(size, wx.Size) else int(size[1])
+        if h <= 0:
+            h = dip(self, 26)
+        super().SetMinSize(wx.Size(w, h))
+
+    def GetValue(self) -> str:
+        return self._text.GetValue()
+
+    def SetValue(self, value: str) -> None:
+        self._text.SetValue(value or "")
+
+    def ChangeValue(self, value: str) -> None:
+        self._text.ChangeValue(value or "")
+
+    def Clear(self) -> None:
+        self._text.Clear()
+
+    def IsEmpty(self) -> bool:
+        return self._text.IsEmpty()
+
+    def SetHint(self, hint: str) -> bool:
+        return self._text.SetHint(hint)
+
+    def SetToolTip(self, tip) -> None:
+        super().SetToolTip(tip)
+        self._text.SetToolTip(tip)
+
+    def SetFont(self, font: wx.Font) -> bool:
+        super().SetFont(font)
+        return self._text.SetFont(font)
+
+    def SetInsertionPointEnd(self) -> None:
+        self._text.SetInsertionPointEnd()
+
+    def SelectAll(self) -> None:
+        self._text.SelectAll()
+
+    def SetSelection(self, from_: int, to_: int) -> None:
+        self._text.SetSelection(from_, to_)
+
+    def SetFocus(self) -> None:
+        self._text.SetFocus()
+
+    def GetTextCtrl(self) -> wx.TextCtrl:
+        return self._text
+
+
+# ============================================================================
+#                      Class _SearchIconWidget
+# ============================================================================
+class _SearchIconWidget(wx.Window):
+    """Crisp anti-aliased magnifying glass or clear-X glyph inside ``ModernSearchCtrl``."""
+
+    def __init__(self, parent: "ModernSearchCtrl", kind: str, on_click):
+        super().__init__(parent, id=wx.ID_ANY, style=wx.BORDER_NONE)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._owner = parent
+        self._kind = kind  # "search" or "clear"
+        self._on_click = on_click
+        self._hovered = False
+        sz = dip(self, 20)
+        self.SetMinSize(wx.Size(sz, sz))
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+        self.Bind(wx.EVT_ENTER_WINDOW, self._on_enter)
+        self.Bind(wx.EVT_LEAVE_WINDOW, self._on_leave)
+        self.Bind(wx.EVT_LEFT_UP, self._on_left_up)
+
+    def AcceptsFocus(self) -> bool:
+        return False
+
+    def _on_enter(self, event: wx.MouseEvent) -> None:
+        if self._kind == "clear" and self.IsEnabled():
+            self._hovered = True
+            self.Refresh()
+        event.Skip()
+
+    def _on_leave(self, event: wx.MouseEvent) -> None:
+        if self._hovered:
+            self._hovered = False
+            self.Refresh()
+        event.Skip()
+
+    def _on_left_up(self, _event: wx.MouseEvent) -> None:
+        if self.IsEnabled() and callable(self._on_click):
+            self._on_click()
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.AutoBufferedPaintDC(self)
+        w, h = self.GetClientSize()
+        if w <= 0 or h <= 0:
+            return
+        bg = self._owner._surface_fill()
+        dc.SetBackground(wx.Brush(bg))
+        dc.Clear()
+
+        dark = theme.is_dark_mode()
+        gc = wx.GraphicsContext.Create(dc)
+        if gc is None:
+            return
+        cx, cy = w / 2.0, h / 2.0
+        if self._kind == "search":
+            col = wx.Colour(165, 165, 165) if dark else wx.Colour(110, 110, 110)
+            r = float(dip(self, 4))
+            gc.SetPen(gc.CreatePen(wx.Pen(col, max(1, dip(self, 1)))))
+            gc.SetBrush(wx.NullGraphicsBrush)
+            gc.DrawEllipse(cx - r - 1.0, cy - r - 1.0, r * 2.0, r * 2.0)
+            handle = float(dip(self, 3))
+            gc.StrokeLine(cx + r * 0.55, cy + r * 0.55, cx + r * 0.55 + handle, cy + r * 0.55 + handle)
+        else:
+            if self._hovered:
+                pill = wx.Colour(255, 255, 255, 28) if dark else wx.Colour(0, 0, 0, 18)
+                pr = float(dip(self, 8))
+                gc.SetBrush(gc.CreateBrush(wx.Brush(pill)))
+                gc.SetPen(wx.NullGraphicsPen)
+                gc.DrawEllipse(cx - pr, cy - pr, pr * 2.0, pr * 2.0)
+            col = (
+                (wx.Colour(220, 220, 220) if self._hovered else wx.Colour(150, 150, 150))
+                if dark
+                else (wx.Colour(60, 60, 60) if self._hovered else wx.Colour(120, 120, 120))
+            )
+            arm = float(dip(self, 3))
+            gc.SetPen(gc.CreatePen(wx.Pen(col, max(1, dip(self, 1)))))
+            gc.StrokeLine(cx - arm, cy - arm, cx + arm, cy + arm)
+            gc.StrokeLine(cx + arm, cy - arm, cx - arm, cy + arm)
+        del gc
+
+
+# ============================================================================
+#                           Class ModernSearchCtrl
+# ============================================================================
+class ModernSearchCtrl(ModernSurfaceFrame):
+    """Windows Fluent rounded search/input box, drop-in compatible with ``wx.SearchCtrl``."""
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        id: int = wx.ID_ANY,
+        value: str = "",
+        pos: wx.Point = wx.DefaultPosition,
+        size: wx.Size = wx.DefaultSize,
+        style: int = 0,
+    ):
+        super().__init__(parent, field=True)
+        self._show_search = True
+        self._show_cancel = False
+
+        inner_style = wx.BORDER_NONE | wx.TE_PROCESS_ENTER
+        self._search_glyph = _SearchIconWidget(self, "search", self._on_search_clicked)
+        self._text = wx.TextCtrl(self, id=wx.ID_ANY, value=value or "", style=inner_style)
+        self._text.SetMinSize(wx.Size(dip(self, 40), -1))
+        self._clear_glyph = _SearchIconWidget(self, "clear", self._on_clear_clicked)
+        self._clear_glyph.Hide()
+
+        self._child = self._text
+        self._sync_child_bg()
+
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        pad_x = dip(self, 6)
+        pad_y = dip(self, 3)
+        row.Add(self._search_glyph, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, dip(self, 4))
+        text_wrap = wx.BoxSizer(wx.VERTICAL)
+        text_wrap.AddStretchSpacer(1)
+        text_wrap.Add(self._text, 0, wx.EXPAND)
+        text_wrap.AddStretchSpacer(1)
+        row.Add(text_wrap, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP | wx.BOTTOM, pad_y)
+        row.Add(self._clear_glyph, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, dip(self, 4))
+        outer = wx.BoxSizer(wx.HORIZONTAL)
+        outer.Add(row, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, max(1, pad_x // 3))
+        self.SetSizer(outer)
+
+        min_w = size.width if (isinstance(size, wx.Size) and size.width > 0) else dip(self, 120)
+        min_h = size.height if (isinstance(size, wx.Size) and size.height > 0) else dip(self, 26)
+        self.SetMinSize(wx.Size(min_w, min_h))
+
+        self._text.Bind(wx.EVT_SET_FOCUS, self._on_child_focus)
+        self._text.Bind(wx.EVT_KILL_FOCUS, self._on_child_blur)
+        self._text.Bind(wx.EVT_TEXT, self._on_text)
+        self._text.Bind(wx.EVT_TEXT_ENTER, self._on_enter)
+        self._update_clear_visibility()
+
+    def _update_clear_visibility(self) -> None:
+        want = self._show_cancel and bool(self._text.GetValue())
+        if self._clear_glyph.IsShown() != want:
+            self._clear_glyph.Show(want)
+            self.Layout()
+            self.Refresh()
+
+    def _on_text(self, event: wx.CommandEvent) -> None:
+        self._update_clear_visibility()
+        evt = wx.CommandEvent(wx.wxEVT_TEXT, self.GetId())
+        evt.SetEventObject(self)
+        evt.SetString(self._text.GetValue())
+        self.ProcessWindowEvent(evt)
+        event.Skip()
+
+    def _on_enter(self, _event: wx.CommandEvent) -> None:
+        val = self._text.GetValue()
+        enter_evt = wx.CommandEvent(wx.wxEVT_TEXT_ENTER, self.GetId())
+        enter_evt.SetEventObject(self)
+        enter_evt.SetString(val)
+        self.ProcessWindowEvent(enter_evt)
+        search_evt = wx.CommandEvent(wx.wxEVT_SEARCH, self.GetId())
+        search_evt.SetEventObject(self)
+        search_evt.SetString(val)
+        self.ProcessWindowEvent(search_evt)
+
+    def _on_search_clicked(self) -> None:
+        search_evt = wx.CommandEvent(wx.wxEVT_SEARCH, self.GetId())
+        search_evt.SetEventObject(self)
+        search_evt.SetString(self._text.GetValue())
+        self.ProcessWindowEvent(search_evt)
+
+    def _on_clear_clicked(self) -> None:
+        self._text.SetValue("")
+        self._text.SetFocus()
+        cancel_evt = wx.CommandEvent(wx.wxEVT_SEARCHCTRL_CANCEL_BTN, self.GetId())
+        cancel_evt.SetEventObject(self)
+        cancel_evt.SetString("")
+        self.ProcessWindowEvent(cancel_evt)
+
+    def SetMinSize(self, size: wx.Size) -> None:
+        w = size.width if isinstance(size, wx.Size) else int(size[0])
+        h = size.height if isinstance(size, wx.Size) else int(size[1])
+        if h <= 0:
+            h = dip(self, 26)
+        super().SetMinSize(wx.Size(w, h))
+
+    def ShowSearchButton(self, show: bool = True) -> None:
+        self._show_search = bool(show)
+        self._search_glyph.Show(self._show_search)
+        self.Layout()
+        self.Refresh()
+
+    def ShowCancelButton(self, show: bool = True) -> None:
+        self._show_cancel = bool(show)
+        self._update_clear_visibility()
+
+    def SetDescriptiveText(self, text: str) -> None:
+        self._text.SetHint(text or "")
+
+    def SetHint(self, hint: str) -> bool:
+        return self._text.SetHint(hint or "")
+
+    def GetValue(self) -> str:
+        return self._text.GetValue()
+
+    def SetValue(self, value: str) -> None:
+        self._text.SetValue(value or "")
+        self._update_clear_visibility()
+
+    def ChangeValue(self, value: str) -> None:
+        self._text.ChangeValue(value or "")
+        self._update_clear_visibility()
+
+    def Clear(self) -> None:
+        self._text.Clear()
+        self._update_clear_visibility()
+
+    def IsEmpty(self) -> bool:
+        return self._text.IsEmpty()
+
+    def SetToolTip(self, tip) -> None:
+        super().SetToolTip(tip)
+        self._text.SetToolTip(tip)
+
+    def SetFont(self, font: wx.Font) -> bool:
+        super().SetFont(font)
+        return self._text.SetFont(font)
+
+    def SetSelection(self, from_: int, to_: int) -> None:
+        self._text.SetSelection(from_, to_)
+
+    def SetFocus(self) -> None:
+        self._text.SetFocus()
+
+    def Enable(self, enable: bool = True) -> bool:
+        res = super().Enable(enable)
+        self._search_glyph.Refresh()
+        self._clear_glyph.Refresh()
+        return res
+
+
+# ============================================================================
+#                            Class ModernRadioBox
+# ============================================================================
+class ModernRadioBox(ModernSurfaceFrame):
+    """Windows Fluent rounded radio group replacing sharp white-bordered ``wx.RadioBox``."""
+
+    def __init__(
+        self,
+        parent: wx.Window,
+        choices: list[str],
+        style: int = wx.RA_VERTICAL,
+    ):
+        dark = theme.is_dark_mode()
+        card_bg = wx.Colour(34, 34, 36) if dark else wx.Colour(246, 246, 246)
+        super().__init__(parent, field=False, bg_colour=card_bg)
+        self.SetBackgroundColour(card_bg)
+        self._choices = list(choices)
+        self._radios: list[wx.RadioButton] = []
+        self._selection = 0 if self._choices else wx.NOT_FOUND
+
+        orient = wx.HORIZONTAL if (style & wx.RA_HORIZONTAL) else wx.VERTICAL
+        inner = wx.BoxSizer(orient)
+        gap = dip(self, 3)
+        for idx, text in enumerate(self._choices):
+            rb_style = wx.RB_GROUP if idx == 0 else 0
+            rb = wx.RadioButton(self, wx.ID_ANY, text, style=rb_style)
+            rb.SetBackgroundColour(card_bg)
+            if idx == 0:
+                rb.SetValue(True)
+            rb.Bind(wx.EVT_RADIOBUTTON, lambda evt, i=idx: self._on_radio_selected(i))
+            self._radios.append(rb)
+            inner.Add(rb, 0, wx.ALL, gap)
+
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(inner, 1, wx.EXPAND | wx.ALL, dip(self, 5))
+        self.SetSizer(outer)
+
+    def _on_radio_selected(self, idx: int) -> None:
+        self._selection = idx
+        evt = wx.CommandEvent(wx.wxEVT_RADIOBOX, self.GetId())
+        evt.SetEventObject(self)
+        evt.SetInt(idx)
+        if 0 <= idx < len(self._choices):
+            evt.SetString(self._choices[idx])
+        self.ProcessWindowEvent(evt)
+
+    def GetSelection(self) -> int:
+        return self._selection
+
+    def SetSelection(self, n: int) -> None:
+        if 0 <= n < len(self._radios):
+            self._selection = n
+            self._radios[n].SetValue(True)
+
+    @property
+    def Selection(self) -> int:
+        return self.GetSelection()
+
+    @Selection.setter
+    def Selection(self, value: int) -> None:
+        self.SetSelection(value)
+
+    def GetStringSelection(self) -> str:
+        if 0 <= self._selection < len(self._choices):
+            return self._choices[self._selection]
+        return ""
+
+    @property
+    def StringSelection(self) -> str:
+        return self.GetStringSelection()
+
+    def GetString(self, n: int) -> str:
+        return self._choices[n]
+
+    def GetCount(self) -> int:
+        return len(self._choices)
+
+    def Enable(self, enable: bool = True) -> bool:
+        res = super().Enable(enable)
+        for rb in self._radios:
+            rb.Enable(enable)
+        return res
+
+
+# ---------------------------------------
+# Function make_radio_box
+# ---------------------------------------
+def make_radio_box(
+    parent: wx.Window,
+    choices: list[str],
+    style: int = wx.RA_VERTICAL,
+) -> Union[ModernRadioBox, wx.RadioBox]:
+    """Create a ``ModernRadioBox`` on Windows, or native ``wx.RadioBox`` elsewhere."""
+    if use_modern_buttons():
+        return ModernRadioBox(parent, choices=choices, style=style)
+    return wx.RadioBox(parent, choices=choices, style=style)
+
+
+# ---------------------------------------
+# Function show_confirm_dialog
+# ---------------------------------------
+def show_confirm_dialog(
+    parent: Optional[wx.Window],
+    title: str,
+    message: str,
+    yes_label: str = "OK",
+    no_label: str = "Cancel",
+    icon_art: str = wx.ART_INFORMATION,
+) -> int:
+    """Show a modern themed confirmation dialog on Windows, or native ``wx.MessageDialog`` elsewhere.
+
+    Returns ``wx.ID_YES`` when the primary action is chosen, ``wx.ID_NO`` otherwise.
+    """
+    if not use_modern_buttons():
+        dlg = wx.MessageDialog(parent, message, title, wx.YES_NO | wx.YES_DEFAULT | wx.ICON_INFORMATION)
+        with contextlib.suppress(Exception):
+            dlg.SetYesNoLabels(yes_label, no_label)
+        try:
+            return dlg.ShowModal()
+        finally:
+            dlg.Destroy()
+
+    dlg = wx.Dialog(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE)
+    pad = dip(dlg, 16)
+    root = wx.BoxSizer(wx.VERTICAL)
+
+    body = wx.BoxSizer(wx.HORIZONTAL)
+    icon_bundle = wx.ArtProvider.GetBitmapBundle(icon_art, wx.ART_MESSAGE_BOX, wx.Size(32, 32))
+    if icon_bundle.IsOk():
+        icon_bmp = wx.StaticBitmap(dlg, bitmap=icon_bundle)
+        body.Add(icon_bmp, 0, wx.RIGHT | wx.ALIGN_TOP, dip(dlg, 14))
+
+    msg_text = wx.StaticText(dlg, label=message)
+    msg_text.Wrap(dip(dlg, 380))
+    body.Add(msg_text, 1, wx.ALIGN_CENTER_VERTICAL)
+    root.Add(body, 1, wx.EXPAND | wx.ALL, pad)
+
+    root.Add(make_divider(dlg, wx.LI_HORIZONTAL), 0, wx.EXPAND)
+
+    btn_row = wx.BoxSizer(wx.HORIZONTAL)
+    btn_row.AddStretchSpacer()
+    yes_btn = make_button(dlg, wx.ID_YES, yes_label, size=dip_size(dlg, 108, 30), variant="primary")
+    no_btn = make_button(dlg, wx.ID_NO, no_label, size=dip_size(dlg, 92, 30))
+    yes_btn.Bind(wx.EVT_BUTTON, lambda _e: dlg.EndModal(wx.ID_YES))
+    no_btn.Bind(wx.EVT_BUTTON, lambda _e: dlg.EndModal(wx.ID_NO))
+    btn_row.Add(yes_btn, 0, wx.RIGHT, dip(dlg, 8))
+    btn_row.Add(no_btn, 0)
+    root.Add(btn_row, 0, wx.EXPAND | wx.ALL, dip(dlg, 12))
+
+    dlg.Bind(wx.EVT_CHAR_HOOK, lambda e: dlg.EndModal(wx.ID_NO) if e.GetKeyCode() == wx.WXK_ESCAPE else (dlg.EndModal(wx.ID_YES) if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) else e.Skip()))
+    dlg.SetSizerAndFit(root)
+    dlg.CentreOnParent() if parent is not None else dlg.Centre()
+    dlg.Bind(wx.EVT_SHOW, lambda e: (wx.CallAfter(hide_focus_cues, dlg) if e.IsShown() else None, e.Skip()))
+    try:
+        return dlg.ShowModal()
+    finally:
+        dlg.Destroy()
 
 
 # ---------------------------------------
@@ -744,6 +2213,11 @@ def _persist_config(cfg):
     if cfg is None:
         return
     with contextlib.suppress(Exception):
+        app = wx.GetApp()
+        top = app.GetTopWindow() if app is not None else None
+        if top is not None and getattr(top, "_pf_restart_pending", False):
+            return
+    with contextlib.suppress(Exception):
         import runtime
         cfg_path = runtime.get_config_file_path()
         if cfg_path:
@@ -889,7 +2363,7 @@ def attach_window_geometry(
         if not state["dirty"] or not state["last"]:
             return
         live_cfg = _get_live_config(window)
-        if live_cfg is None:
+        if live_cfg is None or isinstance(live_cfg, dict):
             return
         if not isinstance(getattr(live_cfg, "window_geometry", None), dict):
             live_cfg.window_geometry = {}
@@ -905,8 +2379,19 @@ def attach_window_geometry(
         _record(force=False)
         event.Skip()
 
+    _focus_cleared = {"done": False}
+
+    def _on_activate(event):
+        if event.GetActive() and not _focus_cleared["done"]:
+            _focus_cleared["done"] = True
+            wx.CallAfter(hide_focus_cues, window)
+        event.Skip()
+
     def _on_show(event):
         if event.IsShown():
+            _focus_cleared["done"] = False
+            hide_focus_cues(window)
+            wx.CallAfter(hide_focus_cues, window)
             _record(force=True)
         else:
             _flush()
@@ -921,9 +2406,16 @@ def attach_window_geometry(
             _flush()
         event.Skip()
 
+    def _on_init_dialog(event):
+        wx.CallAfter(hide_focus_cues, window)
+        event.Skip()
+
     window.Bind(wx.EVT_MOVE, _on_move_or_size)
     window.Bind(wx.EVT_SIZE, _on_move_or_size)
+    window.Bind(wx.EVT_ACTIVATE, _on_activate)
     window.Bind(wx.EVT_SHOW, _on_show)
+    if isinstance(window, wx.Dialog):
+        window.Bind(wx.EVT_INIT_DIALOG, _on_init_dialog)
     window.Bind(wx.EVT_CLOSE, _on_close)
     window.Bind(wx.EVT_WINDOW_DESTROY, _on_destroy)
 
@@ -1147,4 +2639,261 @@ def get_list_header_font(window=None, bold=True):
     if bold:
         font.MakeBold()
     return font
+
+# ---------------------------------------
+# Function _make_disabled_toolbar_bitmap
+# ---------------------------------------
+def _make_disabled_toolbar_bitmap(bmp: wx.Bitmap) -> wx.Bitmap:
+    """Create a softly desaturated, translucent disabled icon for both light and dark themes.
+
+    Standard ``wx.Bitmap.ConvertToDisabled()`` turns dark-mode icons into bright
+    washed-out gray boxes. Softly desaturating and reducing alpha makes disabled
+    tools recede cleanly against both light and dark toolbar surfaces.
+    """
+    if not bmp.IsOk():
+        return bmp
+    try:
+        img = bmp.ConvertToImage()
+        if not img.IsOk():
+            return bmp.ConvertToDisabled()
+        if not img.HasAlpha():
+            img.InitAlpha()
+        rgb = bytes(img.GetData())
+        alpha = bytes(img.GetAlpha())
+        out_rgb = bytearray(len(rgb))
+        for i in range(0, len(rgb), 3):
+            r = rgb[i]
+            g = rgb[i + 1]
+            b = rgb[i + 2]
+            lum = (77 * r + 150 * g + 29 * b) >> 8
+            # 65% grayscale + 35% original hue keeps icons recognizable while clearly muted
+            out_rgb[i] = (65 * lum + 35 * r) // 100
+            out_rgb[i + 1] = (65 * lum + 35 * g) // 100
+            out_rgb[i + 2] = (65 * lum + 35 * b) // 100
+        out_alpha = bytes((a * 38) // 100 for a in alpha)
+        img.SetData(bytes(out_rgb))
+        img.SetAlpha(out_alpha)
+        disabled_bmp = wx.Bitmap(img)
+        if disabled_bmp.IsOk():
+            scale = bmp.GetScaleFactor()
+            if scale and scale != 1.0:
+                set_scale = getattr(disabled_bmp, "SetScaleFactor", None)
+                if callable(set_scale):
+                    with contextlib.suppress(Exception):
+                        set_scale(scale)
+            return disabled_bmp
+    except Exception:
+        pass
+    return bmp.ConvertToDisabled()
+
+
+# ---------------------------------------
+# Function _resolve_toolbar_bitmap
+# ---------------------------------------
+def _resolve_toolbar_bitmap(
+    win: wx.Window,
+    source: Optional[Union[wx.Bitmap, wx.BitmapBundle]],
+) -> Optional[wx.Bitmap]:
+    """Resolve a ``wx.Bitmap`` or ``wx.BitmapBundle`` to a valid ``wx.Bitmap`` for ``win``."""
+    if source is None:
+        return None
+    if isinstance(source, wx.BitmapBundle):
+        if not source.IsOk():
+            return None
+        bmp = source.GetBitmapFor(win)
+        return bmp if bmp.IsOk() else None
+    if isinstance(source, wx.Bitmap):
+        return source if source.IsOk() else None
+    return None
+
+
+# ---------------------------------------
+# Function use_modern_buttons
+# ---------------------------------------
+def use_modern_buttons() -> bool:
+    """Return True on Windows where custom-drawn Fluent buttons replace legacy Win32 dark borders."""
+    return sys.platform == "win32"
+
+
+# ---------------------------------------
+# Function make_button
+# ---------------------------------------
+def make_button(
+    parent: wx.Window,
+    id: int = wx.ID_ANY,
+    label: str = "",
+    pos: wx.Point = wx.DefaultPosition,
+    size: wx.Size = wx.DefaultSize,
+    style: int = 0,
+    *,
+    bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None,
+    variant: str = "default",
+    center_content: bool = False,
+) -> Union[ModernButton, wx.Button]:
+    """Create a ``ModernButton`` on Windows, or a native ``wx.Button`` on macOS/Linux."""
+    if use_modern_buttons():
+        return ModernButton(
+            parent,
+            id=id,
+            label=label,
+            pos=pos,
+            size=size,
+            style=style,
+            bitmap=bitmap,
+            variant=variant,
+            center_content=center_content,
+        )
+    btn = wx.Button(parent, id=id, label=label, pos=pos, size=size, style=style)
+    if bitmap is not None:
+        is_ok = bitmap.IsOk() if isinstance(bitmap, (wx.Bitmap, wx.BitmapBundle)) else False
+        if is_ok:
+            btn.SetBitmap(bitmap)
+            btn.SetBitmapMargins(dip_size(btn, 4, 0))
+    return btn
+
+
+# ---------------------------------------
+# Function make_icon_button
+# ---------------------------------------
+def make_icon_button(
+    parent: wx.Window,
+    id: int = wx.ID_ANY,
+    bitmap: Optional[Union[wx.Bitmap, wx.BitmapBundle]] = None,
+    pos: wx.Point = wx.DefaultPosition,
+    size: wx.Size = wx.DefaultSize,
+    style: int = wx.BU_AUTODRAW,
+    *,
+    ghost: bool = True,
+) -> Union[ModernButton, wx.BitmapButton]:
+    """Create a ``ModernButton`` icon control on Windows, or native ``wx.BitmapButton`` elsewhere.
+
+    Pass ``ghost=False`` for toolbar/header icon actions that should show a subtle
+    button surface at rest rather than blending invisibly until hovered.
+    """
+    if use_modern_buttons():
+        return ModernButton(
+            parent,
+            id=id,
+            label="",
+            pos=pos,
+            size=size,
+            bitmap=bitmap,
+            variant="ghost" if ghost else "default",
+        )
+    bmp_arg: Any = bitmap if bitmap is not None else wx.NullBitmap
+    return wx.BitmapButton(parent, id=id, bitmap=bmp_arg, pos=pos, size=size, style=style)
+
+
+# ---------------------------------------
+# Function _is_control_enabled
+# ---------------------------------------
+def _is_control_enabled(win: wx.Window) -> bool:
+    """Return whether ``win`` should paint as enabled.
+
+    Checks ``IsThisEnabled()`` on ``win`` and non-top-level ancestor panels so
+    explicitly disabling a control or panel renders disabled, while a child
+    modal dialog temporarily disabling the top-level window does not paint
+    buttons/fields gray (matching native Win32 controls).
+    """
+    cur: Optional[wx.Window] = win
+    while cur is not None and not isinstance(cur, wx.TopLevelWindow):
+        if not cur.IsThisEnabled():
+            return False
+        cur = cur.GetParent()
+    return True
+
+
+# ---------------------------------------
+# Function _bitmap_logical_size
+# ---------------------------------------
+def _bitmap_logical_size(bmp: wx.Bitmap) -> tuple[int, int]:
+    """Return ``(width, height)`` in DC drawing coordinates (physical pixels on MSW, points on Retina)."""
+    if sys.platform == "win32":
+        return bmp.GetWidth(), bmp.GetHeight()
+    scale = bmp.GetScaleFactor()
+    if scale and scale > 1.0:
+        return max(1, round(bmp.GetWidth() / scale)), max(1, round(bmp.GetHeight() / scale))
+    return bmp.GetWidth(), bmp.GetHeight()
+
+
+# ---------------------------------------
+# Function hide_focus_cues
+# ---------------------------------------
+def hide_focus_cues(window: Optional[wx.Window]) -> None:
+    """Clear initial Win32 focus from checkboxes/radios when a dialog opens.
+
+    Uses standard Win32 ``WM_UPDATEUISTATE`` (``UIS_SET | UISF_HIDEFOCUS``) and,
+    when initial dialog activation focused a checkbox/radio, calls
+    ``SetFocus(NULL)`` so no control opens with a focus rectangle while leaving
+    the dialog active for mouse clicks, ``Tab``, and ``Esc``.
+    """
+    if sys.platform != "win32" or window is None:
+        return
+    with contextlib.suppress(Exception):
+        if not window:
+            return
+        user32 = ctypes.windll.user32
+        # WM_UPDATEUISTATE = 0x0128; MAKEWPARAM(UIS_SET=1, UISF_HIDEFOCUS=1) = 0x00010001
+        stack: list[wx.Window] = [window]
+        while stack:
+            cur = stack.pop()
+            hwnd = cur.GetHandle()
+            if hwnd:
+                user32.SendMessageW(ctypes.c_void_p(hwnd), 0x0128, 0x00010001, 0)
+            children = cur.GetChildren()
+            for idx in range(len(children)):
+                stack.append(children[idx])
+        focused = wx.Window.FindFocus()
+        if (
+            focused is not None
+            and isinstance(focused, (wx.CheckBox, wx.RadioButton))
+            and focused.GetTopLevelParent() is window
+        ):
+            user32.SetFocus(ctypes.c_void_p(0))
+        window.Refresh()
+
+
+# ---------------------------------------
+# Function make_divider
+# ---------------------------------------
+def make_divider(parent: wx.Window, orient: int = wx.LI_HORIZONTAL) -> Union[ModernDivider, wx.StaticLine]:
+    """Create a subtle ``ModernDivider`` on Windows, or native ``wx.StaticLine`` elsewhere."""
+    if use_modern_buttons():
+        return ModernDivider(parent, orient=orient)
+    return wx.StaticLine(parent, id=wx.ID_ANY, style=orient)
+
+
+# ---------------------------------------
+# Function make_text_ctrl
+# ---------------------------------------
+def make_text_ctrl(
+    parent: wx.Window,
+    id: int = wx.ID_ANY,
+    value: str = "",
+    pos: wx.Point = wx.DefaultPosition,
+    size: wx.Size = wx.DefaultSize,
+    style: int = 0,
+) -> Union[ModernTextCtrl, wx.TextCtrl]:
+    """Create a ``ModernTextCtrl`` on Windows, or native ``wx.TextCtrl`` elsewhere."""
+    if use_modern_buttons():
+        return ModernTextCtrl(parent, id=id, value=value, pos=pos, size=size, style=style)
+    return wx.TextCtrl(parent, id=id, value=value, pos=pos, size=size, style=style)
+
+
+# ---------------------------------------
+# Function make_search_ctrl
+# ---------------------------------------
+def make_search_ctrl(
+    parent: wx.Window,
+    id: int = wx.ID_ANY,
+    value: str = "",
+    pos: wx.Point = wx.DefaultPosition,
+    size: wx.Size = wx.DefaultSize,
+    style: int = 0,
+) -> Union[ModernSearchCtrl, wx.SearchCtrl]:
+    """Create a ``ModernSearchCtrl`` on Windows, or native ``wx.SearchCtrl`` elsewhere."""
+    if use_modern_buttons():
+        return ModernSearchCtrl(parent, id=id, value=value, pos=pos, size=size, style=style)
+    return wx.SearchCtrl(parent, id=id, value=value, pos=pos, size=size, style=style)
+
 

@@ -64,7 +64,8 @@ class KsuAssetSelectorDialog(wx.Dialog):
         filter_label = wx.StaticText(self, label=_("Filter:"))
         filter_sizer.Add(filter_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
 
-        self.filter_text = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        from ui_scaling import dip, attach_window_geometry, make_button, make_search_ctrl
+        self.filter_text = make_search_ctrl(self, style=wx.TE_PROCESS_ENTER)
         self.filter_text.SetDescriptiveText(_("Search assets..."))
         self.filter_text.ShowSearchButton(True)
         self.filter_text.ShowCancelButton(True)
@@ -78,7 +79,6 @@ class KsuAssetSelectorDialog(wx.Dialog):
         main_sizer.Add(filter_sizer, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
 
         # Asset list
-        from ui_scaling import dip, attach_window_geometry
         self.asset_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         self.asset_list.AppendColumn(_("Asset Name"), width=dip(self, 460))
         self.asset_list.AppendColumn(_("Version"), width=dip(self, 100))
@@ -101,16 +101,16 @@ class KsuAssetSelectorDialog(wx.Dialog):
             main_sizer.Add(self.suggested_text, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         # Buttons
-        button_sizer = wx.StdDialogButtonSizer()
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        button_sizer.AddStretchSpacer()
 
-        ok_button = wx.Button(self, wx.ID_OK, _("OK"))
+        ok_button = make_button(self, wx.ID_OK, _("OK"), variant="primary")
         ok_button.SetDefault()
-        button_sizer.AddButton(ok_button)
+        button_sizer.Add(ok_button, 0, wx.RIGHT, dip(self, 6))
 
-        cancel_button = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
-        button_sizer.AddButton(cancel_button)
+        cancel_button = make_button(self, wx.ID_CANCEL, _("Cancel"))
+        button_sizer.Add(cancel_button, 0)
 
-        button_sizer.Realize()
         main_sizer.Add(button_sizer, 0, wx.ALL | wx.EXPAND, 10)
 
         self.SetSizer(main_sizer)

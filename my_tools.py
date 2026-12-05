@@ -42,7 +42,7 @@ import images as images
 from runtime import *
 from i18n import _
 import theme
-from ui_scaling import dip, dip_size, attach_window_geometry, get_list_header_font
+from ui_scaling import dip, dip_size, attach_window_geometry, get_list_header_font, make_button, make_search_ctrl
 
 
 # ============================================================================
@@ -66,26 +66,26 @@ class MyToolsDialog(wx.Dialog):
 
         self.Refresh()
 
-        self.title_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.title_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.title_ctrl.SetMinSize(dip_size(self, 340, -1))
         self.title_ctrl.ShowCancelButton(True)
         self.title_ctrl.SetDescriptiveText(_("Title"))
         self.title_ctrl.ShowSearchButton(False)
         self.title_ctrl.SetToolTip(_("Title of the tool"))
 
-        self.command_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.command_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.command_ctrl.ShowCancelButton(True)
         self.command_ctrl.SetDescriptiveText(_("Command"))
         self.command_ctrl.ShowSearchButton(False)
         self.command_ctrl.SetToolTip(_("Command to run"))
 
-        self.args_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.args_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.args_ctrl.ShowCancelButton(True)
         self.args_ctrl.SetDescriptiveText(_("Arguments"))
         self.args_ctrl.ShowSearchButton(False)
         self.args_ctrl.SetToolTip(_("Arguments to pass to the command"))
 
-        self.directory_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.directory_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.directory_ctrl.ShowCancelButton(True)
         self.directory_ctrl.SetDescriptiveText(_("Directory"))
         self.directory_ctrl.ShowSearchButton(False)
@@ -103,31 +103,31 @@ class MyToolsDialog(wx.Dialog):
         self.enabled_checkbox = wx.CheckBox(self, label=_("Enabled"))
         self.enabled_checkbox.SetToolTip(_("Enable the tool"))
 
-        self.add_button = wx.Button(self, label=_("Add"))
+        self.add_button = make_button(self, label=_("Add"), variant="primary")
         self.add_button.SetToolTip(_("Add a new tool"))
         self.add_button.Disable()
 
-        self.add_separator = wx.Button(self, label=_("Add Separator"))
+        self.add_separator = make_button(self, label=_("Add Separator"))
         self.add_separator.SetToolTip(_("Add a separator"))
         self.add_separator.Disable()
 
-        self.remove_button = wx.Button(self, label=_("Remove"))
+        self.remove_button = make_button(self, label=_("Remove"))
         self.remove_button.SetToolTip(_("Remove the selected tool"))
         self.remove_button.Disable()
 
-        self.update_button = wx.Button(self, label=_("Update"))
+        self.update_button = make_button(self, label=_("Update"))
         self.update_button.SetToolTip(_("Update the selected tool"))
         self.update_button.Disable()
 
-        self.up_button = wx.Button(self, label=_("Up"))
+        self.up_button = make_button(self, label=_("Up"))
         self.up_button.SetToolTip(_("Move selected tool up"))
         self.up_button.Disable()
 
-        self.down_button = wx.Button(self, label=_("Down"))
+        self.down_button = make_button(self, label=_("Down"))
         self.down_button.SetToolTip(_("Move selected tool down"))
         self.down_button.Disable()
 
-        self.close_button = wx.Button(self, label=_("Close"))
+        self.close_button = make_button(self, label=_("Close"))
         self.close_button.SetToolTip(_("Close this dialog"))
 
         pad = dip(self, 8)

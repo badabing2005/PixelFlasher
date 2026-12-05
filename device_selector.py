@@ -80,7 +80,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         main_sizer.Add(message_label, 0, wx.ALL | wx.EXPAND, 10)
 
         # Sort arrow images
-        from ui_scaling import dip, create_scaled_image_list, fit_window_to_display
+        from ui_scaling import dip, create_scaled_image_list, fit_window_to_display, make_button
         self.il, [self.sm_up, self.sm_dn] = create_scaled_image_list(
             self, [images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
         )
@@ -136,16 +136,15 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         main_sizer.Add(self.device_list, 1, wx.ALL | wx.EXPAND, 10)
 
         # Buttons
-        button_sizer = wx.StdDialogButtonSizer()
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        ok_button = wx.Button(self, wx.ID_OK, _("OK"))
+        ok_button = make_button(self, wx.ID_OK, _("OK"), variant="primary")
         ok_button.SetDefault()
-        button_sizer.AddButton(ok_button)
+        button_sizer.Add(ok_button, 0, wx.RIGHT, dip(self, 6))
 
-        cancel_button = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
-        button_sizer.AddButton(cancel_button)
+        cancel_button = make_button(self, wx.ID_CANCEL, _("Cancel"))
+        button_sizer.Add(cancel_button, 0)
 
-        button_sizer.Realize()
         main_sizer.Add(button_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 10)
 
         self.SetSizer(main_sizer)

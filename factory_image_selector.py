@@ -37,7 +37,7 @@ import os
 from urllib.parse import urlparse
 
 import wx
-from ui_scaling import dip, attach_window_geometry
+from ui_scaling import dip, attach_window_geometry, make_button
 
 
 def show_factory_image_dialog(parent, title, instruction, root_label, nodes, size=(850, 620), download_button=False):
@@ -64,13 +64,13 @@ def show_factory_image_dialog(parent, title, instruction, root_label, nodes, siz
     tree_ctrl.Expand(root)
 
     button_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    ok_button = wx.Button(dialog, wx.ID_OK)
-    cancel_button = wx.Button(dialog, wx.ID_CANCEL)
+    ok_button = make_button(dialog, wx.ID_OK, variant="primary")
+    cancel_button = make_button(dialog, wx.ID_CANCEL)
     download_btn = None
     button_sizer.AddStretchSpacer()
     button_sizer.Add(ok_button, 0, wx.RIGHT, 5)
     if download_button:
-        download_btn = wx.Button(dialog, wx.ID_ANY, "Download")
+        download_btn = make_button(dialog, wx.ID_ANY, "Download")
         button_sizer.Add(download_btn, 0, wx.RIGHT, 5)
     button_sizer.Add(cancel_button, 0)
     ok_button.Enable(False)

@@ -51,6 +51,8 @@ from ui_scaling import (
     attach_window_geometry,
     get_title_font,
     get_list_header_font,
+    make_button,
+    make_divider,
 )
 
 
@@ -98,7 +100,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
         self.warning_label.SetForegroundColour(theme.get_error_colour())
 
         # static line
-        staticline = wx.StaticLine(self, wx.ID_ANY, wx.DefaultPosition, wx.DefaultSize, wx.LI_HORIZONTAL)
+        staticline = make_divider(self, wx.LI_HORIZONTAL)
 
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
@@ -120,16 +122,16 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
         if itemDataMap != -1:
             self.itemDataMap = itemDataMap
 
-        self.erase_button = wx.Button(self, wx.ID_ANY, u"Erase", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.erase_button = make_button(self, wx.ID_ANY, u"Erase", wx.DefaultPosition, wx.DefaultSize, 0)
         self.erase_button.SetToolTip(u"Erase checked partitions")
         self.erase_button.Enable(False)
 
-        self.dump_partition = wx.Button(self, wx.ID_ANY, u"Dump / Backup", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.dump_partition = make_button(self, wx.ID_ANY, u"Dump / Backup", wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
         self.dump_partition.SetToolTip(u"Dumps / Backups the checked partitions")
         self.dump_partition.Enable(False)
 
 
-        self.close_button = wx.Button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button = make_button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(u"Closes this dialog")
 
         pad = dip(self, 10)

@@ -45,7 +45,7 @@ import theme
 # ============================================================================
 #                               Class FileEditor
 # ============================================================================
-from ui_scaling import dip, attach_window_geometry, get_mono_font
+from ui_scaling import dip, attach_window_geometry, get_mono_font, make_button, make_divider
 
 
 class FileEditor(wx.Dialog):
@@ -82,10 +82,10 @@ class FileEditor(wx.Dialog):
         self.text_ctrl.SetMarginType(1, stc.STC_MARGIN_NUMBER)
         self.text_ctrl.SetMarginWidth(1, dip(self, 30))
 
-        self.open_folder = wx.Button(self, label=_("Open Folder"))
-        self.open_shell = wx.Button(self, label=_("Open Shell"))
-        self.save_button = wx.Button(self, label=_("Save and Continue"))
-        self.cancel_button = wx.Button(self, label=_("Cancel and Abort"))
+        self.open_folder = make_button(self, label=_("Open Folder"))
+        self.open_shell = make_button(self, label=_("Open Shell"))
+        self.save_button = make_button(self, label=_("Save and Continue"), variant="primary")
+        self.cancel_button = make_button(self, label=_("Cancel and Abort"))
         if sys.platform in ["win32", "darwin"]:
             self.open_folder.SetToolTip(_("Open Folder in working directory"))
             self.open_shell.SetToolTip(_("Open command shell in working directory"))
@@ -97,7 +97,7 @@ class FileEditor(wx.Dialog):
 
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.text_ctrl, proportion=1, flag=wx.EXPAND|wx.ALL, border=10)
-        sizer.Add(wx.StaticLine(self), proportion=0, flag=wx.EXPAND|wx.LEFT|wx.RIGHT, border=10)
+        sizer.Add(make_divider(self, wx.LI_HORIZONTAL), proportion=0, flag=wx.EXPAND|wx.LEFT|wx.RIGHT, border=10)
 
         button_sizer = wx.BoxSizer(wx.HORIZONTAL)
         button_sizer.Add((0, 0), 1, wx.EXPAND, 5)

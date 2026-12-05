@@ -37,6 +37,7 @@ import contextlib
 import json
 import os
 import sys
+import time
 
 from datetime import datetime
 from constants import *
@@ -215,9 +216,20 @@ class Config():
         print("Loading configuration File ...")
         try:
             if os.path.exists(file_path):
-                with open(file_path, 'r', encoding="ISO-8859-1", errors="replace") as f:
-                    data = json.load(f)
-                    conf.data = data
+                data = None
+                last_err = None
+                for attempt in range(4):
+                    try:
+                        with open(file_path, 'r', encoding="ISO-8859-1", errors="replace") as f:
+                            data = json.load(f)
+                        break
+                    except (PermissionError, OSError, json.JSONDecodeError) as exc:
+                        last_err = exc
+                        if attempt < 3:
+                            time.sleep(0.05)
+                if data is None:
+                    raise last_err if last_err is not None else ValueError("Unable to read configuration file")
+                conf.data = data
                 with contextlib.suppress(KeyError):
                     conf.first_run_date = data['first_run_date']
                 with contextlib.suppress(KeyError):
@@ -500,8 +512,17 @@ class Config():
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: encountered an exception during configuration file loading.")
             print(f"Exception: {e}")
-            print("Deleting the configuration file to recover ...")
-            os.remove(file_path)
+            try:
+                if os.path.exists(file_path):
+                    backup_path = f"{file_path}.bak"
+                    if os.path.getsize(file_path) > 0:
+                        os.replace(file_path, backup_path)
+                        print(f"Moved unreadable configuration file to {backup_path} to recover ...")
+                    else:
+                        os.remove(file_path)
+                        print("Removed empty configuration file to recover ...")
+            except Exception:
+                pass
         return conf
 
     def save(self, file_path):
@@ -596,6 +617,29 @@ class Config():
             'reboot_to_system_timeout': self.reboot_to_system_timeout,
             'auto_detect_devices': self.auto_detect_devices
         }
-        with open(file_path, 'w', encoding="ISO-8859-1", errors="replace", newline='\n') as f:
-            json.dump(data, f, indent=4)
-            f.close()
+        tmp_path = f"{file_path}.{os.getpid()}.tmp"
+        try:
+            with open(tmp_path, 'w', encoding="ISO-8859-1", errors="replace", newline='\n') as f:
+                json.dump(data, f, indent=4)
+                f.flush()
+                with contextlib.suppress(OSError):
+                    os.fsync(f.fileno())
+            replaced = False
+            for attempt in range(4):
+                try:
+                    os.replace(tmp_path, file_path)
+                    replaced = True
+                    break
+                except PermissionError:
+                    if attempt < 3:
+                        time.sleep(0.05)
+                    else:
+                        raise
+            if not replaced:
+                raise OSError("Failed to replace configuration file")
+        except Exception:
+            with contextlib.suppress(OSError):
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            with open(file_path, 'w', encoding="ISO-8859-1", errors="replace", newline='\n') as f:
+                json.dump(data, f, indent=4)

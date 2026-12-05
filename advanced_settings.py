@@ -42,7 +42,20 @@ from constants import *
 from config import DEFAULT_ROOTING_APP_PACKAGES
 from i18n import _
 import theme
-from ui_scaling import dip, dip_size, make_bitmap_bundle, attach_window_geometry
+from ui_scaling import (
+    dip,
+    dip_size,
+    make_bitmap_bundle,
+    attach_window_geometry,
+    use_modern_buttons,
+    ModernSurfaceFrame,
+    make_button,
+    make_icon_button,
+    make_divider,
+    make_text_ctrl,
+    make_search_ctrl,
+)
+from custom_controls import ResizableButtonFilePickerCtrl, NoScrollChoice
 
 
 # ============================================================================
@@ -66,8 +79,8 @@ class AdvancedSettings(wx.Dialog):
         top_sizer.Add(advanced_options_sizer, proportion=0, flag=wx.EXPAND, border=5)
 
         # static line
-        staticline = wx.StaticLine(parent=top_panel, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LI_HORIZONTAL)
-        top_sizer.Add(staticline, proportion=0, flag=wx.EXPAND, border=5)
+        staticline = make_divider(top_panel, wx.LI_HORIZONTAL)
+        top_sizer.Add(staticline, proportion=0, flag=wx.EXPAND | wx.TOP | wx.BOTTOM, border=dip(top_panel, 3))
 
         top_panel.SetSizer(top_sizer)
 
@@ -93,9 +106,9 @@ class AdvancedSettings(wx.Dialog):
         self.rooting_app_package_sizers = {}
         for package_key, package_label in self.rooting_app_package_names.items():
             label = wx.StaticText(parent=scrolled_panel, label=package_label)
-            package_control = wx.TextCtrl(parent=scrolled_panel, id=wx.ID_ANY, size=(-1, -1))
+            package_control = make_text_ctrl(parent=scrolled_panel, id=wx.ID_ANY, size=wx.Size(-1, -1))
             package_control.SetToolTip(_("Set the package name used to detect this rooting app."))
-            reset_button = wx.BitmapButton(parent=scrolled_panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.scan_24, 20), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
+            reset_button = make_icon_button(parent=scrolled_panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.scan_24, 20))
             reset_button.SetToolTip(_("Reset package name to default: %s") % DEFAULT_ROOTING_APP_PACKAGES[package_key])
             reset_button.Bind(wx.EVT_BUTTON, lambda event, key=package_key, control=package_control: control.SetValue(DEFAULT_ROOTING_APP_PACKAGES[key]))
             package_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
@@ -197,12 +210,12 @@ class AdvancedSettings(wx.Dialog):
         # Force codepage
         self.force_codepage_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Force codepage to"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.force_codepage_checkbox.SetToolTip(_("Uses specified code page instead of system code page"))
-        self.code_page = wx.TextCtrl(parent=scrolled_panel, id=wx.ID_ANY, size=(-1, -1))
+        self.code_page = make_text_ctrl(parent=scrolled_panel, id=wx.ID_ANY, size=wx.Size(-1, -1))
 
         # Reboot to system timeout
         self.reboot_to_system_timeout_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Reboot to system timeout (seconds)"))
         self.reboot_to_system_timeout_label.SetToolTip(_("Sets the timeout for rebooting to system"))
-        self.reboot_to_system_timeout = wx.SearchCtrl(scrolled_panel, style=wx.TE_LEFT)
+        self.reboot_to_system_timeout = make_search_ctrl(scrolled_panel, style=wx.TE_LEFT)
         self.reboot_to_system_timeout.ShowCancelButton(True)
         self.reboot_to_system_timeout.SetDescriptiveText(_("Example: 90"))
         self.reboot_to_system_timeout.ShowSearchButton(False)
@@ -210,7 +223,7 @@ class AdvancedSettings(wx.Dialog):
         # Delete Bundle libs
         self.delete_bundled_libs_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Delete bundled libs"))
         self.delete_bundled_libs_label.SetToolTip(_("The listed libraries would be deleted from the PF bundle to allow system defined ones to be used."))
-        self.delete_bundled_libs = wx.SearchCtrl(scrolled_panel, style=wx.TE_LEFT)
+        self.delete_bundled_libs = make_search_ctrl(scrolled_panel, style=wx.TE_LEFT)
         self.delete_bundled_libs.ShowCancelButton(True)
         self.delete_bundled_libs.SetDescriptiveText(_("Example: libreadline.so.8, libgdk*"))
         self.delete_bundled_libs.ShowSearchButton(False)
@@ -218,7 +231,7 @@ class AdvancedSettings(wx.Dialog):
         # Override KMI
         self.override_kmi_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Override KMI"))
         self.override_kmi_label.SetToolTip(_("This will override the Kernel Module Interface (KMI) to the specified value.\nThis is useful for devices with custom kernels.\nThe value will be passed to KernelSU as the KMI value."))
-        self.override_kmi = wx.SearchCtrl(scrolled_panel, style=wx.TE_LEFT)
+        self.override_kmi = make_search_ctrl(scrolled_panel, style=wx.TE_LEFT)
         self.override_kmi.ShowCancelButton(True)
         self.override_kmi.SetDescriptiveText(_("Example: 5.15.131-android14"))
         self.override_kmi.ShowSearchButton(False)
@@ -227,7 +240,7 @@ class AdvancedSettings(wx.Dialog):
         self.theme_label = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Theme"))
         self._theme_modes = [theme.THEME_SYSTEM, theme.THEME_LIGHT, theme.THEME_DARK]
         self._theme_labels = [_("System (Auto)"), _("Light"), _("Dark")]
-        self.theme_choice = wx.Choice(parent=scrolled_panel, id=wx.ID_ANY, choices=self._theme_labels)
+        self.theme_choice = NoScrollChoice(parent=scrolled_panel, id=wx.ID_ANY, choices=self._theme_labels)
         self.theme_choice.SetToolTip(_("Select application appearance theme.\nRequires PixelFlasher restart to take effect."))
 
         # Use Custom Font
@@ -238,11 +251,17 @@ class AdvancedSettings(wx.Dialog):
         fonts = wx.FontEnumerator()
         fonts.EnumerateFacenames(wx.FONTENCODING_SYSTEM, fixedWidthOnly=True)
         font_list = fonts.GetFacenames(wx.FONTENCODING_SYSTEM, fixedWidthOnly=True)
-        self.font = wx.ListBox(parent=scrolled_panel, id=wx.ID_ANY, size=dip_size(scrolled_panel, 240, 100), choices=font_list)
+        if use_modern_buttons():
+            font_container = ModernSurfaceFrame(scrolled_panel, field=False)
+            self.font = wx.ListBox(parent=font_container, id=wx.ID_ANY, size=dip_size(scrolled_panel, 240, 100), choices=font_list, style=wx.BORDER_NONE)
+            font_container.set_child(self.font)
+        else:
+            font_container = None
+            self.font = wx.ListBox(parent=scrolled_panel, id=wx.ID_ANY, size=dip_size(scrolled_panel, 240, 100), choices=font_list)
         self.font_size = wx.SpinCtrl(parent=scrolled_panel, id=wx.ID_ANY, min=6, max=50, initial=self.Parent.config.pf_font_size)
         self.sample = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Sample "))
         fonts_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        fonts_sizer.Add(self.font, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
+        fonts_sizer.Add(font_container if font_container is not None else self.font, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
         fonts_sizer.Add(self.font_size, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=5)
         fonts_sizer.Add(self.sample, proportion=1, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=5)
         self.font.SetSelection(-1)
@@ -255,10 +274,9 @@ class AdvancedSettings(wx.Dialog):
 
         # scrcpy 1st row widgets, select path
         self.scrcpy_path_label = wx.StaticText(parent=scrcpy_sb, id=wx.ID_ANY, label=_("scrcpy Path"))
-        self.scrcpy_link = wx.BitmapButton(parent=scrcpy_sb, id=wx.ID_ANY, bitmap=wx.NullBitmap, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.BU_AUTODRAW)
-        self.scrcpy_link.SetBitmap(bitmap=make_bitmap_bundle(images.open_link_24, 20))
+        self.scrcpy_link = make_icon_button(parent=scrcpy_sb, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.open_link_24, 20))
         self.scrcpy_link.SetToolTip(_("Download scrcpy"))
-        self.scrcpy_path_picker = wx.FilePickerCtrl(parent=scrcpy_sb, id=wx.ID_ANY, path=wx.EmptyString, message=_("Select scrcpy executable"), wildcard=_("Scrcpy executable (*.exe;*)|*.exe;*"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.FLP_USE_TEXTCTRL)
+        self.scrcpy_path_picker = ResizableButtonFilePickerCtrl(parent=scrcpy_sb, id=wx.ID_ANY, path=wx.EmptyString, message=_("Select scrcpy executable"), wildcard=_("Scrcpy executable (*.exe;*)|*.exe;*"), style=wx.FLP_USE_TEXTCTRL)
 
         self.scrcpy_path_picker.SetToolTip(_("Select scrcpy executable"))
         self.scrcpy_h1sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
@@ -269,7 +287,7 @@ class AdvancedSettings(wx.Dialog):
         self.scrcpy_h1sizer.Add(window=self.scrcpy_path_picker, proportion=1, flag=wx.EXPAND)
 
         # scrcpy 2nd row flags
-        self.scrcpy_flags = wx.SearchCtrl(scrcpy_sb, style=wx.TE_LEFT)
+        self.scrcpy_flags = make_search_ctrl(scrcpy_sb, style=wx.TE_LEFT)
         self.scrcpy_flags.ShowCancelButton(True)
         self.scrcpy_flags.SetDescriptiveText(_("Flags / Arguments (Example: --video-bit-rate 2M --max-fps=30 --max-size 1024)"))
         self.scrcpy_flags.ShowSearchButton(False)
@@ -388,9 +406,9 @@ class AdvancedSettings(wx.Dialog):
         bottom_panel = wx.Panel(self)
         bottom_sizer = wx.BoxSizer(wx.HORIZONTAL)
         bottom_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=5)
-        self.ok_button = wx.Button(parent=bottom_panel, id=wx.ID_ANY, label=_("OK"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.ok_button = make_button(parent=bottom_panel, id=wx.ID_ANY, label=_("OK"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0, variant="primary")
         bottom_sizer.Add(self.ok_button, proportion=0, flag=wx.ALL, border=dip(bottom_panel, 10))
-        self.cancel_button = wx.Button(parent=bottom_panel, id=wx.ID_ANY, label=_("Cancel"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.cancel_button = make_button(parent=bottom_panel, id=wx.ID_ANY, label=_("Cancel"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         bottom_sizer.Add(self.cancel_button, proportion=0, flag=wx.ALL, border=dip(bottom_panel, 10))
         bottom_sizer.Add((0, 0), proportion=1, flag=wx.EXPAND, border=5)
         bottom_panel.SetSizer(bottom_sizer)
@@ -419,6 +437,10 @@ class AdvancedSettings(wx.Dialog):
 
 
     def on_init_dialog(self, event):
+        # Re-sync theme selection in case it was updated via File -> Theme
+        current_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+        if current_theme in self._theme_modes:
+            self.theme_choice.SetSelection(self._theme_modes.index(current_theme))
         # Restore saved size/position or autosize in DIPs clamped to the active monitor
         attach_window_geometry(
             self,
@@ -637,8 +659,9 @@ class AdvancedSettings(wx.Dialog):
                 sys.stdout.write(f"Setting Theme to: {new_theme}\n")
                 self.Parent.config.theme = new_theme
                 if hasattr(self.Parent, 'theme_menu_items'):
-                    for mode, menu_item in self.Parent.theme_menu_items.items():
-                        menu_item.Check(mode == new_theme)
+                    target_item = self.Parent.theme_menu_items.get(new_theme)
+                    if target_item is not None:
+                        target_item.Check(True)
 
             # update the runtime config
             set_config(self.Parent.config)

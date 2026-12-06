@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: PixelFlasher\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2024-05-13 16:17+0000\n"
-"PO-Revision-Date: 2024-05-13 16:17+0000\n"
+"PO-Revision-Date: 2026-12-05 11:30-0500\n"
 "Last-Translator: PixelFlasher Developers <badabing2005@hotmail.com>\n"
 "Language-Team: French\n"
 "Language: fr\n"
@@ -15,10 +15,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-
-##############################################################################
 # Common buttons
-##############################################################################
+# 
 msgid "Yes"
 msgstr "Oui"
 
@@ -59,17 +57,13 @@ msgstr "&Langue"
 msgid "&Help"
 msgstr "&Aide"
 
-##############################################################################
 # Menu
-##############################################################################
+# 
 # -------------------------------------
 # File menu items
 # -------------------------------------
 msgid "Settings"
 msgstr "Paramètres"
-
-msgid "Exit"
-msgstr "Quitter"
 
 msgid "E&xit\tCtrl-Q"
 msgstr "&Quitter\tCtrl-Q"
@@ -148,8 +142,8 @@ msgstr "Téléchargement"
 
 msgid "Sideload"
 msgstr "Sideload"
-# ---
 
+# ---
 msgid "Push file(s) to"
 msgstr "Envoyer fichier(s) vers"
 
@@ -372,9 +366,8 @@ msgstr "Images OTA complètes pour Pixel Beta 16"
 msgid "Factory Images for Pixel Beta 16"
 msgstr "Images d'usine pour Pixel Beta 16"
 
-##############################################################################
 # Helper values
-##############################################################################
+# 
 msgid "Open adb shell to the device"
 msgstr "Ouvrir le shell adb vers l'appareil"
 
@@ -407,9 +400,6 @@ msgstr "Générer un rapport d'analyse PI"
 
 msgid "Switch to the other slot"
 msgstr "Changer vers l'autre slot"
-
-msgid "Manage Magisk modules and settings"
-msgstr "Gérer les modules et paramètres Magisk"
 
 msgid "Manage Magisk Backups"
 msgstr "Gérer les sauvegardes Magisk"
@@ -454,9 +444,8 @@ msgstr "Obtenir les infos d'image de démarrage vérifié Android"
 msgid "Create Downgrade Patch"
 msgstr "Créer un patch de downgrade"
 
-##############################################################################
 # toast messages
-##############################################################################
+# 
 msgid "Download Successful"
 msgstr "Téléchargement réussi"
 
@@ -469,8 +458,12 @@ msgstr "Aucun téléchargement"
 msgid "ℹ️ No downloads are in progress."
 msgstr "ℹ️ Aucun téléchargement en cours."
 
-msgid "⚠️ WARNING! SHA256 of the selected file does not match segments in the filename.\nPlease double check to make sure the checksum is good."
-msgstr "⚠️ ATTENTION ! Le SHA256 du fichier sélectionné ne correspond pas aux segments du nom de fichier.\nVeuillez vérifier que la somme de contrôle est correcte."
+msgid ""
+"⚠️ WARNING! SHA256 of the selected file does not match segments in the filename.\n"
+"Please double check to make sure the checksum is good."
+msgstr ""
+"⚠️ ATTENTION ! Le SHA256 du fichier sélectionné ne correspond pas aux segments du nom de fichier.\n"
+"Veuillez vérifier que la somme de contrôle est correcte."
 
 msgid "APK Install"
 msgstr "Installation d'APK"
@@ -496,8 +489,12 @@ msgstr "Avertissement vbmeta !"
 msgid "WARNING! Banned Kernel"
 msgstr "ATTENTION ! Noyau banni"
 
-msgid "⚠️ Kernel string: %s is known to be banned.\nPlay Integrity would possibly fail."
-msgstr "⚠️ Chaîne du noyau : %s est connue pour être bannie.\nPlay Integrity pourrait échouer."
+msgid ""
+"⚠️ Kernel string: %s is known to be banned.\n"
+"Play Integrity would possibly fail."
+msgstr ""
+"⚠️ Chaîne du noyau : %s est connue pour être bannie.\n"
+"Play Integrity pourrait échouer."
 
 msgid "Scan"
 msgstr "Scanner"
@@ -511,29 +508,37 @@ msgstr "✅ Sélectionnez votre appareil dans la liste des %s appareils trouvés
 msgid "Firmware SHA256"
 msgstr "SHA256 du firmware"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    Slot a verity / verification does not match slot b verity / verification"
-msgstr "\n    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    La vérification du slot a ne correspond pas à la vérification du slot b"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    Slot a verity / verification does not match slot b verity / verification"
+msgstr ""
+"\n"
+"    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    La vérification du slot a ne correspond pas à la vérification du slot b"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verity state and device's verity state\n"
-msgstr "\n    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    Il y a une différence entre l'état de vérité vbmeta sélectionné et l'état de vérité de l'appareil\n"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verity state and device's verity state\n"
+msgstr ""
+"\n"
+"    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    Il y a une différence entre l'état de vérité vbmeta sélectionné et l'état de vérité de l'appareil\n"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verification state and device's verification state\n"
-msgstr "\n    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    Il y a une différence entre l'état de vérification vbmeta sélectionné et l'état de vérification de l'appareil\n"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verification state and device's verification state\n"
+msgstr ""
+"\n"
+"    ⚠️ ATTENTION ! ATTENTION ! ATTENTION !    Il y a une différence entre l'état de vérification vbmeta sélectionné et l'état de vérification de l'appareil\n"
 
 msgid "                                     This has a device wipe implications, please double check.\n"
 msgstr "                                     Cela peut entraîner l'effacement de l'appareil, veuillez vérifier attentivement.\n"
 
-##############################################################################
 # Message dialogs
-##############################################################################
+# 
 msgid "Error"
 msgstr "Erreur"
 
 msgid "Warning"
 msgstr "Avertissement"
-
-msgid "Information"
-msgstr "Information"
 
 msgid "Success"
 msgstr "Succès"
@@ -544,9 +549,6 @@ msgstr "Cliquez sur OK pour accepter et continuer.\n"
 msgid "or Hit CANCEL to abort."
 msgstr "ou appuyez sur ANNULER pour abandonner."
 
-msgid "Select Language"
-msgstr "Sélectionner la langue"
-
 msgid "Language changed to %s. A restart is required for translations to apply."
 msgstr "Langue changée en %s. Un redémarrage est nécessaire pour appliquer les traductions."
 
@@ -555,12 +557,6 @@ msgstr "Langue modifiée"
 
 msgid "Updates are available"
 msgstr "Des mises à jour sont disponibles"
-
-msgid "ℹ️ There are updates available for PixelFlasher.\n"
-msgstr "ℹ️ Des mises à jour sont disponibles pour PixelFlasher.\n"
-
-msgid "Click OK to download and install the updates.\n"
-msgstr "Cliquez sur OK pour télécharger et installer les mises à jour.\n"
 
 msgid "Select binary xml file to decode"
 msgstr "Sélectionner le fichier xml binaire à décoder"
@@ -577,8 +573,12 @@ msgstr "  Parcourir  "
 msgid "Save File"
 msgstr "Enregistrer le fichier"
 
-msgid "ℹ️ There are updates available for your device.\nCheck Google Images menu.\n"
-msgstr "ℹ️ Des mises à jour sont disponibles pour votre appareil.\nVérifiez le menu Images Google.\n"
+msgid ""
+"ℹ️ There are updates available for your device.\n"
+"Check Google Images menu."
+msgstr ""
+"ℹ️ Des mises à jour sont disponibles pour votre appareil.\n"
+"Vérifiez le menu Images Google."
 
 msgid "Select one or multiple APK file(s) to install"
 msgstr "Sélectionnez un ou plusieurs fichier(s) APK à installer"
@@ -610,9 +610,8 @@ msgstr "Ajouter / Modifier / Supprimer des éléments de menu personnalisés"
 msgid "Select Boot Image"
 msgstr "Sélectionner l'image de démarrage"
 
-##############################################################################
 # Main UI
-##############################################################################
+# 
 msgid "Downloads Progress"
 msgstr "Progression des téléchargements"
 
@@ -635,7 +634,7 @@ msgid "Partitions"
 msgstr "Partitions"
 
 msgid "Partition Manager"
-msgstr "Gestionnaire de partitionsComment"
+msgstr "Gestionnaire de partitions"
 
 msgid "Switch to the other Slot"
 msgstr "Basculer vers l'autre emplacement"
@@ -659,12 +658,12 @@ msgid ""
 "Remove Magisk Modules\n"
 "This button issues the following command:\n"
 "    adb wait-for-device shell magisk --remove-modules\n"
-"This helps for cases where device bootloops due to incompatible magisk modules(YMMV).\n"
+"This helps for cases where device bootloops due to incompatible magisk modules(YMMV)."
 msgstr ""
 "Supprimer les modules Magisk\n"
 "Ce bouton émet la commande suivante:\n"
 "    adb wait-for-device shell magisk --remove-modules\n"
-"Cela aide dans les cas où l'appareil s'amorce en raison de modules magisk incompatibles (YMMV).\n"
+"Cela aide dans les cas où l'appareil s'amorce en raison de modules magisk incompatibles (YMMV)."
 
 msgid "Lock"
 msgstr "Verrouiller"
@@ -672,8 +671,12 @@ msgstr "Verrouiller"
 msgid "UnLock"
 msgstr "Déverrouiller"
 
-msgid "UnLock Bootloader\nCaution will wipe data\n"
-msgstr "Déverrouiller le chargeur d'amorçage\nAttention effacera les données\n"
+msgid ""
+"UnLock Bootloader\n"
+"Caution will wipe data"
+msgstr ""
+"Déverrouiller le chargeur d'amorçage\n"
+"Attention effacera les données"
 
 msgid "UnLock Bootloader"
 msgstr "Déverrouiller le chargeur d'amorçage"
@@ -699,14 +702,26 @@ msgstr "Contourner le bloc sdk cible basse"
 msgid "ADB Connected Devices"
 msgstr "Appareils connectés"
 
-msgid "ADB Connected Devices\nCurrent Active Slot: [A]"
-msgstr "Appareils connectés ADB\nEmplacement actif actuel: [A]"
+msgid ""
+"ADB Connected Devices\n"
+"Current Active Slot: [A]"
+msgstr ""
+"Appareils connectés ADB\n"
+"Emplacement actif actuel: [A]"
 
-msgid "ADB Connected Devices\nCurrent Active Slot: [B]"
-msgstr "Appareils connectés ADB\nEmplacement actif actuel: [B]"
+msgid ""
+"ADB Connected Devices\n"
+"Current Active Slot: [B]"
+msgstr ""
+"Appareils connectés ADB\n"
+"Emplacement actif actuel: [B]"
 
-msgid "Android Platform Tools\nVersion %s"
-msgstr "Outils de la plateforme Android\nVersion %s"
+msgid ""
+"Android Platform Tools\n"
+"Version %s"
+msgstr ""
+"Outils de la plateforme Android\n"
+"Version %s"
 
 msgid "Android Platform Tools"
 msgstr "Outils de la plateforme Android"
@@ -714,122 +729,182 @@ msgstr "Outils de la plateforme Android"
 msgid "vbmeta issue."
 msgstr "problème vbmeta."
 
-msgid "Warning!\n%s\n"
-msgstr "Avertissement%s\n"
+msgid ""
+"Warning!\n"
+"%s"
+msgstr "Avertissement%s"
 
 msgid "❌ ERROR: You must first select a boot image"
 msgstr "❌ ERREUR: vous devez d'abord sélectionner une image de démarrage"
 
-msgid "❌ ERROR: Downgrade patch file not found\nYou must first create a downgrade patch to enable this option.\n"
-msgstr "❌ ERREUR: Fichier de correctif de rétrogradation introuvable\nVous devez d'abord créer un correctif de rétrogradation pour activer cette option.\n"
+msgid ""
+"❌ ERROR: Downgrade patch file not found\n"
+"You must first create a downgrade patch to enable this option."
+msgstr ""
+"❌ ERREUR: Fichier de correctif de rétrogradation introuvable\n"
+"Vous devez d'abord créer un correctif de rétrogradation pour activer cette option."
 
-msgid "❌ ERROR: Wipe All Data is selected\nYou must first select another mode to enable this option.\n"
-msgstr "❌ ERREUR: Effacer toutes les données est sélectionné\nVous devez d'abord sélectionner un autre mode pour activer cette option.\n"
+msgid ""
+"❌ ERROR: Wipe All Data is selected\n"
+"You must first select another mode to enable this option."
+msgstr ""
+"❌ ERREUR: Effacer toutes les données est sélectionné\n"
+"Vous devez d'abord sélectionner un autre mode pour activer cette option."
 
 msgid "No Wipe Downgrade"
 msgstr "Pas de rétrogradation de l'effacement"
 
-msgid "                 WARNING!!! WARNING!!! WARNING!!!\n\n\n"
-msgstr "AVERTISSEMENT!!! AVERTISSEMENT!!! AVERTISSEMENT!!!\n\n\n"
+msgid ""
+"                 WARNING!!! WARNING!!! WARNING!!!\n"
+"\n"
+msgstr ""
+"AVERTISSEMENT!!! AVERTISSEMENT!!! AVERTISSEMENT!!!\n"
+"\n"
 
-msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n\n"
-msgstr "CECI EST UNE FONCTIONNALITÉ EXPÉRIMENTALE, PAS D'ASSURANCE QUE CELA FONCTIONNERAIT\n\n"
+msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n"
+msgstr "CECI EST UNE FONCTIONNALITÉ EXPÉRIMENTALE, PAS D'ASSURANCE QUE CELA FONCTIONNERAIT\n"
 
-msgid "Do NOT enable this option if you are not downgrading!!!\n\n"
-msgstr "N'activez PAS cette option si vous ne rétrogradez pas!!!\n\n"
+msgid "Do NOT enable this option if you are not downgrading!!!\n"
+msgstr "N'activez PAS cette option si vous ne rétrogradez pas!!!\n"
 
-msgid "Proceed only if you know what you're doing.\n\n\n"
-msgstr "Ne continuez que si vous savez ce que vous faites.\n\n\n"
+msgid ""
+"Proceed only if you know what you're doing.\n"
+"\n"
+msgstr ""
+"Ne continuez que si vous savez ce que vous faites.\n"
+"\n"
 
-msgid "Do you want to continue to select the No Wipe Downgrade option?\n\n"
-msgstr "Souhaitez-vous continuer à sélectionner l'option No Wipe Downgrade?\n\n"
+msgid "Do you want to continue to select the No Wipe Downgrade option?\n"
+msgstr "Souhaitez-vous continuer à sélectionner l'option No Wipe Downgrade?\n"
 
-msgid "       Press OK to continue or CANCEL to abort.\n\n"
-msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n\n"
+msgid "       Press OK to continue or CANCEL to abort.\n"
+msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n"
 
 msgid "CANCEL"
 msgstr "ANNULER"
 
-msgid "         WARNING!!! WARNING!!! WARNING!!!\n\n\n"
-msgstr "AVERTISSEMENT!!! AVERTISSEMENT!!! AVERTISSEMENT!!!\n\n\n"
+msgid ""
+"         WARNING!!! WARNING!!! WARNING!!!\n"
+"\n"
+msgstr ""
+"AVERTISSEMENT!!! AVERTISSEMENT!!! AVERTISSEMENT!!!\n"
+"\n"
 
-msgid "NEVER, EVER LOCK THE BOOTLOADER WITHOUT REVERTING\n\n"
-msgstr "NE JAMAIS, JAMAIS VERROUILLER LE CHARGEUR D'AMORÇAGE SANS REVENIR EN ARRIÈRE\n\n"
+msgid "NEVER, EVER LOCK THE BOOTLOADER WITHOUT REVERTING\n"
+msgstr "NE JAMAIS, JAMAIS VERROUILLER LE CHARGEUR D'AMORÇAGE SANS REVENIR EN ARRIÈRE\n"
 
-msgid "TO STOCK FIRMWARE OR YOUR PHONE WILL BE BRICKED!!!\n\n\n"
-msgstr "POUR STOCKER LE MICROLOGICIEL OU VOTRE TÉLÉPHONE SERA BRIQUETÉ!!!\n\n\n"
+msgid ""
+"TO STOCK FIRMWARE OR YOUR PHONE WILL BE BRICKED!!!\n"
+"\n"
+msgstr ""
+"POUR STOCKER LE MICROLOGICIEL OU VOTRE TÉLÉPHONE SERA BRIQUETÉ!!!\n"
+"\n"
 
-msgid "       THIS WILL WIPE YOUR DEVICE DATA!!!\n\n\n"
-msgstr "CELA EFFACERA LES DONNÉES DE VOTRE APPAREIL!!!\n\n\n"
+msgid ""
+"       THIS WILL WIPE YOUR DEVICE DATA!!!\n"
+"\n"
+msgstr ""
+"CELA EFFACERA LES DONNÉES DE VOTRE APPAREIL!!!\n"
+"\n"
 
-msgid "Do you want to continue to Lock the device bootloader?\n\n"
-msgstr "Voulez-vous continuer à verrouiller le chargeur d'amorçage de l'appareil?\n\n"
+msgid "Do you want to continue to Lock the device bootloader?\n"
+msgstr "Voulez-vous continuer à verrouiller le chargeur d'amorçage de l'appareil?\n"
 
-msgid "WARNING!!! THIS WILL ERASE ALL USER DATA FROM THE DEVICE\n\n\n"
-msgstr "ATTENTION!!! CELA EFFACERA TOUTES LES DONNÉES UTILISATEUR DE L'APPAREIL\n\n\n"
+msgid ""
+"WARNING!!! THIS WILL ERASE ALL USER DATA FROM THE DEVICE\n"
+"\n"
+msgstr ""
+"ATTENTION!!! CELA EFFACERA TOUTES LES DONNÉES UTILISATEUR DE L'APPAREIL\n"
+"\n"
 
-msgid "Make sure you first read either of the guides linked in the help menu.\n\n"
-msgstr "Assurez-vous de lire d'abord l'un des guides liés dans le menu d'aide.\n\n"
+msgid "Make sure you first read either of the guides linked in the help menu.\n"
+msgstr "Assurez-vous de lire d'abord l'un des guides liés dans le menu d'aide.\n"
 
-msgid "Failing to follow the proper steps could potentially brick your phone.\n\n"
-msgstr "Ne pas suivre les étapes appropriées pourrait potentiellement bloquer votre téléphone.\n\n"
+msgid "Failing to follow the proper steps could potentially brick your phone.\n"
+msgstr "Ne pas suivre les étapes appropriées pourrait potentiellement bloquer votre téléphone.\n"
 
-msgid "\nNote: Pressing OK button will invoke a script that will utilize\n\n"
-msgstr "\nRemarque: en appuyant sur le bouton OK, un script qui utilisera\n\n"
+msgid ""
+"\n"
+"Note: Pressing OK button will invoke a script that will utilize\n"
+msgstr ""
+"\n"
+"Remarque: en appuyant sur le bouton OK, un script qui utilisera\n"
 
-msgid "fastboot commands, if your PC fastboot drivers are not properly setup,\n\n"
-msgstr "commandes de démarrage rapide, si les pilotes de démarrage rapide de votre PC ne sont pas correctement configurés,\n\n"
+msgid "fastboot commands, if your PC fastboot drivers are not properly setup,\n"
+msgstr "commandes de démarrage rapide, si les pilotes de démarrage rapide de votre PC ne sont pas correctement configurés,\n"
 
-msgid "fastboot will wait forever, and PixelFlasher will appear hung.\n\n"
-msgstr "fastboot attendra éternellement, et PixelFlasher apparaîtra suspendu.\n\n"
+msgid "fastboot will wait forever, and PixelFlasher will appear hung.\n"
+msgstr "fastboot attendra éternellement, et PixelFlasher apparaîtra suspendu.\n"
 
-msgid "In such cases, killing the fastboot process will resume to normalcy.\n\n\n"
-msgstr "Dans de tels cas, l'arrêt du processus de démarrage rapide reprendra son cours normal.\n\n\n"
+msgid ""
+"In such cases, killing the fastboot process will resume to normalcy.\n"
+"\n"
+msgstr ""
+"Dans de tels cas, l'arrêt du processus de démarrage rapide reprendra son cours normal.\n"
+"\n"
 
-msgid "      Do you want to continue to Lock the device bootloader?\n\n"
-msgstr "Voulez-vous continuer à verrouiller le chargeur d'amorçage de l'appareil?\n\n"
+msgid "      Do you want to continue to Lock the device bootloader?\n"
+msgstr "Voulez-vous continuer à verrouiller le chargeur d'amorçage de l'appareil?\n"
 
-msgid "              Press OK to continue or CANCEL to abort.\n\n"
-msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n\n"
+msgid "              Press OK to continue or CANCEL to abort.\n"
+msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n"
 
-msgid "      Do you want to continue to Unlock the device bootloader?\n\n"
-msgstr "Voulez-vous continuer à déverrouiller le chargeur d'amorçage de l'appareil?\n\n"
+msgid "      Do you want to continue to Unlock the device bootloader?\n"
+msgstr "Voulez-vous continuer à déverrouiller le chargeur d'amorçage de l'appareil?\n"
 
-msgid "WARNING!!! This is an experimental feature to attempt disabling magisk modules.\n\n\n"
-msgstr "Attention!!! Il s'agit d'une fonctionnalité expérimentale pour tenter de désactiver les modules magisk.\n\n\n"
+msgid ""
+"WARNING!!! This is an experimental feature to attempt disabling magisk modules.\n"
+"\n"
+msgstr ""
+"Attention!!! Il s'agit d'une fonctionnalité expérimentale pour tenter de désactiver les modules magisk.\n"
+"\n"
 
-msgid "You would only need to do this if your device is bootlooping due to\n\n"
+msgid "You would only need to do this if your device is bootlooping due to\n"
 msgstr "Vous n'auriez besoin de le faire que si votre appareil démarre en raison de\n"
 
-msgid "incompatible magisk modules, this is not guaranteed to work in all cases (YMMV).\n\n"
-msgstr "modules magisk incompatibles, cela n'est pas garanti pour fonctionner dans tous les cas (YMMV).\n\n"
+msgid "incompatible magisk modules, this is not guaranteed to work in all cases (YMMV).\n"
+msgstr "modules magisk incompatibles, cela n'est pas garanti pour fonctionner dans tous les cas (YMMV).\n"
 
-msgid "\nNote: Pressing OK button will invoke a script that will wait forever to detect the device.\n\n"
-msgstr "Remarque: Appuyez sur le bouton OK pour appeler un script qui attendra éternellement pour détecter l'appareil.\n\n"
+msgid ""
+"\n"
+"Note: Pressing OK button will invoke a script that will wait forever to detect the device.\n"
+msgstr "Remarque: Appuyez sur le bouton OK pour appeler un script qui attendra éternellement pour détecter l'appareil.\n"
 
-msgid "If your device is not detected PixelFlasher will appear hung.\n\n"
-msgstr "Si votre appareil n'est pas détecté, PixelFlasher apparaîtra suspendu.\n\n"
+msgid "If your device is not detected PixelFlasher will appear hung.\n"
+msgstr "Si votre appareil n'est pas détecté, PixelFlasher apparaîtra suspendu.\n"
 
-msgid "In such cases, killing the adb process will resume to normalcy.\n\n\n"
-msgstr "Dans de tels cas, le fait de tuer le processus adb reviendra à la normale.\n\n\n"
+msgid ""
+"In such cases, killing the adb process will resume to normalcy.\n"
+"\n"
+msgstr ""
+"Dans de tels cas, le fait de tuer le processus adb reviendra à la normale.\n"
+"\n"
 
-msgid "                        Press OK to continue or CANCEL to abort.\n\n"
-msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n\n"
+msgid "                        Press OK to continue or CANCEL to abort.\n"
+msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n"
 
 msgid "Clear /data/adb/ contents"
 msgstr "Effacer /data/adb/ contents"
 
-msgid "WARNING!!! This will the clear contents of /data/adb\n\n\n"
-msgstr "Avertissement!!! Cela effacera le contenu de /data/adb\n\n\n"
+msgid ""
+"WARNING!!! This will the clear contents of /data/adb\n"
+"\n"
+msgstr ""
+"Avertissement!!! Cela effacera le contenu de /data/adb\n"
+"\n"
 
-msgid "Do you want to continue to clear /data/adb/ contents?\n\n"
-msgstr "Voulez-vous continuer à effacer /data/adb/ contents?\n\n"
+msgid "Do you want to continue to clear /data/adb/ contents?\n"
+msgstr "Voulez-vous continuer à effacer /data/adb/ contents?\n"
 
-msgid "      Press OK to continue or CANCEL to abort.\n\n"
-msgstr "      Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n\n"
+msgid "      Press OK to continue or CANCEL to abort.\n"
+msgstr "      Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n"
 
-msgid "This will invoke the command adb kill-server.\nAre you sure want to continue?\n"
-msgstr "Cela invoquera la commande adb kill-server.\nVoulez-vous vraiment continuer?\n"
+msgid ""
+"This will invoke the command adb kill-server.\n"
+"Are you sure want to continue?"
+msgstr ""
+"Cela invoquera la commande adb kill-server.\n"
+"Voulez-vous vraiment continuer?"
 
 msgid "ADB Kill Server"
 msgstr "Serveur ADB Kill"
@@ -837,17 +912,29 @@ msgstr "Serveur ADB Kill"
 msgid "Download Latest Android Platform-Tools"
 msgstr "Téléchargez les derniers outils de la plateforme Android"
 
-msgid "Select Android Platform-Tools Folder\nWhere adb and fastboot are located.\n"
-msgstr "Sélectionner le dossier Android Platform-Tools\nOù se trouvent adb et fastboot.\n"
+msgid ""
+"Select Android Platform-Tools Folder\n"
+"Where adb and fastboot are located."
+msgstr ""
+"Sélectionner le dossier Android Platform-Tools\n"
+"Où se trouvent adb et fastboot."
 
-msgid "Double click this label to issue the command:\nadb kill-server"
-msgstr "Double-cliquez sur cette étiquette pour émettre la commande:\nadb kill-server"
+msgid ""
+"Double click this label to issue the command:\n"
+"adb kill-server"
+msgstr ""
+"Double-cliquez sur cette étiquette pour émettre la commande:\n"
+"adb kill-server"
 
 msgid "Open wireless manager dialog."
 msgstr "Ouvrez la boîte de dialogue du gestionnaire sans fil."
 
-msgid "[root status] [device mode] [device id] [device model] [device firmware]\n\n"
-msgstr "[état racine] [mode appareil] [id appareil] [modèle appareil] [micrologiciel appareil]\n\n"
+msgid ""
+"[root status] [device mode] [device id] [device model] [device firmware]\n"
+"\n"
+msgstr ""
+"[état racine] [mode appareil] [id appareil] [modèle appareil] [micrologiciel appareil]\n"
+"\n"
 
 msgid "✓ Rooted with Magisk.\n"
 msgstr "✓ Enraciné avec Magisk.\n"
@@ -855,8 +942,12 @@ msgstr "✓ Enraciné avec Magisk.\n"
 msgid "✗ Probably Not Root (Magisk Tools not found).\n"
 msgstr "✗ Probablement pas root (Magisk Tools introuvable).\n"
 
-msgid "?  Unable to determine the root status.\n\n"
-msgstr "?  Impossible de déterminer l'état racine.\n\n"
+msgid ""
+"?  Unable to determine the root status.\n"
+"\n"
+msgstr ""
+"?  Impossible de déterminer l'état racine.\n"
+"\n"
 
 msgid "(adb) device is in adb mode\n"
 msgstr "(adb) l'appareil est en mode adb\n"
@@ -869,9 +960,6 @@ msgstr "(sid) l'appareil est en mode de chargement latéral\n"
 
 msgid "(rec) device is in recovery mode\n"
 msgstr "(rec) l'appareil est en mode de récupération\n"
-
-msgid "Scan for Devices\nPlease manually select the device after the scan is completed."
-msgstr "Rechercher des appareils\nVeuillez sélectionner manuellement l'appareil une fois l'analyse terminée."
 
 msgid "Device Image"
 msgstr "Image du dispositif"
@@ -891,8 +979,12 @@ msgstr "Traiter le fichier firmware et extraire le fichier boot.img"
 msgid "Apply Custom ROM"
 msgstr "Appliquer la rom personnalisée"
 
-msgid "Caution: Make sure you read the selected ROM documentation.\nThis might not work for your ROM"
-msgstr "Attention: assurez-vous de lire la documentation rom sélectionnée.\nCela pourrait ne pas fonctionner pour votre ROM"
+msgid ""
+"Caution: Make sure you read the selected ROM documentation.\n"
+"This might not work for your ROM"
+msgstr ""
+"Attention: assurez-vous de lire la documentation rom sélectionnée.\n"
+"Cela pourrait ne pas fonctionner pour votre ROM"
 
 msgid "Select Custom ROM"
 msgstr "Sélectionnez l’icône Personnaliser"
@@ -906,8 +998,12 @@ msgstr "Sélectionner un boot/init_boot"
 msgid "Show All boot/init_boot"
 msgstr "Afficher tous les boot/init_boot"
 
-msgid "Show all boot/init_boot even if it is\nnot part of the selected firmware or ROM"
-msgstr "Afficher tous les boot/init_boot même si c'est le cas\nne fait pas partie du micrologiciel ou de la ROM sélectionnés"
+msgid ""
+"Show all boot/init_boot even if it is\n"
+"not part of the selected firmware or ROM"
+msgstr ""
+"Afficher tous les boot/init_boot même si c'est le cas\n"
+"ne fait pas partie du micrologiciel ou de la ROM sélectionnés"
 
 msgid "Source SHA1  "
 msgstr "Source SHA1 "
@@ -966,9 +1062,6 @@ msgstr "Patch avec APatch"
 msgid "Patch with APatch Alternate"
 msgstr "Patch avec APatch Alternate"
 
-msgid "Patch custom boot/init_boot"
-msgstr "Patch boot personnalisé/init_boot"
-
 msgid "Delete"
 msgstr "Supprimer"
 
@@ -1018,12 +1111,12 @@ msgid ""
 "Dry Run, no flashing will be done.\n"
 "The phone will reboot to fastboot and then\n"
 "back to normal.\n"
-"This is for testing.\n"
+"This is for testing."
 msgstr ""
 "Exécution à sec, aucun clignotement ne sera effectué.\n"
 "Le téléphone redémarrera pour démarrer rapidement, puis\n"
 "retour à la normale.\n"
-"Ceci est pour les tests.\n"
+"Ceci est pour les tests."
 
 msgid "Full OTA"
 msgstr "OTA complet"
@@ -1037,11 +1130,11 @@ msgstr "Flash personnalisé"
 msgid ""
 "Custom Flash, Advanced option to flash a single file.\n"
 "This will not flash the factory image.\n"
-"It will flash the single selected file.\n"
+"It will flash the single selected file."
 msgstr ""
 "Flash personnalisé, option avancée pour flasher un seul fichier.\n"
 "Cela ne fera pas clignoter l'image d'usine.\n"
-"Il clignotera le fichier sélectionné unique.\n"
+"Il clignotera le fichier sélectionné unique."
 
 msgid "Live Boot to selected boot / init_boot"
 msgstr "Démarrage en direct vers le démarrage sélectionné/ init_boot"
@@ -1061,8 +1154,12 @@ msgstr "Options de flash"
 msgid "Flash to inactive slot"
 msgstr "Emplacement Flash vers inactif"
 
-msgid "This option when checked will flash to the alternate slot (inactive).\nKeeping the current slot intact.\n"
-msgstr "Cette option, lorsqu'elle est cochée, clignotera vers l'autre emplacement (inactif).\nGarder la fente actuelle intacte.\n"
+msgid ""
+"This option when checked will flash to the alternate slot (inactive).\n"
+"Keeping the current slot intact."
+msgstr ""
+"Cette option, lorsqu'elle est cochée, clignotera vers l'autre emplacement (inactif).\n"
+"Garder la fente actuelle intacte."
 
 msgid "Flash to both slots"
 msgstr "Flash sur les deux emplacements"
@@ -1104,26 +1201,40 @@ msgid ""
 "This option when enabled will not flash patched boot\n"
 "Instead it will flash unpatched boot.img, but boot to Live Patched boot\n"
 "Handy to test if Magisk will cause a bootloop.\n"
+"\n"
 "Please be aware that this temporary root will not survive a subsequent reboot.\n"
-"If you want to make this permanent, just Flash Boot the patched boot image.\n"
+"If you want to make this permanent, just Flash Boot the patched boot image."
 msgstr ""
 "Cette option lorsqu'elle est activée ne clignotera pas le démarrage corrigé\n"
 "Au lieu de cela, il clignotera boot.img non corrigé, mais démarre sur Live Patched boot\n"
 "Pratique pour tester si Magisk va provoquer un bootloop.\n"
+"\n"
 "Veuillez noter que cette racine temporaire ne survivra pas à un redémarrage ultérieur.\n"
-"Si vous souhaitez rendre cela permanent, il vous suffit de démarrer Flash Boot avec l'image de démarrage corrigée.\n"
+"Si vous souhaitez rendre cela permanent, il vous suffit de démarrer Flash Boot avec l'image de démarrage corrigée."
 
 msgid "No reboot"
 msgstr "Pas de redémarrage"
 
-msgid "Do not reboot after flashing\nThis is useful if you want to perform other actions before reboot.\n"
-msgstr "Ne pas redémarrer après avoir clignoté\nCeci est utile si vous souhaitez effectuer d'autres actions avant le redémarrage.\n"
+msgid ""
+"Do not reboot after flashing\n"
+"This is useful if you want to perform other actions before reboot."
+msgstr ""
+"Ne pas redémarrer après avoir clignoté\n"
+"Ceci est utile si vous souhaitez effectuer d'autres actions avant le redémarrage."
 
-msgid "This will invoke data wipe operation at the end of custom flashing.\nOne use case would be when disabling verification for the first time.\n"
-msgstr "Cela appellera l'opération d'effacement des données à la fin du clignotement personnalisé.\nUn cas d'utilisation serait lors de la désactivation de la vérification pour la première fois.\n"
+msgid ""
+"This will invoke data wipe operation at the end of custom flashing.\n"
+"One use case would be when disabling verification for the first time."
+msgstr ""
+"Cela appellera l'opération d'effacement des données à la fin du clignotement personnalisé.\n"
+"Un cas d'utilisation serait lors de la désactivation de la vérification pour la première fois."
 
-msgid "WARNING!!! This is a highly experimental feature.\nThis will attempt to downgrade the device without needing a data wipe.\n\n"
-msgstr "Attention!!! Il s'agit d'une fonctionnalité très expérimentale.\nCela tentera de rétrograder l'appareil sans avoir besoin d'effacer les données.\n\n"
+msgid ""
+"WARNING!!! This is a highly experimental feature.\n"
+"This will attempt to downgrade the device without needing a data wipe.\n"
+msgstr ""
+"Attention!!! Il s'agit d'une fonctionnalité très expérimentale.\n"
+"Cela tentera de rétrograder l'appareil sans avoir besoin d'effacer les données.\n"
 
 msgid "Flash Device"
 msgstr "Flasher l'appareil"
@@ -1143,8 +1254,15 @@ msgstr "Console"
 msgid "Please be patient ..."
 msgstr "Patientez SVP"
 
-msgid "Create encrypted and optionally sanitized support.zip file\nWhen sanitized all sensitive data is redacted.\n\nThis file is absolutely required when asking for help."
-msgstr "Créez un fichier support.zip chiffré et éventuellement désinfecté\nLorsqu'elles sont nettoyées, toutes les données sensibles sont expurgées.\nCe fichier est absolument nécessaire lorsque vous demandez de l'aide."
+msgid ""
+"Create encrypted and optionally sanitized support.zip file\n"
+"When sanitized all sensitive data is redacted.\n"
+"\n"
+"This file is absolutely required when asking for help."
+msgstr ""
+"Créez un fichier support.zip chiffré et éventuellement désinfecté\n"
+"Lorsqu'elles sont nettoyées, toutes les données sensibles sont expurgées.\n"
+"Ce fichier est absolument nécessaire lorsque vous demandez de l'aide."
 
 msgid "Debug"
 msgstr "Déboguer"
@@ -1203,17 +1321,17 @@ msgstr "- État de l'appareil et autres détails liés à l'appareil.\n"
 msgid "- Magisk (if available):\n"
 msgstr "- Magisk (si disponible) :\n"
 
-msgid "	- modules list.\n"
-msgstr "	- liste des modules.\n"
+msgid "\t- modules list.\n"
+msgstr "\t- liste des modules.\n"
 
-msgid "	- denylist.\n"
-msgstr "	- liste de refus.\n"
+msgid "\t- denylist.\n"
+msgstr "\t- liste de refus.\n"
 
 msgid "- TrickyStore (if available):\n"
 msgstr "- TrickyStore (si disponible) :\n"
 
-msgid "	- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
-msgstr "	- `/data/adb/tricky_store/keybox.xml` (Pas le contenu, juste si les certificats sont révoqués ou non)\n"
+msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/tricky_store/keybox.xml` (Pas le contenu, juste si les certificats sont révoqués ou non)\n"
 
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork (si disponible) :\n"
@@ -1254,38 +1372,10 @@ msgstr "Si vous voulez le publier en ligne, veuillez vous assurer de supprimer t
 msgid "**Are you sure you want to continue?**<br/>\n"
 msgstr "**Êtes-vous sûr de vouloir continuer ?**<br/>\n"
 
-##############################################################################
 # Advanced Settings
-##############################################################################
+# 
 msgid "Advanced Configuration Settings"
 msgstr "Paramètres de configuration avancés"
-
-msgid "WARNING!\n"
-msgstr "AVERTISSEMENT!\n"
-
-msgid "This is advanced configuration.\n"
-msgstr "Ceci est une configuration avancée.\n"
-
-msgid "Unless you know what you are doing,\n"
-msgstr "À moins que vous sachiez ce que vous faites,\n"
-
-msgid "you should not be enabling it.\n"
-msgstr "vous ne devriez pas l'activer.\n"
-
-msgid "YOU AND YOU ALONE ARE RESPONSIBLE FOR ANYTHING THAT HAPPENS TO YOUR DEVICE.\n"
-msgstr "VOUS ET VOUS SEUL ÊTES RESPONSABLE DE TOUT CE QUI ARRIVE À VOTRE APPAREIL.\n"
-
-msgid "THIS TOOL IS CODED WITH THE EXPRESS ASSUMPTION THAT YOU ARE FAMILIAR WITH\n"
-msgstr "CET OUTIL EST CODÉ AVEC L'HYPOTHÈSE EXPRESSE QUE VOUS ÊTES FAMILIER AVEC\n"
-
-msgid "ADB, MAGISK, ANDROID, AND ROOT.\n"
-msgstr "ADB, MAGISK, ANDROID, ET ROOT.\n"
-
-msgid "IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.\n"
-msgstr "IL EST DE VOTRE RESPONSABILITÉ DE VOUS ASSURER QUE VOUS SAVEZ CE QUE VOUS FAITES.\n"
-
-msgid "Enable Advanced Options"
-msgstr "Activer les options avancées"
 
 msgid "Expert mode"
 msgstr "Mode expert"
@@ -1293,23 +1383,25 @@ msgstr "Mode expert"
 msgid "Magisk Package Name"
 msgstr "Nom du package Magisk"
 
-msgid "If you have hidden Magisk,\nset this to the hidden package name."
-msgstr "Si vous avez masqué Magisk,\ndéfinissez-le sur le nom du package masqué."
-
-msgid "Resets package name to default: %s"
-msgstr "Réinitialise le nom du package par défaut : %s"
-
 msgid "Linux File Explorer:"
 msgstr "Explorateur de fichiers Linux :"
 
-msgid "Set full path to File Explorer.\nDefault: Nautilus"
-msgstr "Définir le chemin complet vers l'explorateur de fichiers.\nPar défaut : Nautilus"
+msgid ""
+"Set full path to File Explorer.\n"
+"Default: Nautilus"
+msgstr ""
+"Définir le chemin complet vers l'explorateur de fichiers.\n"
+"Par défaut : Nautilus"
 
 msgid "Linux Shell:"
 msgstr "Shell Linux :"
 
-msgid "Set full path to Linux Shell.\nDefault: gnome-terminal"
-msgstr "Définir le chemin complet vers le Shell Linux.\nPar défaut : gnome-terminal"
+msgid ""
+"Set full path to Linux Shell.\n"
+"Default: gnome-terminal"
+msgstr ""
+"Définir le chemin complet vers le Shell Linux.\n"
+"Par défaut : gnome-terminal"
 
 msgid "Offer Patch Methods"
 msgstr "Proposer des méthodes de patch"
@@ -1344,8 +1436,12 @@ msgstr "Utilisez cette option pour sacrifier la vitesse en faveur de la mémoire
 msgid "Extra img extraction"
 msgstr "Extraction d'images supplémentaires"
 
-msgid "When checked and available in payload.bin\nAlso extract vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
-msgstr "Lorsque coché et disponible dans payload.bin\nExtrait également vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
+msgid ""
+"When checked and available in payload.bin\n"
+"Also extract vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
+msgstr ""
+"Lorsque coché et disponible dans payload.bin\n"
+"Extrait également vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
 
 msgid "Show notifications"
 msgstr "Afficher les notifications"
@@ -1356,8 +1452,12 @@ msgstr "Lorsque cette option est cochée, PixelFlasher affichera les notificatio
 msgid "Always create boot.tar"
 msgstr "Toujours créer boot.tar"
 
-msgid "When checked, PixelFlasher always creates boot.tar of the patched boot file.\nIf unchecked, only for Samsung firmware boot.tar will be created."
-msgstr "Lorsque cette option est cochée, PixelFlasher crée toujours un boot.tar du fichier de démarrage patché.\nSi décoché, boot.tar ne sera créé que pour le firmware Samsung."
+msgid ""
+"When checked, PixelFlasher always creates boot.tar of the patched boot file.\n"
+"If unchecked, only for Samsung firmware boot.tar will be created."
+msgstr ""
+"Lorsque cette option est cochée, PixelFlasher crée toujours un boot.tar du fichier de démarrage patché.\n"
+"Si décoché, boot.tar ne sera créé que pour le firmware Samsung."
 
 msgid "Check for updates"
 msgstr "Vérifier les mises à jour"
@@ -1368,8 +1468,12 @@ msgstr "Vérifie les mises à jour disponibles au démarrage"
 msgid "Check for Minimum Disk (5Gb)"
 msgstr "Vérifier l'espace disque minimum (5Go)"
 
-msgid "Enforces minimum disk space of 5 Gb to allow flashing.\nThis avoids storage related issues."
-msgstr "Impose un espace disque minimum de 5 Go pour permettre le flashage.\nCela évite les problèmes liés au stockage."
+msgid ""
+"Enforces minimum disk space of 5 Gb to allow flashing.\n"
+"This avoids storage related issues."
+msgstr ""
+"Impose un espace disque minimum de 5 Go pour permettre le flashage.\n"
+"Cela évite les problèmes liés au stockage."
 
 msgid "Check for bootloader unlocked"
 msgstr "Vérifier si le bootloader est déverrouillé"
@@ -1386,8 +1490,12 @@ msgstr "Vérifie que la partie sha256 est dans le nom du fichier image pour dét
 msgid "Keep temporary support files"
 msgstr "Conserver les fichiers de support temporaires"
 
-msgid "It keeps the temporary support files.\nUseful for inspecting what data is included in support.zip."
-msgstr "Il conserve les fichiers de support temporaires.\nUtile pour inspecter les données incluses dans support.zip."
+msgid ""
+"It keeps the temporary support files.\n"
+"Useful for inspecting what data is included in support.zip."
+msgstr ""
+"Il conserve les fichiers de support temporaires.\n"
+"Utile pour inspecter les données incluses dans support.zip."
 
 msgid "Check Magisk modules for updates"
 msgstr "Vérifier les mises à jour des modules Magisk"
@@ -1452,8 +1560,12 @@ msgstr "Exemple : 5.15.131-android14"
 msgid "Use Custom Fontface"
 msgstr "Utiliser une police personnalisée"
 
-msgid "Use custom font for monospace fonts\nMight require PixelFlasher restart to properly apply to the Console window."
-msgstr "Utiliser une police personnalisée pour les polices à espacement fixe\nPeut nécessiter un redémarrage de PixelFlasher pour s'appliquer correctement à la fenêtre Console."
+msgid ""
+"Use custom font for monospace fonts\n"
+"Might require PixelFlasher restart to properly apply to the Console window."
+msgstr ""
+"Utiliser une police personnalisée pour les polices à espacement fixe\n"
+"Peut nécessiter un redémarrage de PixelFlasher pour s'appliquer correctement à la fenêtre Console."
 
 msgid "Sample "
 msgstr "Exemple "
@@ -1479,11 +1591,14 @@ msgstr "Drapeaux / Arguments (Exemple : --video-bit-rate 2M --max-fps=30 --max-s
 msgid "Scrcpy settings"
 msgstr "Paramètres de scrcpy"
 
-##############################################################################
 # Message dialogs and toasts (modules.py)
-##############################################################################
-msgid "Module update URL has issues, inform the module author: %s\nDo you want to skip checking updates for this module?"
-msgstr "L'URL de mise à jour du module a des problèmes, informez l'auteur du module : %s\nVoulez-vous ignorer la vérification des mises à jour pour ce module ?"
+# 
+msgid ""
+"Module update URL has issues, inform the module author: %s\n"
+"Do you want to skip checking updates for this module?"
+msgstr ""
+"L'URL de mise à jour du module a des problèmes, informez l'auteur du module : %s\n"
+"Voulez-vous ignorer la vérification des mises à jour pour ce module ?"
 
 msgid "You have an old or problematic Android platform Tools version %s \n"
 msgstr "Vous avez une ancienne ou problématique version d'Android Platform Tools %s \n"
@@ -1512,8 +1627,12 @@ msgstr "ROM personnalisée :      %s\n"
 msgid "Custom Rom File:        %s\n"
 msgstr "Fichier ROM personnalisé : %s\n"
 
-msgid "\nBoot image:             %s / %s \n"
-msgstr "\nImage de démarrage :     %s / %s \n"
+msgid ""
+"\n"
+"Boot image:             %s / %s \n"
+msgstr ""
+"\n"
+"Image de démarrage :     %s / %s \n"
 
 msgid "                        From: %s\n"
 msgstr "                        De : %s\n"
@@ -1524,8 +1643,12 @@ msgstr "                        Patché avec %s sur %s méthode :     %s\n"
 msgid "                        Patched with %s on %s\n"
 msgstr "                        Patché avec %s sur %s\n"
 
-msgid "\nFlash Mode:             %s\n"
-msgstr "\nMode Flash :             %s\n"
+msgid ""
+"\n"
+"Flash Mode:             %s\n"
+msgstr ""
+"\n"
+"Mode Flash :             %s\n"
 
 msgid "SHA256 of %s%s matches the segment in the filename."
 msgstr "SHA256 de %s%s correspond au segment dans le nom de fichier."
@@ -1533,8 +1656,12 @@ msgstr "SHA256 de %s%s correspond au segment dans le nom de fichier."
 msgid "⚠️ Firmware SHA256 Mismatch"
 msgstr "⚠️ Non-correspondance SHA256 du firmware"
 
-msgid "WARNING! SHA256 of %s%s does not match segments in the filename.\nPlease double check to make sure the checksum is good."
-msgstr "ATTENTION ! Le SHA256 de %s%s ne correspond pas aux segments du nom de fichier.\nVeuillez vérifier pour vous assurer que la somme de contrôle est correcte."
+msgid ""
+"WARNING! SHA256 of %s%s does not match segments in the filename.\n"
+"Please double check to make sure the checksum is good."
+msgstr ""
+"ATTENTION ! Le SHA256 de %s%s ne correspond pas aux segments du nom de fichier.\n"
+"Veuillez vérifier pour vous assurer que la somme de contrôle est correcte."
 
 msgid "Process action"
 msgstr "Action de traitement"
@@ -1545,11 +1672,21 @@ msgstr "❌ Impossible d'extraire %s"
 msgid "Possibly extracted firmware."
 msgstr "Firmware possiblement extrait."
 
-msgid "WARNING: It looks like you have extracted the firmware file.\nand selected the image zip from it.\n\n"
-msgstr "ATTENTION : Il semble que vous ayez extrait le fichier firmware.\net sélectionné le zip d'image à partir de celui-ci.\n\n"
+msgid ""
+"WARNING: It looks like you have extracted the firmware file.\n"
+"and selected the image zip from it.\n"
+"\n"
+msgstr ""
+"ATTENTION : Il semble que vous ayez extrait le fichier firmware.\n"
+"et sélectionné le zip d'image à partir de celui-ci.\n"
+"\n"
 
-msgid "You should not extract the file, please select the downloaded firmware file instead\n\n"
-msgstr "Vous ne devriez pas extraire le fichier, veuillez sélectionner le fichier firmware téléchargé à la place\n\n"
+msgid ""
+"You should not extract the file, please select the downloaded firmware file instead\n"
+"\n"
+msgstr ""
+"Vous ne devriez pas extraire le fichier, veuillez sélectionner le fichier firmware téléchargé à la place\n"
+"\n"
 
 msgid "If this is not the case, and you want to continue with this selection\n"
 msgstr "Si ce n'est pas le cas, et que vous souhaitez continuer avec cette sélection\n"
@@ -1578,8 +1715,12 @@ msgstr "⚠️ Rien à extraire de %s"
 msgid "✅ Process %s time: %s seconds"
 msgstr "✅ Temps de traitement %s : %s secondes"
 
-msgid "WARNING: The target boot.img is not a downgrade.\nAre you sure want to continue?"
-msgstr "ATTENTION : Le boot.img cible n'est pas une rétrogradation.\nÊtes-vous sûr de vouloir continuer ?"
+msgid ""
+"WARNING: The target boot.img is not a downgrade.\n"
+"Are you sure want to continue?"
+msgstr ""
+"ATTENTION : Le boot.img cible n'est pas une rétrogradation.\n"
+"Êtes-vous sûr de vouloir continuer ?"
 
 msgid "Confirm"
 msgstr "Confirmer"
@@ -1587,14 +1728,22 @@ msgstr "Confirmer"
 msgid "Display is Locked!"
 msgstr "L'écran est verrouillé !"
 
-msgid "ERROR: Your phone display is Locked.\n\n"
-msgstr "ERREUR : L'écran de votre téléphone est verrouillé.\n\n"
+msgid ""
+"ERROR: Your phone display is Locked.\n"
+"\n"
+msgstr ""
+"ERREUR : L'écran de votre téléphone est verrouillé.\n"
+"\n"
 
 msgid "Make sure you unlock your display\n"
 msgstr "Assurez-vous de déverrouiller votre écran\n"
 
-msgid "And set the display timeout to at least 1 minute.\n\n"
-msgstr "Et définir le délai d'affichage à au moins 1 minute.\n\n"
+msgid ""
+"And set the display timeout to at least 1 minute.\n"
+"\n"
+msgstr ""
+"Et définir le délai d'affichage à au moins 1 minute.\n"
+"\n"
 
 msgid "After doing so, Click OK to accept and continue.\n"
 msgstr "Après l'avoir fait, cliquez sur OK pour accepter et continuer.\n"
@@ -1608,14 +1757,22 @@ msgstr "Création du patch terminée, continuer"
 msgid "Magisk Manager is not detected."
 msgstr "Magisk Manager n'est pas détecté."
 
-msgid "WARNING: Magisk Manager [%s] is not found on the phone\n\n"
-msgstr "ATTENTION : Magisk Manager [%s] n'est pas trouvé sur le téléphone\n\n"
+msgid ""
+"WARNING: Magisk Manager [%s] is not found on the phone\n"
+"\n"
+msgstr ""
+"ATTENTION : Magisk Manager [%s] n'est pas trouvé sur le téléphone\n"
+"\n"
 
 msgid "If it is installed and hidden, then you should abort and then unhide it.\n"
 msgstr "S'il est installé et caché, vous devriez abandonner puis le démasquer.\n"
 
-msgid "If Magisk is not installed, PixelFlasher can install it for you and use it for patching.\n\n"
-msgstr "Si Magisk n'est pas installé, PixelFlasher peut l'installer pour vous et l'utiliser pour le patching.\n\n"
+msgid ""
+"If Magisk is not installed, PixelFlasher can install it for you and use it for patching.\n"
+"\n"
+msgstr ""
+"Si Magisk n'est pas installé, PixelFlasher peut l'installer pour vous et l'utiliser pour le patching.\n"
+"\n"
 
 msgid "WARNING: Do not install Magisk again if it is currently hidden.\n"
 msgstr "ATTENTION : N'installez pas Magisk à nouveau s'il est actuellement caché.\n"
@@ -1623,8 +1780,12 @@ msgstr "ATTENTION : N'installez pas Magisk à nouveau s'il est actuellement cach
 msgid "Do you want PixelFlasher to download and install Magisk?\n"
 msgstr "Voulez-vous que PixelFlasher télécharge et installe Magisk ?\n"
 
-msgid "You will be given a choice of Magisk Version to install.\n\n"
-msgstr "Vous aurez le choix de la version de Magisk à installer.\n\n"
+msgid ""
+"You will be given a choice of Magisk Version to install.\n"
+"\n"
+msgstr ""
+"Vous aurez le choix de la version de Magisk à installer.\n"
+"\n"
 
 msgid "Click OK to continue with Magisk installation.\n"
 msgstr "Cliquez sur OK pour continuer avec l'installation de Magisk.\n"
@@ -1632,8 +1793,12 @@ msgstr "Cliquez sur OK pour continuer avec l'installation de Magisk.\n"
 msgid "Kernel KMI Override"
 msgstr "Remplacement du KMI du noyau"
 
-msgid "Kernel KMI Override: %s\n\n"
-msgstr "Remplacement du KMI du noyau : %s\n\n"
+msgid ""
+"Kernel KMI Override: %s\n"
+"\n"
+msgstr ""
+"Remplacement du KMI du noyau : %s\n"
+"\n"
 
 msgid "You have set a custom kernel KMI override.\n"
 msgstr "Vous avez défini un remplacement personnalisé du KMI du noyau.\n"
@@ -1653,11 +1818,19 @@ msgstr "Patching manuel APatch"
 msgid "APatch Manual Patching requires CONFIG_KALLSYMS=y in the kernel config.\n"
 msgstr "Le patching manuel APatch nécessite CONFIG_KALLSYMS=y dans la configuration du noyau.\n"
 
-msgid "APatch Manual Patching only supports kernel versions 3.18 - 6.1\n\n"
-msgstr "Le patching manuel APatch prend uniquement en charge les versions de noyau 3.18 - 6.1\n\n"
+msgid ""
+"APatch Manual Patching only supports kernel versions 3.18 - 6.1\n"
+"\n"
+msgstr ""
+"Le patching manuel APatch prend uniquement en charge les versions de noyau 3.18 - 6.1\n"
+"\n"
 
-msgid "Do you want to continue regardless of not meeting the pre-requisites?\n\n"
-msgstr "Voulez-vous continuer malgré le non-respect des conditions préalables ?\n\n"
+msgid ""
+"Do you want to continue regardless of not meeting the pre-requisites?\n"
+"\n"
+msgstr ""
+"Voulez-vous continuer malgré le non-respect des conditions préalables ?\n"
+"\n"
 
 msgid "Click Yes to continue with APatch Manual Patching\n"
 msgstr "Cliquez sur Oui pour continuer avec le patching manuel APatch\n"
@@ -1671,11 +1844,19 @@ msgstr "Télécharger les derniers outils KernelPatch"
 msgid "Latest KernelPatch Tools Pre-release Version: %s\n"
 msgstr "Dernière version préliminaire des outils KernelPatch : %s\n"
 
-msgid "Latest KernelPatch Tools Release Version: %s\n\n"
-msgstr "Dernière version publiée des outils KernelPatch : %s\n\n"
+msgid ""
+"Latest KernelPatch Tools Release Version: %s\n"
+"\n"
+msgstr ""
+"Dernière version publiée des outils KernelPatch : %s\n"
+"\n"
 
-msgid "Do you want to download the latest kptools-android and kpimg-android that includes pre-release versions?\n\n"
-msgstr "Voulez-vous télécharger les derniers kptools-android et kpimg-android qui incluent les versions préliminaires ?\n\n"
+msgid ""
+"Do you want to download the latest kptools-android and kpimg-android that includes pre-release versions?\n"
+"\n"
+msgstr ""
+"Voulez-vous télécharger les derniers kptools-android et kpimg-android qui incluent les versions préliminaires ?\n"
+"\n"
 
 msgid "Click Yes to download the latest pre-release versions: %s\n"
 msgstr "Cliquez sur Oui pour télécharger les dernières versions préliminaires : %s\n"
@@ -1686,11 +1867,19 @@ msgstr "Cliquez sur Non pour télécharger les dernières versions publiées : %
 msgid "%s Boot"
 msgstr "Démarrage %s"
 
-msgid "ERROR: Your phone model is: %s\n\n"
-msgstr "ERREUR : Le modèle de votre téléphone est : %s\n\n"
+msgid ""
+"ERROR: Your phone model is: %s\n"
+"\n"
+msgstr ""
+"ERREUR : Le modèle de votre téléphone est : %s\n"
+"\n"
 
-msgid "The selected Boot is for: %s\n\n"
-msgstr "Le démarrage sélectionné est pour : %s\n\n"
+msgid ""
+"The selected Boot is for: %s\n"
+"\n"
+msgstr ""
+"Le démarrage sélectionné est pour : %s\n"
+"\n"
 
 msgid "Unless you know what you are doing, if you continue flashing\n"
 msgstr "À moins que vous sachiez ce que vous faites, si vous continuez le flashage\n"
@@ -1698,8 +1887,12 @@ msgstr "À moins que vous sachiez ce que vous faites, si vous continuez le flash
 msgid "you risk bricking your device, proceed only if you are absolutely\n"
 msgstr "vous risquez de bricker votre appareil, ne procédez que si vous êtes absolument\n"
 
-msgid "certain that this is what you want, you have been warned.\n\n"
-msgstr "certain que c'est ce que vous voulez, vous avez été averti.\n\n"
+msgid ""
+"certain that this is what you want, you have been warned.\n"
+"\n"
+msgstr ""
+"certain que c'est ce que vous voulez, vous avez été averti.\n"
+"\n"
 
 msgid "Flash action"
 msgstr "Action de flashage"
@@ -1710,8 +1903,12 @@ msgstr "❌ L'appareil n'est pas détecté."
 msgid "❌ Bootloader is locked, cannot flash."
 msgstr "❌ Le bootloader est verrouillé, impossible de flasher."
 
-msgid "Your bootloader is locked or you haven't granted su permissions to shell process.\nDo you want to proceed regardless?"
-msgstr "Votre bootloader est verrouillé ou vous n'avez pas accordé les permissions su au processus shell.\nVoulez-vous continuer quand même ?"
+msgid ""
+"Your bootloader is locked or you haven't granted su permissions to shell process.\n"
+"Do you want to proceed regardless?"
+msgstr ""
+"Votre bootloader est verrouillé ou vous n'avez pas accordé les permissions su au processus shell.\n"
+"Voulez-vous continuer quand même ?"
 
 msgid "❌ Android Platform Tools is not set."
 msgstr "❌ Android Platform Tools n'est pas défini."
@@ -1728,14 +1925,22 @@ msgstr "Vous ne pouvez sideloader que des OTA égales ou supérieures à la vers
 msgid "Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n"
 msgstr "Alternativement, vous pouvez flasher l'image firmware complète (avec effacement des données) pour rétrograder ou patcher l'image de démarrage actuelle pour permettre une rétrogradation sans effacement.\n"
 
-msgid "See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n\n"
-msgstr "Voir l'élément de menu : Outils de développement | AVB Préparer un patch de rétrogradation pour plus de détails.\n\n"
+msgid ""
+"See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n"
+"\n"
+msgstr ""
+"Voir l'élément de menu : Outils de développement | AVB Préparer un patch de rétrogradation pour plus de détails.\n"
+"\n"
 
 msgid "If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n"
 msgstr "Si vous souhaitez toujours continuer, cliquez sur OUI pour accepter et continuer. ou NON pour abandonner.\n"
 
-msgid "You have selected to WIPE data\nAre you sure want to continue?"
-msgstr "Vous avez sélectionné d'EFFACER les données\nÊtes-vous sûr de vouloir continuer ?"
+msgid ""
+"You have selected to WIPE data\n"
+"Are you sure want to continue?"
+msgstr ""
+"Vous avez sélectionné d'EFFACER les données\n"
+"Êtes-vous sûr de vouloir continuer ?"
 
 msgid "Wipe Data"
 msgstr "Effacer les données"
@@ -1743,8 +1948,14 @@ msgstr "Effacer les données"
 msgid "✅ Wipe Data is accepted."
 msgstr "✅ L'effacement des données est accepté."
 
-msgid "You have selected the flash option: Wipe\nThis will wipe your data\nAre you sure want to continue?"
-msgstr "Vous avez sélectionné l'option de flash : Effacer\nCela effacera vos données\nÊtes-vous sûr de vouloir continuer ?"
+msgid ""
+"You have selected the flash option: Wipe\n"
+"This will wipe your data\n"
+"Are you sure want to continue?"
+msgstr ""
+"Vous avez sélectionné l'option de flash : Effacer\n"
+"Cela effacera vos données\n"
+"Êtes-vous sûr de vouloir continuer ?"
 
 msgid "Flash option: Wipe"
 msgstr "Option de flash : Effacer"
@@ -1752,8 +1963,14 @@ msgstr "Option de flash : Effacer"
 msgid "✅ Wipe is accepted."
 msgstr "✅ L'effacement est accepté."
 
-msgid "You have selected the flash option: Force\nThis will wipe your data\nAre you sure want to continue?"
-msgstr "Vous avez sélectionné l'option de flash : Forcer\nCela effacera vos données\nÊtes-vous sûr de vouloir continuer ?"
+msgid ""
+"You have selected the flash option: Force\n"
+"This will wipe your data\n"
+"Are you sure want to continue?"
+msgstr ""
+"Vous avez sélectionné l'option de flash : Forcer\n"
+"Cela effacera vos données\n"
+"Êtes-vous sûr de vouloir continuer ?"
 
 msgid "Flash option: Force"
 msgstr "Option de flash : Forcer"
@@ -1761,17 +1978,18 @@ msgstr "Option de flash : Forcer"
 msgid "✅ Force flag is accepted."
 msgstr "✅ Le drapeau Force est accepté."
 
-msgid "❌ Not enough disk space."
-msgstr "❌ Espace disque insuffisant."
-
 msgid "❌ Full OTA or factory image must be selected."
 msgstr "❌ Une OTA complète ou une image d'usine doit être sélectionnée."
 
 msgid "Tensor device not on Android 13 or higher"
 msgstr "Appareil Tensor pas sous Android 13 ou supérieur"
 
-msgid "WARNING: Your phone OS version is lower than Android 13.\n\n"
-msgstr "ATTENTION : La version OS de votre téléphone est inférieure à Android 13.\n\n"
+msgid ""
+"WARNING: Your phone OS version is lower than Android 13.\n"
+"\n"
+msgstr ""
+"ATTENTION : La version OS de votre téléphone est inférieure à Android 13.\n"
+"\n"
 
 msgid "If you are upgrading to Android 13 or newer,\n"
 msgstr "Si vous effectuez une mise à niveau vers Android 13 ou plus récent,\n"
@@ -1791,14 +2009,22 @@ msgstr "Cela empêche l'appareil de revenir à des versions précédentes vulné
 msgid "After flashing an Android 13 build on these devices\n"
 msgstr "Après avoir flashé une version Android 13 sur ces appareils\n"
 
-msgid "you will not be able to flash and boot older Android 12 builds.\n\n"
-msgstr "vous ne pourrez pas flasher et démarrer d'anciennes versions Android 12.\n\n"
+msgid ""
+"you will not be able to flash and boot older Android 12 builds.\n"
+"\n"
+msgstr ""
+"vous ne pourrez pas flasher et démarrer d'anciennes versions Android 12.\n"
+"\n"
 
 msgid "Selecting the option 'Flash to both slots'\n"
 msgstr "En sélectionnant l'option 'Flasher sur les deux emplacements'\n"
 
-msgid "Will take care of that.\n\n"
-msgstr "S'occupera de cela.\n\n"
+msgid ""
+"Will take care of that.\n"
+"\n"
+msgstr ""
+"S'occupera de cela.\n"
+"\n"
 
 msgid "Click OK to continue as is.\n"
 msgstr "Cliquez sur OK pour continuer tel quel.\n"
@@ -1830,8 +2056,12 @@ msgstr "❌ Fichier ROM introuvable."
 msgid "Device / Firmware Mismatch"
 msgstr "Non-correspondance appareil / firmware"
 
-msgid "The selected firmware is for: %s\n\n"
-msgstr "Le firmware sélectionné est pour : %s\n\n"
+msgid ""
+"The selected firmware is for: %s\n"
+"\n"
+msgstr ""
+"Le firmware sélectionné est pour : %s\n"
+"\n"
 
 msgid "✅ Device / Firmware mismatch acknowledged."
 msgstr "✅ Non-correspondance appareil / firmware reconnue."
@@ -1863,11 +2093,14 @@ msgstr "⚠️ L'appareil n'est pas trouvé après le redémarrage vers le bootl
 msgid "✅ Flashing elapsed time: %s seconds"
 msgstr "✅ Temps écoulé de flashage : %s secondes"
 
-msgid "You have selected  WIPE option.\nAdb debugging will be reset and disabled\nHence patch or vbmeta flashing will be skipped."
-msgstr "Vous avez sélectionné l'option EFFACER.\nLe débogage adb sera réinitialisé et désactivé\nPar conséquent, le flashage du patch ou de vbmeta sera ignoré."
-
-msgid "%s %s \n"
-msgstr "%s %s \n"
+msgid ""
+"You have selected  WIPE option.\n"
+"Adb debugging will be reset and disabled\n"
+"Hence patch or vbmeta flashing will be skipped."
+msgstr ""
+"Vous avez sélectionné l'option EFFACER.\n"
+"Le débogage adb sera réinitialisé et désactivé\n"
+"Par conséquent, le flashage du patch ou de vbmeta sera ignoré."
 
 msgid "Device is not detected."
 msgstr "L'appareil n'est pas détecté."
@@ -1896,11 +2129,12 @@ msgstr "- Appuyez sur le bouton d'alimentation pour appliquer.\n"
 msgid "When done, the device should reboot to %s <br/>\n"
 msgstr "Une fois terminé, l'appareil devrait redémarrer vers %s <br/>\n"
 
-msgid "Wait for the device to fully boot to %s <br/>\n"
-msgstr "Attendez que l'appareil démarre complètement vers %s <br/>\n"
-
-msgid "Click on **Done rebooting to %s, continue** button <br/>\n"
-msgstr "Cliquez sur le bouton **Redémarrage vers %s terminé, continuer** <br/>\n"
+msgid ""
+"Wait for the device to fully boot to %s <br/>\n"
+"\n"
+msgstr ""
+"Attendez que l'appareil démarre complètement vers %s <br/>\n"
+"\n"
 
 msgid "or hit the **Cancel** button to abort.\n"
 msgstr "ou appuyez sur le bouton **Annuler** pour abandonner.\n"
@@ -1923,11 +2157,12 @@ msgstr "- Appuyez sur le bouton latéral pour appliquer.\n"
 msgid "When done, the watch should reboot to bootloader mode <br/>\n"
 msgstr "Une fois terminé, la montre devrait redémarrer en mode bootloader <br/>\n"
 
-msgid "Wait for the watch to indicate that it is in bootloader mode <br/>\n"
-msgstr "Attendez que la montre indique qu'elle est en mode bootloader <br/>\n"
-
-msgid "Click on **Done rebooting to bootloader, continue** button <br/>\n"
-msgstr "Cliquez sur le bouton **Redémarrage vers le bootloader terminé, continuer** <br/>\n"
+msgid ""
+"Wait for the watch to indicate that it is in bootloader mode <br/>\n"
+"\n"
+msgstr ""
+"Attendez que la montre indique qu'elle est en mode bootloader <br/>\n"
+"\n"
 
 msgid "- Using touch, scroll and select **Reboot to system now**\n"
 msgstr "- À l'aide du tactile, faites défiler et sélectionnez **Redémarrer vers le système maintenant**\n"
@@ -1935,12 +2170,8 @@ msgstr "- À l'aide du tactile, faites défiler et sélectionnez **Redémarrer v
 msgid "When applied, the watch should reboot to system. <br/>\n"
 msgstr "Une fois appliqué, la montre devrait redémarrer vers le système. <br/>\n"
 
-msgid "Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n"
-msgstr "Cliquez sur le bouton **Redémarrage vers le système terminé, continuer** lorsque l'OS de la montre est complètement chargé.\n"
-
-##############################################################################
 # Pif Manager
-##############################################################################
+# 
 msgid "Active Pif"
 msgstr "Pif actif"
 
@@ -1965,11 +2196,29 @@ msgstr "Sélectionner un dossier pour importer des fichiers json pif."
 msgid "Output"
 msgstr "Sortie"
 
-msgid "Console Output:\nIt could be the json output of processed prop\nor it could be the Play Integrity Check result.\n\nThis is not what currently is on the device."
-msgstr "Sortie de console :\nCela pourrait être la sortie json d'une prop traitée\nou ce pourrait être le résultat de la vérification d'intégrité Play.\n\nCe n'est pas ce qui est actuellement sur l'appareil."
+msgid ""
+"Console Output:\n"
+"It could be the json output of processed prop\n"
+"or it could be the Play Integrity Check result.\n"
+"\n"
+"This is not what currently is on the device."
+msgstr ""
+"Sortie de console :\n"
+"Cela pourrait être la sortie json d'une prop traitée\n"
+"ou ce pourrait être le résultat de la vérification d'intégrité Play.\n"
+"\n"
+"Ce n'est pas ce qui est actuellement sur l'appareil."
 
-msgid "Smart Paste:\nSets First API to the set value if it is missing or forced.\nReprocesses the output window content to adapt to current module requirements.\nPastes to Active pif."
-msgstr "Collage intelligent :\nDéfinit la première API à la valeur définie si elle est manquante ou forcée.\nRetraite le contenu de la fenêtre de sortie pour l'adapter aux exigences du module actuel.\nColle vers le pif actif."
+msgid ""
+"Smart Paste:\n"
+"Sets First API to the set value if it is missing or forced.\n"
+"Reprocesses the output window content to adapt to current module requirements.\n"
+"Pastes to Active pif."
+msgstr ""
+"Collage intelligent :\n"
+"Définit la première API à la valeur définie si elle est manquante ou forcée.\n"
+"Retraite le contenu de la fenêtre de sortie pour l'adapter aux exigences du module actuel.\n"
+"Colle vers le pif actif."
 
 msgid "Paste the console window content to Active pif."
 msgstr "Coller le contenu de la fenêtre de console vers le pif actif."
@@ -1977,11 +2226,23 @@ msgstr "Coller le contenu de la fenêtre de console vers le pif actif."
 msgid "Paste the Active pif to console window."
 msgstr "Coller le pif actif vers la fenêtre de console."
 
-msgid "Reprocess current Active Pif window json.\nUseful if you changed module version which might require additional / different fields."
-msgstr "Retraiter le json de la fenêtre Pif actif actuelle.\nUtile si vous avez changé la version du module qui pourrait nécessiter des champs supplémentaires / différents."
+msgid ""
+"Reprocess current Active Pif window json.\n"
+"Useful if you changed module version which might require additional / different fields."
+msgstr ""
+"Retraiter le json de la fenêtre Pif actif actuelle.\n"
+"Utile si vous avez changé la version du module qui pourrait nécessiter des champs supplémentaires / différents."
 
-msgid "Reprocess one or many json file(s)\nUseful if you changed module version which might require additional / different fields.\nIf a single file is selected, the new json will output to console output\nHowever if multiple files are selected, the selected file will be updated in place."
-msgstr "Retraiter un ou plusieurs fichier(s) json\nUtile si vous avez changé la version du module qui pourrait nécessiter des champs supplémentaires / différents.\nSi un seul fichier est sélectionné, le nouveau json sera envoyé à la sortie de la console\nCependant, si plusieurs fichiers sont sélectionnés, le fichier sélectionné sera mis à jour sur place."
+msgid ""
+"Reprocess one or many json file(s)\n"
+"Useful if you changed module version which might require additional / different fields.\n"
+"If a single file is selected, the new json will output to console output\n"
+"However if multiple files are selected, the selected file will be updated in place."
+msgstr ""
+"Retraiter un ou plusieurs fichier(s) json\n"
+"Utile si vous avez changé la version du module qui pourrait nécessiter des champs supplémentaires / différents.\n"
+"Si un seul fichier est sélectionné, le nouveau json sera envoyé à la sortie de la console\n"
+"Cependant, si plusieurs fichiers sont sélectionnés, le fichier sélectionné sera mis à jour sur place."
 
 msgid "Process one or many json file(s) to generate the FrameworkPatcher formatted code excerpts.\n"
 msgstr "Traiter un ou plusieurs fichier(s) json pour générer les extraits de code formatés FrameworkPatcher.\n"
@@ -2034,8 +2295,12 @@ msgstr "Créer pif.json / spoof_build_vars"
 msgid "Push print, no validation"
 msgstr "Envoyer impression, sans validation"
 
-msgid "Pushes the print as is without performing any validation.\nThis is useful to retain comments."
-msgstr "Envoie l'impression telle quelle sans effectuer de validation.\nCeci est utile pour conserver les commentaires."
+msgid ""
+"Pushes the print as is without performing any validation.\n"
+"This is useful to retain comments."
+msgstr ""
+"Envoie l'impression telle quelle sans effectuer de validation.\n"
+"Ceci est utile pour conserver les commentaires."
 
 msgid "Reload print"
 msgstr "Recharger impression"
@@ -2100,14 +2365,24 @@ msgstr "Après avoir enregistré (envoyé) l'impression, exécuter automatiqueme
 msgid "Disable UIAutomator"
 msgstr "Désactiver UIAutomator"
 
-msgid "Disables UIAutomator\nThis is useful for devices with buggy UIAutomator.\nNOTE: Create the coords.json file manually to make use of automated testing."
-msgstr "Désactive UIAutomator\nCeci est utile pour les appareils avec UIAutomator bogué.\nREMARQUE : Créez manuellement le fichier coords.json pour utiliser les tests automatisés."
+msgid ""
+"Disables UIAutomator\n"
+"This is useful for devices with buggy UIAutomator.\n"
+"NOTE: Create the coords.json file manually to make use of automated testing."
+msgstr ""
+"Désactive UIAutomator\n"
+"Ceci est utile pour les appareils avec UIAutomator bogué.\n"
+"REMARQUE : Créez manuellement le fichier coords.json pour utiliser les tests automatisés."
 
 msgid "Play Integrity Check"
 msgstr "Vérification de Play Integrity"
 
-msgid "Play Integrity API Checker\nNote: Need to install app from Play store."
-msgstr "Vérificateur d'API Play Integrity\nRemarque : Nécessite d'installer l'application depuis le Play Store."
+msgid ""
+"Play Integrity API Checker\n"
+"Note: Need to install app from Play store."
+msgstr ""
+"Vérificateur d'API Play Integrity\n"
+"Remarque : Nécessite d'installer l'application depuis le Play Store."
 
 msgid "Latest"
 msgstr "Plus récent"
@@ -2115,8 +2390,12 @@ msgstr "Plus récent"
 msgid "Custom"
 msgstr "Personnalisé"
 
-msgid "Select 'Latest' to get the latest Pixel beta pif (Includes Developer Preview).\nSelect 'Custom' to set a custom Android version code."
-msgstr "Sélectionnez 'Plus récent' pour obtenir le dernier pif beta Pixel (inclut la Developer Preview).\nSélectionnez 'Personnalisé' pour définir un code de version Android personnalisé."
+msgid ""
+"Select 'Latest' to get the latest Pixel beta pif (Includes Developer Preview).\n"
+"Select 'Custom' to set a custom Android version code."
+msgstr ""
+"Sélectionnez 'Plus récent' pour obtenir le dernier pif beta Pixel (inclut la Developer Preview).\n"
+"Sélectionnez 'Personnalisé' pour définir un code de version Android personnalisé."
 
 msgid "Set a valid Android version code."
 msgstr "Définir un code de version Android valide."
@@ -2127,23 +2406,29 @@ msgstr "Obtenir Pif Beta Pixel"
 msgid "Get the latest Pixel beta pif."
 msgstr "Obtenir le dernier pif beta Pixel."
 
-msgid "Get Xiaomi Pif"
-msgstr "Obtenir Pif Xiaomi"
-
-msgid "Get Xiaomi.eu pif\nEasy to start but is not recommended as it gets banned quickly.\nRecommended to find your own."
-msgstr "Obtenir pif Xiaomi.eu\nFacile à démarrer mais non recommandé car il est rapidement banni.\nRecommandé de trouver le vôtre."
-
 msgid "Get TheFreeman193 Random Pif"
 msgstr "Obtenir Pif aléatoire TheFreeman193"
 
-msgid "Get a random pif from TheFreeman193 repository.\nNote: The pif might or might not work."
-msgstr "Obtenir un pif aléatoire du dépôt TheFreeman193.\nRemarque : Le pif peut fonctionner ou non."
+msgid ""
+"Get a random pif from TheFreeman193 repository.\n"
+"Note: The pif might or might not work."
+msgstr ""
+"Obtenir un pif aléatoire du dépôt TheFreeman193.\n"
+"Remarque : Le pif peut fonctionner ou non."
 
-msgid "No Device is selected.\nPif Manager features are set to limited mode."
-msgstr "Aucun appareil n'est sélectionné.\nLes fonctionnalités du Gestionnaire Pif sont définies en mode limité."
+msgid ""
+"No Device is selected.\n"
+"Pif Manager features are set to limited mode."
+msgstr ""
+"Aucun appareil n'est sélectionné.\n"
+"Les fonctionnalités du Gestionnaire Pif sont définies en mode limité."
 
-msgid "Device is not rooted or SU permissions to adb shell is not granted.\nPif Manager features are set to limited mode."
-msgstr "L'appareil n'est pas rooté ou les permissions SU au shell adb ne sont pas accordées.\nLes fonctionnalités du Gestionnaire Pif sont définies en mode limité."
+msgid ""
+"Device is not rooted or SU permissions to adb shell is not granted.\n"
+"Pif Manager features are set to limited mode."
+msgstr ""
+"L'appareil n'est pas rooté ou les permissions SU au shell adb ne sont pas accordées.\n"
+"Les fonctionnalités du Gestionnaire Pif sont définies en mode limité."
 
 msgid "Update print"
 msgstr "Mettre à jour impression"
@@ -2154,8 +2439,12 @@ msgstr "Mettre à jour pif.json / spoof_build_vars."
 msgid "Create pif.json / spoof_build_vars."
 msgstr "Créer pif.json / spoof_build_vars."
 
-msgid "Getting Pixel beta print ...\nPlease be patient this could take some time ..."
-msgstr "Obtention de l'impression beta Pixel...\nVeuillez patienter, cela peut prendre du temps..."
+msgid ""
+"Getting Pixel beta print ...\n"
+"Please be patient this could take some time ..."
+msgstr ""
+"Obtention de l'impression beta Pixel...\n"
+"Veuillez patienter, cela peut prendre du temps..."
 
 msgid "Failed to get beta print."
 msgstr "Échec de l'obtention de l'impression beta."
@@ -2163,8 +2452,12 @@ msgstr "Échec de l'obtention de l'impression beta."
 msgid "Active pif not in sync"
 msgstr "Pif actif non synchronisé"
 
-msgid "⚠️ WARNING! Device pif is not in sync with Active Pif contents.\nThe result will not be reflective of the Active pif you're viewing."
-msgstr "⚠️ ATTENTION ! Le pif de l'appareil n'est pas synchronisé avec le contenu du Pif actif.\nLe résultat ne reflétera pas le pif actif que vous consultez."
+msgid ""
+"⚠️ WARNING! Device pif is not in sync with Active Pif contents.\n"
+"The result will not be reflective of the Active pif you're viewing."
+msgstr ""
+"⚠️ ATTENTION ! Le pif de l'appareil n'est pas synchronisé avec le contenu du Pif actif.\n"
+"Le résultat ne reflétera pas le pif actif que vous consultez."
 
 msgid "Choose property files to open"
 msgstr "Choisir les fichiers de propriétés à ouvrir"
@@ -2172,8 +2465,12 @@ msgstr "Choisir les fichiers de propriétés à ouvrir"
 msgid "Select a Device Image"
 msgstr "Sélectionner une image d'appareil"
 
-msgid "Processing %s ...\nPlease be patient this could take some time ..."
-msgstr "Traitement de %s...\nVeuillez patienter, cela peut prendre du temps..."
+msgid ""
+"Processing %s ...\n"
+"Please be patient this could take some time ..."
+msgstr ""
+"Traitement de %s...\n"
+"Veuillez patienter, cela peut prendre du temps..."
 
 msgid "Image format not supported"
 msgstr "Format d'image non pris en charge"
@@ -2181,8 +2478,12 @@ msgstr "Format d'image non pris en charge"
 msgid "Select folder to bulk process props files"
 msgstr "Sélectionner un dossier pour traiter en masse les fichiers props"
 
-msgid "The contents is different than what is currently on the device.\nUpdate the print before testing."
-msgstr "Le contenu est différent de ce qui se trouve actuellement sur l'appareil.\nMettez à jour l'impression avant de tester."
+msgid ""
+"The contents is different than what is currently on the device.\n"
+"Update the print before testing."
+msgstr ""
+"Le contenu est différent de ce qui se trouve actuellement sur l'appareil.\n"
+"Mettez à jour l'impression avant de tester."
 
 msgid "Active pif is saved in favorites."
 msgstr "Le pif actif est enregistré dans les favoris."
@@ -2205,50 +2506,28 @@ msgstr "Enregistrer Pif dans les favoris"
 msgid "Select folder to Import Pifs"
 msgstr "Sélectionner un dossier pour importer des Pifs"
 
-##############################################################################
 # Magisk
-##############################################################################
+# 
 msgid "❌ ERROR: You must first select a valid device."
 msgstr "❌ ERREUR : Vous devez d'abord sélectionner un appareil valide."
-
-msgid "Manage Magisk"
-msgstr "Gérer Magisk"
 
 msgid "When you press the OK button, the Modules with checkbox selected will be enabled and the rest will be disabled."
 msgstr "Lorsque vous appuyez sur le bouton OK, les modules avec case à cocher sélectionnée seront activés et les autres seront désactivés."
 
-msgid "Magisk Modules"
-msgstr "Modules Magisk"
-
-msgid "Enable / Disable Magisk modules"
-msgstr "Activer / Désactiver les modules Magisk"
-
 msgid "Install Module"
 msgstr "Installer le module"
-
-msgid "Install magisk module."
-msgstr "Installer le module magisk."
 
 msgid "Update Module"
 msgstr "Mettre à jour le module"
 
-msgid "Update magisk module."
-msgstr "Mettre à jour le module magisk."
-
 msgid "Uninstall Module"
 msgstr "Désinstaller le module"
-
-msgid "Uninstall magisk module."
-msgstr "Désinstaller le module magisk."
 
 msgid "Run Action"
 msgstr "Exécuter l'action"
 
 msgid "Run Module action.sh."
 msgstr "Exécuter action.sh du module."
-
-msgid "Install Pif / TS Module"
-msgstr "Installer le module Pif / TS"
 
 msgid "Install Play Integrity Fix related modules."
 msgstr "Installer le module Play Integrity Fix."
@@ -2286,9 +2565,6 @@ msgstr "Désactiver la liste de refus Magisk"
 msgid "Refresh"
 msgstr "Actualiser"
 
-msgid "Refresh Magisk modules list."
-msgstr "Actualiser la liste des modules Magisk."
-
 msgid "To manage denylist or to manage SU permissions, use PixelFlasher's App Manager feature."
 msgstr "Pour gérer la liste de refus ou pour gérer les permissions SU, utilisez la fonction Gestionnaire d'applications de PixelFlasher."
 
@@ -2303,9 +2579,6 @@ msgstr "## Vous devez redémarrer votre appareil pour que les changements prenne
 
 msgid "osm0sis PlayIntegrityFork"
 msgstr "osm0sis PlayIntegrityFork"
-
-msgid "chiteroman PlayIntegrityFix"
-msgstr "chiteroman PlayIntegrityFix"
 
 msgid "PIF Module"
 msgstr "Module PIF"
@@ -2343,9 +2616,8 @@ msgstr "Applications et ADB"
 msgid "Disabled"
 msgstr "Désactivé"
 
-##############################################################################
 # Rooting App
-##############################################################################
+# 
 msgid "Download and Install Rooting Application"
 msgstr "Télécharger et installer l'application de rootage"
 
@@ -2367,8 +2639,12 @@ msgstr "URL"
 msgid "Package"
 msgstr "Paquet"
 
-msgid "WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\nFirst unhide Magisk before attempting an install."
-msgstr "ATTENTION ! N'installez pas Magisk si vous avez déjà un Magisk caché (stub) installé.\nDémasquez d'abord Magisk avant de tenter une installation."
+msgid ""
+"WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\n"
+"First unhide Magisk before attempting an install."
+msgstr ""
+"ATTENTION ! N'installez pas Magisk si vous avez déjà un Magisk caché (stub) installé.\n"
+"Démasquez d'abord Magisk avant de tenter une installation."
 
 msgid "Download the rooting app."
 msgstr "Télécharger l'application de rootage."
@@ -2388,8 +2664,12 @@ msgstr "Appareil non pris en charge"
 msgid "The selected Magisk is not supported for your device\n"
 msgstr "Le Magisk sélectionné n'est pas pris en charge pour votre appareil\n"
 
-msgid "Only Pixel 7 (panther) and Pixel 7 Pro (cheetah) and Pixel 7a (lynx) and Pixel Tablet (tangorpro) are currently supported.\n\n"
-msgstr "Seuls les Pixel 7 (panther), Pixel 7 Pro (cheetah), Pixel 7a (lynx) et Pixel Tablet (tangorpro) sont actuellement pris en charge.\n\n"
+msgid ""
+"Only Pixel 7 (panther) and Pixel 7 Pro (cheetah) and Pixel 7a (lynx) and Pixel Tablet (tangorpro) are currently supported.\n"
+"\n"
+msgstr ""
+"Seuls les Pixel 7 (panther), Pixel 7 Pro (cheetah), Pixel 7a (lynx) et Pixel Tablet (tangorpro) sont actuellement pris en charge.\n"
+"\n"
 
 msgid "Unless you know what you are doing, if you choose to continue\n"
 msgstr "À moins que vous sachiez ce que vous faites, si vous choisissez de continuer\n"
@@ -2397,9 +2677,8 @@ msgstr "À moins que vous sachiez ce que vous faites, si vous choisissez de cont
 msgid "you risk running into serious issues, proceed only if you are absolutely\n"
 msgstr "vous risquez de rencontrer de graves problèmes, ne procédez que si vous êtes absolument\n"
 
-##############################################################################
 # Magisk Backup Manager
-##############################################################################
+# 
 msgid "Check / Uncheck All"
 msgstr "Cocher / Décocher tout"
 
@@ -2409,14 +2688,26 @@ msgstr "Supprimer les sauvegardes cochées"
 msgid "Add Backup from Computer"
 msgstr "Ajouter une sauvegarde depuis l'ordinateur"
 
-msgid "Select a boot.img and create a backup from it.\nWARNING! No verification is done if the selected file is stock boot image or even for the correct device."
-msgstr "Sélectionnez un boot.img et créez une sauvegarde à partir de celui-ci.\nATTENTION ! Aucune vérification n'est effectuée pour savoir si le fichier sélectionné est une image de démarrage stock ou même pour le bon appareil."
+msgid ""
+"Select a boot.img and create a backup from it.\n"
+"WARNING! No verification is done if the selected file is stock boot image or even for the correct device."
+msgstr ""
+"Sélectionnez un boot.img et créez une sauvegarde à partir de celui-ci.\n"
+"ATTENTION ! Aucune vérification n'est effectuée pour savoir si le fichier sélectionné est une image de démarrage stock ou même pour le bon appareil."
 
 msgid "Auto Create Backup"
 msgstr "Créer automatiquement une sauvegarde"
 
-msgid "Checks current boot partition,\nFf it is a Magisk Patched with SHA1\nand the boot.img is available, then it\nAutomatically creates a backup of boot image."
-msgstr "Vérifie la partition de démarrage actuelle,\nS'il s'agit d'un Magisk Patché avec SHA1\net que le boot.img est disponible, alors il\nCrée automatiquement une sauvegarde de l'image de démarrage."
+msgid ""
+"Checks current boot partition,\n"
+"Ff it is a Magisk Patched with SHA1\n"
+"and the boot.img is available, then it\n"
+"Automatically creates a backup of boot image."
+msgstr ""
+"Vérifie la partition de démarrage actuelle,\n"
+"S'il s'agit d'un Magisk Patché avec SHA1\n"
+"et que le boot.img est disponible, alors il\n"
+"Crée automatiquement une sauvegarde de l'image de démarrage."
 
 msgid "Closes this dialog"
 msgstr "Ferme cette boîte de dialogue"
@@ -2436,9 +2727,8 @@ msgstr "Tout décocher"
 msgid "Copy to Clipboard"
 msgstr "Copier dans le presse-papiers"
 
-##############################################################################
 # App Manager
-##############################################################################
+# 
 msgid "Set SU Permission"
 msgstr "Définir les permissions SU"
 
@@ -2487,11 +2777,12 @@ msgstr "Afficher les applications système"
 msgid "Show 3rd Party apps"
 msgstr "Afficher les applications tierces"
 
-msgid "Get All Application Names"
-msgstr "Obtenir tous les noms d'applications"
-
-msgid "Extracts App names, and caches them for faster loading in the future.\nNOTE: This could take a while."
-msgstr "Extrait les noms d'applications et les met en cache pour un chargement plus rapide à l'avenir.\nREMARQUE : Cela peut prendre un certain temps."
+msgid ""
+"Extracts App names, and caches them for faster loading in the future.\n"
+"NOTE: This could take a while."
+msgstr ""
+"Extrait les noms d'applications et les met en cache pour un chargement plus rapide à l'avenir.\n"
+"REMARQUE : Cela peut prendre un certain temps."
 
 msgid "Disable"
 msgstr "Désactiver"
@@ -2583,20 +2874,21 @@ msgstr "Supprimer le paquet de la liste de refus Magisk"
 msgid "SU Permission ..."
 msgstr "Permission SU ..."
 
-msgid "Before switching slots, please make sure your device is not subject to ARB concerns.\nAre you sure want to continue?"
-msgstr "Avant de changer d'emplacement, assurez-vous que votre appareil n'est pas soumis à des problèmes d'ARB.\nÊtes-vous sûr de vouloir continuer?"
+msgid ""
+"Before switching slots, please make sure your device is not subject to ARB concerns.\n"
+"Are you sure want to continue?"
+msgstr ""
+"Avant de changer d'emplacement, assurez-vous que votre appareil n'est pas soumis à des problèmes d'ARB.\n"
+"Êtes-vous sûr de vouloir continuer?"
 
-msgid "Switch Slot potential concerns"
-msgstr "Problèmes potentiels de changement d'emplacement"
-
-msgid "## ⚠️ WARNING: You have selected to flash both slots.<br/>\n"
-msgstr "## ⚠️ AVERTISSEMENT: Vous avez choisi de flasher les deux emplacements.<br/>\n"
-
-msgid "Please make sure your device is not subject to ARB concerns before clicking continue.<br/>\n"
-msgstr "Veuillez vous assurer que votre appareil n'est pas soumis à des problèmes d'ARB avant de cliquer sur continuer.<br/>\n"
-
-msgid "You have selected the flash option: Flash to both slots\nPlease make sure your device is not subject to ARB concerns.\nAre you sure want to continue?"
-msgstr "Vous avez sélectionné l'option de flash: Flasher les deux emplacements\nVeuillez vous assurer que votre appareil n'est pas soumis à des problèmes d'ARB.\nÊtes-vous sûr de vouloir continuer?"
+msgid ""
+"You have selected the flash option: Flash to both slots\n"
+"Please make sure your device is not subject to ARB concerns.\n"
+"Are you sure want to continue?"
+msgstr ""
+"Vous avez sélectionné l'option de flash: Flasher les deux emplacements\n"
+"Veuillez vous assurer que votre appareil n'est pas soumis à des problèmes d'ARB.\n"
+"Êtes-vous sûr de vouloir continuer?"
 
 msgid "Flash option: Flash to both slots"
 msgstr "Option de flash: Flasher les deux emplacements"
@@ -2616,14 +2908,19 @@ msgstr "Ouvrir l'URL"
 msgid "Open a URL in the default browser"
 msgstr "Ouvrir une URL dans le navigateur par défaut"
 
-##############################################################################
 # Additions 2025-07-20
-##############################################################################
+# 
 msgid "Keep Temp Files"
 msgstr "Conserver les fichiers temporaires"
 
-msgid "Enabling this will keep temporary files used for patching.\nThis is useful for debugging purposes.\nIt is recommended to keep this disabled."
-msgstr "L'activation de cette option conservera les fichiers temporaires utilisés pour le patching.\nCeci est utile à des fins de débogage.\nIl est recommandé de laisser cette option désactivée."
+msgid ""
+"Enabling this will keep temporary files used for patching.\n"
+"This is useful for debugging purposes.\n"
+"It is recommended to keep this disabled."
+msgstr ""
+"L'activation de cette option conservera les fichiers temporaires utilisés pour le patching.\n"
+"Ceci est utile à des fins de débogage.\n"
+"Il est recommandé de laisser cette option désactivée."
 
 msgid "Logcat"
 msgstr "Logcat"
@@ -2768,9 +3065,9 @@ msgstr "Aucun appareil connecté"
 
 msgid "Logcat buffer cleared"
 msgstr "Buffer logcat effacé"
-##############################################################################
+
 # Additions 2025-09-08
-##############################################################################
+# 
 msgid "Select Package for TargetedFix Target"
 msgstr "Sélectionner le paquet pour la cible TargetedFix"
 
@@ -2819,12 +3116,11 @@ msgstr "Exécuter automatiquement migrate.sh"
 msgid "After saving (pushing) print, automatically run migrate.sh"
 msgstr "Après avoir enregistré (envoyé) l'impression, exécuter automatiquement migrate.sh"
 
-msgid "	- Contents of every app json configuration referenced in target.txt\n"
+msgid "\t- Contents of every app json configuration referenced in target.txt\n"
 msgstr "    - Contenu de chaque configuration json d'application référencée dans target.txt\n"
 
-##############################################################################
 # Additions 2025-09-24
-##############################################################################
+# 
 msgid "There will be two versions created.<br/>\n"
 msgstr "Il y aura deux versions créées.<br/>\n"
 
@@ -2849,48 +3145,27 @@ msgstr "- Versions du Playstore et de GMS.\n"
 msgid "Redact Keybox details"
 msgstr "Rédiger les détails du Keybox"
 
-##############################################################################
 # Additions 2025-10-01
-##############################################################################
+# 
 msgid "Patch with SukiSU"
 msgstr "Patch avec SukiSU"
 
 msgid "Patch with SukiSU LKM"
 msgstr "Patch avec SukiSU LKM"
 
-msgid "Select a pre-built kernel flavor"
-msgstr "Sélectionner une saveur de noyau pré-construite"
-
-msgid "ShirkNeko flavor kernel"
-msgstr "Kernel saveur ShirkNeko"
-
-msgid "MiRinFork flavored kernel"
-msgstr "Kernel saveur MiRinFork"
-
-msgid "WildKernels"
-msgstr "WildKernels"
-
-##############################################################################
 # Additions 2025-10-05
-##############################################################################
+# 
 msgid "Convert console content from env (key=value) prop format to json"
 msgstr "Convertir le contenu de la console du format env (clé=valeur) en json"
 
 msgid "Convert console content from json to env (key=value) prop format"
 msgstr "Convertir le contenu de la console du format json en format env (clé=valeur)"
 
-##############################################################################
-# Additions 2025-10-11
-##############################################################################
-msgid "Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU"
-msgstr "Télécharger / Installer une application de rootage comme Magisk ou KernelSU* ou APatch ou SukiSU ou Wild_KSU"
-
 msgid "Push TF Prop"
 msgstr "Envoyer TF Prop"
 
-##############################################################################
 # Additions 2025-10-18
-##############################################################################
+# 
 msgid "Select Device"
 msgstr "Sélectionner l'appareil"
 
@@ -2906,21 +3181,33 @@ msgstr "Kernel KMI deviné par PixelFlasher"
 msgid "Your device kernel KMI is unknown probably because you're using\n"
 msgstr "Le KMI du noyau de votre appareil est inconnu probablement parce que vous utilisez\n"
 
-msgid "a custom kernel which has stripped out the Android build tag.\n\n"
-msgstr "un noyau personnalisé qui a supprimé la balise de build Android.\n\n"
+msgid ""
+"a custom kernel which has stripped out the Android build tag.\n"
+"\n"
+msgstr ""
+"un noyau personnalisé qui a supprimé la balise de build Android.\n"
+"\n"
 
-msgid "PixelFlasher has guessed the Kernel KMI to be: %s\n\n"
-msgstr "PixelFlasher a deviné que le KMI du noyau est : %s\n\n"
+msgid ""
+"PixelFlasher has guessed the Kernel KMI to be: %s\n"
+"\n"
+msgstr ""
+"PixelFlasher a deviné que le KMI du noyau est : %s\n"
+"\n"
 
 msgid "Are you sure you want to proceed with this guessed KMI?\n"
 msgstr "Êtes-vous sûr de vouloir continuer avec ce KMI deviné?\n"
 
-##############################################################################
 # Additions 2025-11-03
-##############################################################################
-
-msgid "The selected path contains single quotes (').\n\nPlease rename the folder to remove the single quotes and try again."
-msgstr "Le chemin sélectionné contient des guillemets simples (').\n\nVeuillez renommer le dossier pour supprimer les guillemets simples et réessayer."
+# 
+msgid ""
+"The selected path contains single quotes (').\n"
+"\n"
+"Please rename the folder to remove the single quotes and try again."
+msgstr ""
+"Le chemin sélectionné contient des guillemets simples (').\n"
+"\n"
+"Veuillez renommer le dossier pour supprimer les guillemets simples et réessayer."
 
 msgid "Options"
 msgstr "Options"
@@ -2991,19 +3278,16 @@ msgstr "## ❌ L'image sélectionnée n'est pas valide.<br/>\n"
 msgid "Edit script before continuing"
 msgstr "Éditer le script avant de continuer"
 
-##############################################################################
 # Additions 2025-12-28
-##############################################################################
-
-##############################################################################
+# 
+# 
 # Download Progress Window
-##############################################################################
+# 
 msgid "Downloading: %s"
 msgstr "Téléchargement : %s"
 
-##############################################################################
 # File Editor Window
-##############################################################################
+# 
 msgid "Open Shell"
 msgstr "Ouvrir le shell"
 
@@ -3019,8 +3303,12 @@ msgstr "Ouvrir le dossier dans le répertoire de travail"
 msgid "Open command shell in working directory"
 msgstr "Ouvrir le shell de commande dans le répertoire de travail"
 
-msgid "Open Folder in working directory\nNote: PF_FILEMANAGER needs to be set."
-msgstr "Ouvrir le dossier dans le répertoire de travail\nNote : PF_FILEMANAGER doit être défini."
+msgid ""
+"Open Folder in working directory\n"
+"Note: PF_FILEMANAGER needs to be set."
+msgstr ""
+"Ouvrir le dossier dans le répertoire de travail\n"
+"Note : PF_FILEMANAGER doit être défini."
 
 msgid "Open Terminal shell in working directory"
 msgstr "Ouvrir le shell Terminal dans le répertoire de travail"
@@ -3031,9 +3319,8 @@ msgstr "Enregistrer le fichier et continuer."
 msgid "Cancel and Abort."
 msgstr "Annuler et abandonner."
 
-##############################################################################
 # Ksu Asset Selector
-##############################################################################
+# 
 msgid "Filter:"
 msgstr "Filtrer :"
 
@@ -3064,27 +3351,36 @@ msgstr "Sélectionnez un actif KSU :"
 msgid "All releases (including older ones)"
 msgstr "Toutes les versions (y compris les anciennes)"
 
-##############################################################################
 # Additions 2026-03-15
-##############################################################################
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
-msgstr "\n    ⚠️ AVERTISSEMENT ! AVERTISSEMENT ! AVERTISSEMENT !    La version 36.0.2-14143358 du SDK Android est connue pour être boguée avec la vérification vbmeta ou les états de verity désactivés.\n"
+# 
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
+msgstr ""
+"\n"
+"    ⚠️ AVERTISSEMENT ! AVERTISSEMENT ! AVERTISSEMENT !    La version 36.0.2-14143358 du SDK Android est connue pour être boguée avec la vérification vbmeta ou les états de verity désactivés.\n"
 
-msgid "                                     If you need to disable verity or verification, please use a different SDK version.\n\n"
-msgstr "                                     Si vous devez désactiver verity ou la vérification, veuillez utiliser une version différente du SDK.\n\n"
+msgid ""
+"                                     If you need to disable verity or verification, please use a different SDK version.\n"
+"\n"
+msgstr ""
+"                                     Si vous devez désactiver verity ou la vérification, veuillez utiliser une version différente du SDK.\n"
+"\n"
 
-##############################################################################
 # Additions 2026-04-08
-##############################################################################
-msgid "This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n\n"
-msgstr "Cela peut être soit parce qu'il est caché, pas installé ou que les choses ont changé en dehors de PixelFlasher\n\n"
+# 
+msgid ""
+"This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n"
+"\n"
+msgstr ""
+"Cela peut être soit parce qu'il est caché, pas installé ou que les choses ont changé en dehors de PixelFlasher\n"
+"\n"
 
 msgid "If things were changed outside of PixelFlasher, then refresh the phone by using the Scan button.\n"
 msgstr "Si les choses ont été modifiées en dehors de PixelFlasher, alors rafraîchissez le téléphone en utilisant le bouton Scan.\n"
 
-##############################################################################
 # Additions 2026-05-11
-##############################################################################
+# 
 msgid "      ⚠️ WARNING: Bootloader version %s is older than the minimum ARB safe version %s\n"
 msgstr "      ⚠️ AVERTISSEMENT : La version du bootloader %s est plus ancienne que la version minimale ARB sécurisée %s\n"
 
@@ -3094,20 +3390,27 @@ msgstr "AVERTISSEMENT ! Affecté par ARB"
 msgid "⚠️ Bootloader version: %s is older than the minimum ARB safe version: %s"
 msgstr "⚠️ La version du bootloader : %s est plus ancienne que la version minimale ARB sécurisée : %s"
 
-##############################################################################
 # Additions 2026-05-20
-##############################################################################
+# 
 msgid "WARNING: The selected image's SPL (%s)\n"
 msgstr "AVERTISSEMENT : Le SPL de l'image sélectionnée (%s)\n"
 
-msgid "does not match the device's build SPL (%s).\n\n"
-msgstr "ne correspond pas au SPL de build de l'appareil (%s).\n\n"
+msgid ""
+"does not match the device's build SPL (%s).\n"
+"\n"
+msgstr ""
+"ne correspond pas au SPL de build de l'appareil (%s).\n"
+"\n"
 
 msgid "The image might not be compatible.\n"
 msgstr "L'image pourrait ne pas être compatible.\n"
 
-msgid "Proceed only if you are absolutely certain.\n\n"
-msgstr "Procédez uniquement si vous en êtes absolument certain.\n\n"
+msgid ""
+"Proceed only if you are absolutely certain.\n"
+"\n"
+msgstr ""
+"Procédez uniquement si vous en êtes absolument certain.\n"
+"\n"
 
 msgid "Click OK to continue or CANCEL to abort.\n"
 msgstr "Cliquez sur OK pour continuer ou ANNULER pour abandonner.\n"
@@ -3118,3 +3421,1865 @@ msgstr "Flasher la partition vendor_kernel_boot"
 msgid "Install Zygisk Module"
 msgstr "Installer le module Zygisk"
 
+#. #############################################################################
+#. Additions 2026-12-05
+#. #############################################################################
+#. --- About.py ---
+msgid "<p> You're up to date! </p>"
+msgstr "<p> Vous êtes à jour ! </p>"
+
+msgid "<p><b>Update</b> <a style=\"color: %(link_hex)s;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v%(version)s</a> is available.</p>"
+msgstr "<p><b>Mise à jour</b> <a style=\"color: %(link_hex)s;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">La version v%(version)s</a> est disponible.</p>"
+
+msgid ""
+"A new PixelFlasher version was detected.\n"
+"Download and apply the update now?\n"
+"The application will restart automatically."
+msgstr ""
+"Une nouvelle version de PixelFlasher a été détectée.\n"
+"Télécharger et appliquer la mise à jour maintenant ?\n"
+"L'application redémarrera automatiquement."
+
+msgid "About PixelFlasher"
+msgstr "À propos de PixelFlasher"
+
+msgid "Beware!"
+msgstr "Attention !"
+
+msgid "By Badabing"
+msgstr "Par Badabing"
+
+msgid "Contacting GitHub ..."
+msgstr "Connexion à GitHub..."
+
+msgid "Download Update && Restart"
+msgstr "Télécharger la mise à jour && Redémarrer"
+
+msgid "Downloading update ..."
+msgstr "Téléchargement de la mise à jour..."
+
+msgid "Encountered an unexpected error during the update."
+msgstr "Une erreur inattendue s'est produite lors de la mise à jour."
+
+msgid "Fork the <a style=\"color: %s;\" href=\"https://github.com/badabing2005/PixelFlasher/fork\">project on GitHub</a> and help improve it for all!"
+msgstr "Dupliquez (fork) le <a style=\"color: %s;\" href=\"https://github.com/badabing2005/PixelFlasher/fork\">projet sur GitHub</a> et aidez à l'améliorer pour tous !"
+
+msgid "If you are asked to donate or pay money for this program, check your source."
+msgstr "Si l'on vous demande de faire un don ou de payer pour ce programme, vérifiez votre source."
+
+msgid "Preparing restart ..."
+msgstr "Préparation du redémarrage..."
+
+msgid "Self-update is not supported for this build."
+msgstr "La mise à jour automatique n'est pas prise en charge pour cette version."
+
+msgid "Skip This Version"
+msgstr "Ignorer cette version"
+
+msgid "Staging update ..."
+msgstr "Préparation de la mise à jour..."
+
+msgid "This program is free, will always remain totally free, ad free, even donation free."
+msgstr "Ce programme est gratuit et le restera toujours totalement, sans publicité et même sans demande de don."
+
+msgid "Update Error"
+msgstr "Erreur de mise à jour"
+
+msgid "Update PixelFlasher"
+msgstr "Mettre à jour PixelFlasher"
+
+msgid "Updating PixelFlasher"
+msgstr "Mise à jour de PixelFlasher"
+
+msgid "Version %s"
+msgstr "Version %s"
+
+#. --- Main.py ---
+msgid "&Devices"
+msgstr "&Appareils"
+
+msgid "- TEESim (if available):\n"
+msgstr "- TEESim (si disponible) :\n"
+
+msgid "- TargetedFix (if available):\n"
+msgstr "- TargetedFix (si disponible) :\n"
+
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "All Betas - Factory"
+msgstr "Toutes les bêtas - Factory"
+
+msgid "Beta"
+msgstr "Bêta"
+
+msgid "Canary - Factory"
+msgstr "Canary - Factory"
+
+msgid "Cannot save current data in file '%s'."
+msgstr "Impossible d'enregistrer les données actuelles dans le fichier '%s'."
+
+msgid "Check Device Keybox"
+msgstr "Vérifier le keybox de l'appareil"
+
+msgid "Click to enable/disable device scanning"
+msgstr "Cliquer pour activer/désactiver l'analyse de l'appareil"
+
+msgid "Connect and scan devices to populate this list"
+msgstr "Connectez et analysez les appareils pour remplir cette liste"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Device %s is now disabled for scanning."
+msgstr "L'appareil %s est maintenant désactivé pour l'analyse."
+
+msgid "Device %s is now enabled for scanning."
+msgstr "L'appareil %s est maintenant activé pour l'analyse."
+
+msgid "Device Analysis Report"
+msgstr "Rapport d'analyse de l'appareil"
+
+msgid "Device Scan"
+msgstr "Analyse des appareils"
+
+msgid "Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU or BakaSU"
+msgstr "Télécharger / Installer une application de root comme Magisk, KernelSU*, APatch, SukiSU, Wild_KSU ou BakaSU"
+
+msgid "Factory"
+msgstr "Factory"
+
+msgid ""
+"Failed to restart PixelFlasher automatically. Please restart manually.\n"
+"\n"
+"%s"
+msgstr ""
+"Échec du redémarrage automatique de PixelFlasher. Veuillez redémarrer manuellement.\n"
+"\n"
+"%s"
+
+msgid "Later"
+msgstr "Plus tard"
+
+msgid "Light"
+msgstr "Clair"
+
+msgid ""
+"MAJOR WARNING: %(indexes)s differ between the current slots.\n"
+"\n"
+"Switching slots may cause serious boot or anti-rollback problems and could permanently brick the device.\n"
+"\n"
+"Continue regardless?"
+msgstr ""
+"AVERTISSEMENT MAJEUR : %(indexes)s diffèrent entre les slots actuels.\n"
+"\n"
+"Changer de slot peut entraîner de graves problèmes de démarrage ou d'anti-rollback et pourrait rendre l'appareil définitivement inutilisable (brick).\n"
+"\n"
+"Continuer malgré tout ?"
+
+msgid "MAJOR WARNING: Slot anti-rollback mismatch"
+msgstr "AVERTISSEMENT MAJEUR : Incohérence anti-rollback entre les slots"
+
+msgid ""
+"Magisk Manager Version: %s is detected.\n"
+"This version of Magisk Manager is known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"Version de Magisk Manager détectée : %s.\n"
+"Cette version de Magisk Manager est connue pour présenter des problèmes.\n"
+"Recommandation : installez une version stable ou reconnue comme fiable."
+
+msgid ""
+"Magisk Version: %s is detected.\n"
+"Magisk Manager Version: %s is detected.\n"
+"\n"
+"These versions of Magisk are known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"Version de Magisk détectée : %s.\n"
+"Version de Magisk Manager détectée : %s.\n"
+"\n"
+"Ces versions de Magisk sont connues pour présenter des problèmes.\n"
+"Recommandation : installez une version stable ou reconnue comme fiable."
+
+msgid ""
+"Magisk Version: %s is detected.\n"
+"This version of Magisk is known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"Version de Magisk détectée : %s.\n"
+"Cette version de Magisk est connue pour présenter des problèmes.\n"
+"Recommandation : installez une version stable ou reconnue comme fiable."
+
+msgid "Manage Devices"
+msgstr "Gérer les appareils"
+
+msgid "Manage Modules / Magisk Settings"
+msgstr "Gérer les modules / Paramètres Magisk"
+
+msgid "Manage device entries - delete, rename, enable/disable"
+msgstr "Gérer les entrées d'appareils - supprimer, renommer, activer/désactiver"
+
+msgid "Modules"
+msgstr "Modules"
+
+msgid "No devices configured"
+msgstr "Aucun appareil configuré"
+
+msgid "OTA"
+msgstr "OTA"
+
+msgid "Patch with BakaSU"
+msgstr "Patcher avec BakaSU"
+
+msgid "Patch with BakaSU LKM"
+msgstr "Patcher avec BakaSU LKM"
+
+msgid "Patch with KernelSU Legacy"
+msgstr "Patcher avec KernelSU Legacy"
+
+msgid "Patch with Wild_KSU"
+msgstr "Patcher avec Wild_KSU"
+
+msgid "Patch with Wild_KSU LKM"
+msgstr "Patcher avec Wild_KSU LKM"
+
+msgid ""
+"Please be patient ...\n"
+"\n"
+"During this process:\n"
+" ! Do not touch the device\n"
+" ! Do not unplug your device"
+msgstr ""
+"Veuillez patienter...\n"
+"\n"
+"Pendant cette opération :\n"
+" ! Ne touchez pas l'appareil\n"
+" ! Ne débranchez pas votre appareil"
+
+msgid "Problematic Magisk Manager Version."
+msgstr "Version problématique de Magisk Manager."
+
+msgid "Problematic Magisk Version."
+msgstr "Version problématique de Magisk."
+
+msgid "Problematic Magisk Versions."
+msgstr "Versions problématiques de Magisk."
+
+msgid "Restart Failed"
+msgstr "Échec du redémarrage"
+
+msgid "Restart Now"
+msgstr "Redémarrer maintenant"
+
+msgid "Rooted With: %s"
+msgstr "Rooté avec : %s"
+
+msgid "Rooted With: %s (%s)"
+msgstr "Rooté avec : %s (%s)"
+
+msgid "SHA-256: %s"
+msgstr "SHA-256 : %s"
+
+msgid "SHA1  "
+msgstr "SHA1  "
+
+msgid "Scan All"
+msgstr "Tout analyser"
+
+msgid "Scan All Devices"
+msgstr "Analyser tous les appareils"
+
+msgid "Scan Enabled Devices"
+msgstr "Analyser les appareils activés"
+
+msgid ""
+"Scan all Devices\n"
+"Please manually select the device after the scan is completed."
+msgstr ""
+"Analyser tous les appareils\n"
+"Veuillez sélectionner manuellement l'appareil une fois l'analyse terminée."
+
+msgid "Scan all connected devices regardless of enable/disable settings"
+msgstr "Analyser tous les appareils connectés quels que soient les paramètres d'activation/désactivation"
+
+msgid ""
+"Scan only enabled Devices\n"
+"Please manually select the device after the scan is completed."
+msgstr ""
+"Analyser uniquement les appareils activés\n"
+"Veuillez sélectionner manuellement l'appareil une fois l'analyse terminée."
+
+msgid "Scan only enabled devices (faster)"
+msgstr "Analyser uniquement les appareils activés (plus rapide)"
+
+msgid "Select directory containing keybox files"
+msgstr "Sélectionner le répertoire contenant les fichiers keybox"
+
+msgid "Select reference marking folder"
+msgstr "Sélectionner le dossier de marquage de référence"
+
+msgid "Switch Slot potential concern"
+msgstr "Risque potentiel lors du changement de slot"
+
+msgid "System (Auto)"
+msgstr "Système (Auto)"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "Theme Changed"
+msgstr "Thème modifié"
+
+msgid "Theme changed to %s. A restart is required for the theme to apply."
+msgstr "Thème changé en %s. Un redémarrage est nécessaire pour appliquer le thème."
+
+msgid "Theme saved as %s, but Windows dark mode requires wxPython 4.3 or newer (currently %s)."
+msgstr "Thème enregistré en tant que %s, mais le mode sombre de Windows nécessite wxPython 4.3 ou plus récent (actuellement %s)."
+
+msgid "❌ ERROR: Failed to open URL on device."
+msgstr "❌ ERREUR : Échec de l'ouverture de l'URL sur l'appareil."
+
+msgid "❌ ERROR: URL cannot be empty."
+msgstr "❌ ERREUR : L'URL ne peut pas être vide."
+
+#. --- advanced_settings.py ---
+msgid "APatch Next Package Name"
+msgstr "Nom du paquet APatch Next"
+
+msgid "APatch Package Name"
+msgstr "Nom du paquet APatch"
+
+msgid "Auto-detect connected devices"
+msgstr "Détecter automatiquement les appareils connectés"
+
+msgid ""
+"Automatically monitor for connected, disconnected, or mode-changed ADB/Fastboot devices while idle.\n"
+"Automatically pauses during flashing, patching, and other operations."
+msgstr ""
+"Surveille automatiquement les appareils ADB/Fastboot connectés, déconnectés ou changeant de mode lorsque l'application est inactive.\n"
+"Se met automatiquement en pause pendant le flash, le patch et les autres opérations."
+
+msgid "BakaSU Package Name"
+msgstr "Nom du paquet BakaSU"
+
+msgid "Enable Advanced Options (only enable this if you know what you're doing)"
+msgstr "Activer les options avancées (n'activez ceci que si vous savez ce que vous faites)"
+
+msgid "Example: 90"
+msgstr "Exemple : 90"
+
+msgid "KernelSU Package Name"
+msgstr "Nom du paquet KernelSU"
+
+msgid "KernelSU-Next Package Name"
+msgstr "Nom du paquet KernelSU-Next"
+
+msgid "Keybox Index"
+msgstr "Index Keybox"
+
+msgid "Reboot to system timeout (seconds)"
+msgstr "Délai de redémarrage vers le système (secondes)"
+
+msgid "Reset package name to default: %s"
+msgstr "Réinitialiser le nom du paquet par défaut : %s"
+
+msgid ""
+"Select application appearance theme.\n"
+"Requires PixelFlasher restart to take effect."
+msgstr ""
+"Sélectionnez le thème d'apparence de l'application.\n"
+"Nécessite un redémarrage de PixelFlasher pour prendre effet."
+
+msgid "Set the package name used to detect this rooting app."
+msgstr "Définir le nom du paquet utilisé pour détecter cette application de root."
+
+msgid "Sets the timeout for rebooting to system"
+msgstr "Définit le délai d'expiration pour le redémarrage vers le système"
+
+msgid "SukiSU Package Name"
+msgstr "Nom du paquet SukiSU"
+
+msgid ""
+"This will enable keybox indexing.\n"
+"This is useful if you process multiple keyboxes.\n"
+"Which can be used to analyze keyboxes and compare them to previously processed ones.\n"
+"This can help in identifying duplicate keyboxes"
+msgstr ""
+"Cela active l'indexation des keybox.\n"
+"Utile si vous traitez plusieurs keybox,\n"
+"afin de les analyser et de les comparer à ceux traités précédemment.\n"
+"Cela permet d'identifier les keybox en double."
+
+msgid "Wild_KSU Package Name"
+msgstr "Nom du paquet Wild_KSU"
+
+#. --- backup_manager.py ---
+msgid ""
+"%s / %s Backups\n"
+"%s"
+msgstr ""
+"%s / %s sauvegardes\n"
+"%s"
+
+msgid ""
+"%s Backups\n"
+"%s"
+msgstr ""
+"%s sauvegardes\n"
+"%s"
+
+msgid "Date"
+msgstr "Date"
+
+msgid "Firmware"
+msgstr "Firmware"
+
+msgid "SHA1"
+msgstr "SHA1"
+
+#. --- custom_controls.py ---
+msgid "Select a folder"
+msgstr "Sélectionner un dossier"
+
+#. --- device_selector.py ---
+msgid "Device"
+msgstr "Appareil"
+
+msgid "Filename"
+msgstr "Nom de fichier"
+
+msgid "Last Updated"
+msgstr "Dernière mise à jour"
+
+msgid "No devices available."
+msgstr "Aucun appareil disponible."
+
+msgid "Please select a device."
+msgstr "Veuillez sélectionner un appareil."
+
+#. --- factory_image_selector.py ---
+msgid "Download Error"
+msgstr "Erreur de téléchargement"
+
+msgid "Download in Browser"
+msgstr "Télécharger dans le navigateur"
+
+msgid ""
+"Opened in your browser. Use it to download:\n"
+"%s"
+msgstr ""
+"Ouvert dans votre navigateur. Utilisez-le pour télécharger :\n"
+"%s"
+
+msgid ""
+"Unable to open default browser for:\n"
+"%s"
+msgstr ""
+"Impossible d'ouvrir le navigateur par défaut pour :\n"
+"%s"
+
+#. --- file_editor.py ---
+msgid "File Editor"
+msgstr "Éditeur de fichiers"
+
+#. --- ksu_asset_selector.py ---
+msgid "Release"
+msgstr "Version"
+
+#. --- magisk_modules.py ---
+msgid "Cannot install module file '%s'."
+msgstr "Impossible d'installer le fichier de module '%s'."
+
+msgid "Description"
+msgstr "Description"
+
+msgid "Enable / Disable %s modules"
+msgstr "Activer / Désactiver les modules %s"
+
+msgid "Enable / Disable modules"
+msgstr "Activer / Désactiver les modules"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Install %s module."
+msgstr "Installer le module %s."
+
+msgid "Install Pif / TS / TargetedFix Module"
+msgstr "Installer un module Pif / TS / TargetedFix"
+
+msgid "Install ZygiskNext, ReZygisk or NeoZygisk module."
+msgstr "Installer le module ZygiskNext, ReZygisk ou NeoZygisk."
+
+msgid "Magisk DB"
+msgstr "Base de données Magisk"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "NeoZygisk"
+msgstr "NeoZygisk"
+
+msgid "ReZygisk"
+msgstr "ReZygisk"
+
+msgid "Refresh %s modules list."
+msgstr "Actualiser la liste des modules %s."
+
+msgid "Refresh modules list."
+msgstr "Actualiser la liste des modules."
+
+msgid "Restore %s module."
+msgstr "Restaurer le module %s."
+
+msgid "Select %s module file to install"
+msgstr "Sélectionner le fichier de module %s à installer"
+
+msgid "Select the Zygisk module you want to install"
+msgstr "Sélectionnez le module Zygisk que vous souhaitez installer"
+
+msgid "Uninstall %s module."
+msgstr "Désinstaller le module %s."
+
+msgid "Update %s module."
+msgstr "Mettre à jour le module %s."
+
+msgid "Zygisk Module"
+msgstr "Module Zygisk"
+
+msgid "ZygiskNext"
+msgstr "ZygiskNext"
+
+#. --- manage_devices.py ---
+msgid ""
+"Are you sure you want to %s device\n"
+"%s?"
+msgstr ""
+"Voulez-vous vraiment %s l'appareil\n"
+"%s ?"
+
+msgid ""
+"Are you sure you want to delete the device entry for\n"
+"%s?\n"
+"\n"
+"This will remove the device from the list, but it will be re-added on the next scan if still connected."
+msgstr ""
+"Voulez-vous vraiment supprimer l'entrée de l'appareil\n"
+"%s ?\n"
+"\n"
+"Cela supprimera l'appareil de la liste, mais il sera rajouté lors de la prochaine analyse s'il est toujours connecté."
+
+msgid "Confirm %s"
+msgstr "Confirmer : %s"
+
+msgid "Confirm Delete"
+msgstr "Confirmer la suppression"
+
+msgid "Connected"
+msgstr "Connecté"
+
+msgid "Custom Display Label:"
+msgstr "Étiquette d'affichage personnalisée :"
+
+msgid "Custom Label"
+msgstr "Étiquette personnalisée"
+
+msgid "Custom label updated successfully."
+msgstr "Étiquette personnalisée mise à jour avec succès."
+
+msgid "Delete Device"
+msgstr "Supprimer l'appareil"
+
+msgid "Device %s successfully."
+msgstr "Appareil %s avec succès."
+
+msgid "Device Actions"
+msgstr "Actions sur l'appareil"
+
+msgid "Device ID"
+msgstr "ID de l'appareil"
+
+msgid "Device entry deleted successfully."
+msgstr "Entrée d'appareil supprimée avec succès."
+
+msgid "Devices"
+msgstr "Appareils"
+
+msgid "Enable / Disable"
+msgstr "Activer / Désactiver"
+
+msgid "Enabled"
+msgstr "Activé"
+
+msgid "Enter custom name"
+msgstr "Saisir un nom personnalisé"
+
+msgid "Failed to delete device entry."
+msgstr "Échec de la suppression de l'entrée d'appareil."
+
+msgid "Failed to toggle device state."
+msgstr "Échec du changement d'état de l'appareil."
+
+msgid "Failed to update custom label."
+msgstr "Échec de la mise à jour de l'étiquette personnalisée."
+
+msgid "Last Seen"
+msgstr "Vu pour la dernière fois"
+
+msgid "Model"
+msgstr "Modèle"
+
+msgid "No device selected"
+msgstr "Aucun appareil sélectionné"
+
+msgid "Please select a device first."
+msgstr "Veuillez d'abord sélectionner un appareil."
+
+msgid ""
+"Set a custom label for this device to easily identify it in the menu.\n"
+"This does not affect the actual device name or functionality.\n"
+"e.g., OnePlus 5 - Daily Driver"
+msgstr ""
+"Définissez une étiquette personnalisée pour identifier facilement cet appareil dans le menu.\n"
+"Cela n'affecte ni le nom réel ni les fonctionnalités de l'appareil.\n"
+"ex. : OnePlus 5 - Principal"
+
+msgid ""
+"Tip: Set a custom label to easily\n"
+"identify your devices in the menu."
+msgstr ""
+"Astuce : définissez une étiquette personnalisée pour\n"
+"identifier facilement vos appareils dans le menu."
+
+msgid "Update Label"
+msgstr "Mettre à jour l'étiquette"
+
+msgid "disable"
+msgstr "désactiver"
+
+msgid "disabled"
+msgstr "désactivé"
+
+msgid "enable"
+msgstr "activer"
+
+msgid "enabled"
+msgstr "activé"
+
+#. --- message_box_ex.py ---
+msgid "Abort"
+msgstr "Abandonner"
+
+msgid "Stop"
+msgstr "Arrêter"
+
+#. --- my_tools.py ---
+msgid "Add Separator"
+msgstr "Ajouter un séparateur"
+
+msgid "Add a new tool"
+msgstr "Ajouter un nouvel outil"
+
+msgid "Add a separator"
+msgstr "Ajouter un séparateur"
+
+msgid "Arguments"
+msgstr "Arguments"
+
+msgid "Arguments to pass to the command"
+msgstr "Arguments à transmettre à la commande"
+
+msgid "Close this dialog"
+msgstr "Fermer cette boîte de dialogue"
+
+msgid "Command"
+msgstr "Commande"
+
+msgid "Command to run"
+msgstr "Commande à exécuter"
+
+msgid "Directory"
+msgstr "Répertoire"
+
+msgid "Directory to run the command in"
+msgstr "Répertoire dans lequel exécuter la commande"
+
+msgid "Down"
+msgstr "Descendre"
+
+msgid "Enable the tool"
+msgstr "Activer l'outil"
+
+msgid "Method 1"
+msgstr "Méthode 1"
+
+msgid "Method 2"
+msgstr "Méthode 2"
+
+msgid "Method 3"
+msgstr "Méthode 3"
+
+msgid "Method 4"
+msgstr "Méthode 4"
+
+msgid "Move selected tool down"
+msgstr "Descendre l'outil sélectionné"
+
+msgid "Move selected tool up"
+msgstr "Monter l'outil sélectionné"
+
+msgid "My Tools Manager"
+msgstr "Gestionnaire Mes Outils"
+
+msgid "Remove"
+msgstr "Supprimer"
+
+msgid "Remove the selected tool"
+msgstr "Supprimer l'outil sélectionné"
+
+msgid "Run Detached"
+msgstr "Exécuter en arrière-plan"
+
+msgid "Run the command detached"
+msgstr "Exécuter la commande en mode détaché"
+
+msgid ""
+"Shell method to use\n"
+"Method 3 is recommended."
+msgstr ""
+"Méthode shell à utiliser\n"
+"La méthode 3 est recommandée."
+
+msgid "Title"
+msgstr "Titre"
+
+msgid "Title of the tool"
+msgstr "Titre de l'outil"
+
+msgid "Tools"
+msgstr "Outils"
+
+msgid "Up"
+msgstr "Monter"
+
+msgid "Update"
+msgstr "Mettre à jour"
+
+msgid "Update the selected tool"
+msgstr "Mettre à jour l'outil sélectionné"
+
+#. --- package_manager.py ---
+msgid "All items in the list (%s)"
+msgstr "Tous les éléments de la liste (%s)"
+
+msgid "Choose which items and fields to include in the export:"
+msgstr "Choisissez les éléments et les champs à inclure dans l'exportation :"
+
+msgid "Compile for Speed"
+msgstr "Compiler pour la vitesse"
+
+msgid "Denylist"
+msgstr "Denylist"
+
+msgid "Export"
+msgstr "Exporter"
+
+msgid "Export Package List Options"
+msgstr "Options d'exportation de la liste des paquets"
+
+msgid "Hide Unchecked"
+msgstr "Masquer les non cochés"
+
+msgid "Installed"
+msgstr "Installé"
+
+msgid "Load Preset"
+msgstr "Charger un préréglage"
+
+msgid "Select a preset packages / debloat list"
+msgstr "Sélectionner une liste prédéfinie de paquets / debloat"
+
+msgid "Select packages from a preset / debloat list file"
+msgstr "Sélectionner les paquets depuis un fichier de liste prédéfinie / debloat"
+
+msgid "Selected (checked) items only (%s)"
+msgstr "Éléments sélectionnés (cochés) uniquement (%s)"
+
+msgid "Set SU Permission for: %s %s %s"
+msgstr "Définir l'autorisation SU pour : %s %s %s"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "UID"
+msgstr "UID"
+
+msgid "User 0"
+msgstr "Utilisateur 0"
+
+#. --- partition_manager.py ---
+msgid "%s Partitions"
+msgstr "%s partitions"
+
+msgid "Cannot save img file '%s'."
+msgstr "Impossible d'enregistrer le fichier img '%s'."
+
+msgid "Choose a directory where all the partition dumps should be saved."
+msgstr "Choisissez un répertoire où enregistrer toutes les sauvegardes de partitions."
+
+msgid "Dump / Backup"
+msgstr "Extraire / Sauvegarder"
+
+msgid "Dump Partition"
+msgstr "Extraire la partition"
+
+msgid "Dump partition"
+msgstr "Extraire la partition"
+
+msgid "Dumps / Backups the checked partitions"
+msgstr "Extrait / Sauvegarde les partitions cochées"
+
+msgid "Erase"
+msgstr "Effacer"
+
+msgid "Erase Partition"
+msgstr "Effacer la partition"
+
+msgid "Erase Partition: %s"
+msgstr "Effacer la partition : %s"
+
+msgid "Erase checked partitions"
+msgstr "Effacer les partitions cochées"
+
+msgid "Partition"
+msgstr "Partition"
+
+msgid ""
+"WARNING!\n"
+"This is advanced feature.\n"
+"Unless you know what you are doing,\n"
+"you should not be touching this.\n"
+"\n"
+"YOU AND YOU ALONE ARE RESPONSIBLE FOR ANYTHING THAT HAPPENS TO YOUR DEVICE.\n"
+"THIS TOOL IS CODED WITH THE EXPRESS ASSUMPTION THAT YOU ARE FAMILIAR WITH\n"
+"ADB, MAGISK, ANDROID, ROOT AND PARTITION MANIPULATION.\n"
+"IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.\n"
+msgstr ""
+"AVERTISSEMENT !\n"
+"Ceci est une fonctionnalité avancée.\n"
+"À moins de savoir ce que vous faites,\n"
+"vous ne devriez pas y toucher.\n"
+"\n"
+"VOUS ET VOUS SEUL ÊTES RESPONSABLE DE TOUT CE QUI ARRIVE À VOTRE APPAREIL.\n"
+"CET OUTIL EST CONÇU EN PARTANT DU PRINCIPE QUE VOUS MAÎTRISEZ\n"
+"ADB, MAGISK, ANDROID, LE ROOT ET LA MANIPULATION DES PARTITIONS.\n"
+"IL VOUS INCOMBE DE VOUS ASSURER QUE VOUS SAVEZ CE QUE VOUS FAITES.\n"
+
+msgid ""
+"You have selected to ERASE partition: %s\n"
+"Are you sure want to continue?"
+msgstr ""
+"Vous avez choisi d'EFFACER la partition : %s\n"
+"Voulez-vous vraiment continuer ?"
+
+#. --- pf_modules.py ---
+msgid ""
+"\n"
+"    The selected patch is created by [Magisk Zygote64_32](https://github.com/Namelesswonder/magisk-files).<br/>\n"
+"\n"
+"    **PixelFlasher** detected a condition where a wipe is necessary to avoid bootloops.<br/>\n"
+"    You can learn about it [here](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/post-88504869\n"
+"    ) and [here](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/)<br/>\n"
+"\n"
+"    You have not selected the **Wipe Data** option.<br/>\n"
+"\n"
+"    It is strongly recommended that you Cancel and abort flashing, choose the **Wipe Data** option before continuing to flash.<br/>\n"
+"\n"
+"    If you insist to continue, you can press the **Continue** button, otherwise please press the **Cancel** button.<br/>\n"
+"    "
+msgstr ""
+"\n"
+"    Le patch sélectionné a été créé avec [Magisk Zygote64_32](https://github.com/Namelesswonder/magisk-files).<br/>\n"
+"\n"
+"    **PixelFlasher** a détecté une condition dans laquelle un effacement des données est nécessaire pour éviter les bootloops.<br/>\n"
+"    Vous pouvez en savoir plus [ici](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/post-88504869\n"
+"    ) et [ici](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/)<br/>\n"
+"\n"
+"    Vous n'avez pas sélectionné l'option **Effacer les données**.<br/>\n"
+"\n"
+"    Il est fortement recommandé d'annuler et d'interrompre le flash, puis de choisir l'option **Effacer les données** avant de poursuivre le flash.<br/>\n"
+"\n"
+"    Si vous insistez pour continuer, vous pouvez appuyer sur le bouton **Continuer**, sinon veuillez appuyer sur le bouton **Annuler**.<br/>\n"
+"    "
+
+msgid ""
+"\n"
+"#                   WARNING! WARNING! WARNING! WARNING!\n"
+"**This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>\n"
+"\n"
+"**PixelFlasher** can create a downgrade patch by utilizing AVBTool to patch SPL value of `boot.img` from the downgrade firmware and match the current SPL value.\n"
+"This would allow a downgrade, however even if downgrade is successful, the phone might not operate optimally or at all.<br/>\n"
+"\n"
+"### How to get the Current SPL value\n"
+"  - **Option 1:** If the device is already rooted, and root access is granted to adb, PixelFlasher can extract it from the device.\n"
+"  - **Option 2:** Extract and select the `boot.img` file of the currently running firmware so that PixelFlasher can read the SPL value.\n"
+"  - **Option 3:** Manually specify the SPL value. (Format: YYYY-MM-DD) Example: 2024-12-05.\n"
+"\n"
+"### How to get the target `boot.img`\n"
+"  - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.\n"
+"\n"
+msgstr ""
+"\n"
+"#                   ATTENTION ! ATTENTION ! ATTENTION ! ATTENTION !\n"
+"**Ceci est une fonctionnalité expérimentale, ne poursuivez PAS à moins de comprendre ce que vous faites.**<br/>\n"
+"\n"
+"**PixelFlasher** peut créer un patch de downgrade en utilisant AVBTool pour patcher la valeur SPL du fichier `boot.img` du firmware de downgrade afin qu'elle corresponde à la valeur SPL actuelle.\n"
+"Cela permet un downgrade ; cependant, même si le downgrade réussit, le téléphone peut ne pas fonctionner de manière optimale, voire pas du tout.<br/>\n"
+"\n"
+"### Comment obtenir la valeur SPL actuelle\n"
+"  - **Option 1 :** Si l'appareil est déjà rooté et que l'accès root est accordé à adb, PixelFlasher peut l'extraire depuis l'appareil.\n"
+"  - **Option 2 :** Extrayez et sélectionnez le fichier `boot.img` du firmware actuellement exécuté afin que PixelFlasher puisse lire la valeur SPL.\n"
+"  - **Option 3 :** Spécifiez manuellement la valeur SPL. (Format : AAAA-MM-JJ) Exemple : 2024-12-05.\n"
+"\n"
+"### Comment obtenir le fichier `boot.img` cible\n"
+"  - Le fichier `boot.img` cible sera automatiquement sélectionné à partir de l'image firmware actuellement traitée et sélectionnée dans PixelFlasher.\n"
+"\n"
+
+msgid ""
+"\n"
+"# Available kernel flavors<br/>\n"
+"  - **KernelSU:** Sourced from `tiann/KernelSU` repository and recommended for use with `KernelSU`.\n"
+"  - **KernelSU-Next:** Sourced from `KernelSU-Next/KernelSU-Next` repository and recommended for use with `KernelSU-Next`.\n"
+"  - **WildKernels:** Sourced from `WildKernels/GKI_KernelSU_SUSFS` repository and recommended for use with `WildKSU` and `BakaSU`.\n"
+"  - **ShirkNeko:** Sourced from `ShirkNeko/GKI_KernelSU_SUSFS` repository and recommended for use with SukiSU.\n"
+"  - **MiRinFork:** Sourced from `MiRinFork/GKI_SukiSU_SUSFS` repository and recommended for use with SukiSU.\n"
+"  - **Manual:** User provides the kernel (Not recommended for beginers).\n"
+"\n"
+"## Select Option\n"
+"  - **Latest Release:** Picks the latest stable release of the selected kernel flavor.\n"
+"  - **Latest Pre-Release:** Picks the latest pre-release of the selected kernel flavor.\n"
+"  - **Latest Release or Pre-Release:** Picks the latest available release, whether stable or pre-release.\n"
+"  - **All releases (including older ones):** Searches through all releases to find the best match.\n"
+"\n"
+"Depending on the selected rooting app option,\n"
+"PixelFlasher will offer available choices and recommend a suitable kernel flavor.<br/>\n"
+"However you're free to choose the kernel of your choice.\n"
+msgstr ""
+"\n"
+"# Variantes de noyau disponibles<br/>\n"
+"  - **KernelSU :** Provenant du dépôt `tiann/KernelSU` et recommandé avec `KernelSU`.\n"
+"  - **KernelSU-Next :** Provenant du dépôt `KernelSU-Next/KernelSU-Next` et recommandé avec `KernelSU-Next`.\n"
+"  - **WildKernels :** Provenant du dépôt `WildKernels/GKI_KernelSU_SUSFS` et recommandé avec `WildKSU` et `BakaSU`.\n"
+"  - **ShirkNeko :** Provenant du dépôt `ShirkNeko/GKI_KernelSU_SUSFS` et recommandé avec SukiSU.\n"
+"  - **MiRinFork :** Provenant du dépôt `MiRinFork/GKI_SukiSU_SUSFS` et recommandé avec SukiSU.\n"
+"  - **Manuel :** L'utilisateur fournit le noyau (non recommandé pour les débutants).\n"
+"\n"
+"## Option de sélection\n"
+"  - **Dernière version stable :** Sélectionne la dernière version stable de la variante de noyau choisie.\n"
+"  - **Dernière préversion :** Sélectionne la dernière préversion de la variante de noyau choisie.\n"
+"  - **Dernière version ou préversion :** Sélectionne la dernière version disponible, qu'elle soit stable ou en préversion.\n"
+"  - **Toutes les versions (y compris les plus anciennes) :** Recherche parmi toutes les versions pour trouver la meilleure correspondance.\n"
+"\n"
+"Selon l'application de root sélectionnée,\n"
+"PixelFlasher proposera les choix disponibles et recommandera une variante de noyau adaptée.<br/>\n"
+"Vous restez toutefois libre de choisir le noyau de votre choix.\n"
+
+msgid ""
+"\n"
+"## Select dynamic module mount\n"
+"\n"
+"- **System MagicMount**\n"
+"  `Magic Mount is more stable and compatible (when supported, mostly older versions).`\n"
+"- **OverlayFS**\n"
+"- **Dynamic**\n"
+"  `Recommended for newer versions.`\n"
+"\n"
+msgstr ""
+"\n"
+"## Sélectionner le montage dynamique des modules\n"
+"\n"
+"- **System MagicMount**\n"
+"  `Magic Mount est plus stable et compatible (lorsqu'il est pris en charge, surtout sur les anciennes versions).`\n"
+"- **OverlayFS**\n"
+"- **Dynamique**\n"
+"  `Recommandé pour les versions récentes.`\n"
+"\n"
+
+msgid ""
+"\n"
+"**PixelFlasher** can create a patch by using different extracted images.<br/>\n"
+"\n"
+"This is a summary of what each rooting system typically patches.<br/>\n"
+"\n"
+"- **Magisk** patches the ramdisk in `init_boot` if it exists, otherwise it patches Ramdisk in `boot`.<br/>\n"
+"\n"
+"- **Apatch** patches the kernel in `boot`.<br/>\n"
+"\n"
+"- **KernelSU**, **KernelSU-Next**, **SukiSU**, **Wild_KSU** and **BakaSU** (non LKM options) patches the kernel in `boot`.<br/>\n"
+"\n"
+"- **KernelSU LKM**, **KernelSU-Next LKM**, **SukiSU LKM**, **Wild_KSU LKM** and **BakaSU LKM** patches the ramdisk in the following priority order:\n"
+"  `vendor_boot/ramdisk`, `vendor_boot/init_boot`, `init_boot/ramdisk`, `boot/ramdisk`<br/>\n"
+"  _**Note:** Due to a bug in KSUN which fails to detect root, for the time being PixelFlasher_\n"
+"  _will prioritize init_boot over vendor_boot until the issue is addressed in KSUN._<br/>\n"
+"\n"
+"- **Custom** allows you to select any image to patch.<br/>\n"
+"\n"
+"Depending on the selected rooting option,\n"
+"PixelFlasher will offer available choices and recommend the best image for patching.<br/>\n"
+"Unless you know what you're doing, it is recommended that you choose the default suggested selection.\n"
+msgstr ""
+"\n"
+"**PixelFlasher** peut créer un patch à partir de différentes images extraites.<br/>\n"
+"\n"
+"Voici un résumé de ce que chaque système de root patche généralement.<br/>\n"
+"\n"
+"- **Magisk** patche le ramdisk dans `init_boot` s'il existe, sinon il patche le ramdisk dans `boot`.<br/>\n"
+"\n"
+"- **APatch** patche le noyau dans `boot`.<br/>\n"
+"\n"
+"- **KernelSU**, **KernelSU-Next**, **SukiSU**, **Wild_KSU** et **BakaSU** (options non-LKM) patchent le noyau dans `boot`.<br/>\n"
+"\n"
+"- **KernelSU LKM**, **KernelSU-Next LKM**, **SukiSU LKM**, **Wild_KSU LKM** et **BakaSU LKM** patchent le ramdisk selon l'ordre de priorité suivant :\n"
+"  `vendor_boot/ramdisk`, `vendor_boot/init_boot`, `init_boot/ramdisk`, `boot/ramdisk`<br/>\n"
+"  _**Remarque :** En raison d'un bogue dans KSUN qui empêche la détection du root, PixelFlasher_\n"
+"  _donnera provisoirement la priorité à init_boot sur vendor_boot jusqu'à la résolution du problème dans KSUN._<br/>\n"
+"\n"
+"- **Personnalisé** vous permet de sélectionner n'importe quelle image à patcher.<br/>\n"
+"\n"
+"Selon l'option de root sélectionnée,\n"
+"PixelFlasher proposera les choix disponibles et recommandera la meilleure image à patcher.<br/>\n"
+"À moins de savoir ce que vous faites, il est recommandé de conserver la sélection par défaut suggérée.\n"
+
+msgid ""
+"\n"
+"**PixelFlasher** can create a patch by utilizing different methods.<br/>\n"
+"\n"
+"This is a summary of available methods.<br/>\n"
+"\n"
+"1. If already rooted, and root access is granted to adb, PixelFlasher can utilize magisk in /data/adb/magisk (core Magisk) and create a patch without user interaction.<br/>\n"
+"\n"
+"2. If Magisk application is not hidden, PixelFlasher can unpack it and utilize it to create a patch without user interaction.<br/>\n"
+"\n"
+"3. PixelFlasher can programmatically control (using UIAutomator) the user interface of the installed Magisk and click on buttons to create a patch.\n"
+"This method is not supported on all phones, and is prone to problems due to timing issues, screen being locked, or user interacting with the screen while PixelFlasher is creating a patch.\n"
+"This method is usually not recommended.<br/>\n"
+"\n"
+"4. PixelFlasher can transfer the stock file to /sdcard/Download/ (can be customized), Launch Magisk, and prompt the user to select the file and create a patch.\n"
+"PixelFlasher will wait for the user to complete the task and then hit OK to continue.\n"
+"This method involves user interaction hence it is also not recommended, and it is only kept for power users.<br/>\n"
+"\n"
+"5. PixelFlasher can create a patch from a Magisk App (apk) that you select and provide without installing the app.\n"
+"This is handy when you want to create a patch using Magisk that is different than what is currently installed.\n"
+"One common use case would be when you want to create a patch with an older version of Magisk.\n"
+"\n"
+"Depending on the state of your phone (root, Magisk versions, Magisk hidden ...)\n"
+"PixelFlasher will offer available choices and recommend the best method to utilize for patching.\n"
+"Unless you know what you're doing, it is recommended that you take the default suggested selection.\n"
+msgstr ""
+"\n"
+"**PixelFlasher** peut créer un patch en utilisant différentes méthodes.<br/>\n"
+"\n"
+"Voici un résumé des méthodes disponibles.<br/>\n"
+"\n"
+"1. Si l'appareil est déjà rooté et que l'accès root est accordé à adb, PixelFlasher peut utiliser magisk dans /data/adb/magisk (cœur Magisk) et créer un patch sans interaction de l'utilisateur.<br/>\n"
+"\n"
+"2. Si l'application Magisk n'est pas masquée, PixelFlasher peut la décompresser et l'utiliser pour créer un patch sans interaction de l'utilisateur.<br/>\n"
+"\n"
+"3. PixelFlasher peut contrôler automatiquement (via UIAutomator) l'interface utilisateur du Magisk installé et cliquer sur les boutons pour créer un patch.\n"
+"Cette méthode n'est pas prise en charge sur tous les téléphones et est sujette à des problèmes liés à la synchronisation, au verrouillage de l'écran ou à une interaction de l'utilisateur pendant que PixelFlasher crée le patch.\n"
+"Cette méthode n'est généralement pas recommandée.<br/>\n"
+"\n"
+"4. PixelFlasher peut transférer le fichier d'origine vers /sdcard/Download/ (personnalisable), lancer Magisk et inviter l'utilisateur à sélectionner le fichier et créer un patch.\n"
+"PixelFlasher attendra que l'utilisateur termine l'opération et clique sur OK pour continuer.\n"
+"Cette méthode nécessite une interaction de l'utilisateur ; elle n'est donc pas recommandée non plus et est conservée uniquement pour les utilisateurs avancés.<br/>\n"
+"\n"
+"5. PixelFlasher peut créer un patch à partir d'une application Magisk (apk) que vous sélectionnez et fournissez sans installer l'application.\n"
+"C'est pratique lorsque vous souhaitez créer un patch avec une version de Magisk différente de celle actuellement installée.\n"
+"Un cas d'utilisation courant consiste à créer un patch avec une ancienne version de Magisk.\n"
+"\n"
+"Selon l'état de votre téléphone (root, versions de Magisk, Magisk masqué...)\n"
+"PixelFlasher proposera les choix disponibles et recommandera la meilleure méthode de patch.\n"
+"À moins de savoir ce que vous faites, il est recommandé d'utiliser la sélection par défaut suggérée.\n"
+
+msgid "## Magisk should now be running on your phone\n"
+msgstr "## Magisk devrait maintenant être en cours d'exécution sur votre téléphone\n"
+
+msgid ""
+"**%s (%s) is not installed.**<br/>\n"
+"\n"
+msgstr ""
+"**%s (%s) n'est pas installé.**<br/>\n"
+"\n"
+
+msgid "**KB Stats Options**<br/>\n"
+msgstr "**Options des statistiques KB**<br/>\n"
+
+msgid "- Click on **Install** or **Upgrade** in the section under **Magisk** block (Not App)\n"
+msgstr "- Cliquez sur **Installer** ou **Mettre à niveau** dans la section sous le bloc **Magisk** (pas App)\n"
+
+msgid "- Click on **Select and patch a file**\n"
+msgstr "- Cliquez sur **Sélectionner et patcher un fichier**\n"
+
+msgid "- Select `%s` in `%s` \n"
+msgstr "- Sélectionnez `%s` dans `%s` \n"
+
+msgid "- Then hit **Let's go**\n"
+msgstr "- Puis appuyez sur **C'est parti**\n"
+
+msgid "Add Missing Files ..."
+msgstr "Ajouter les fichiers manquants..."
+
+msgid "Advanced Flash Options"
+msgstr "Options de flash avancées"
+
+msgid "Anti-rollback warning"
+msgstr "Avertissement anti-rollback"
+
+msgid "Cancel (Recommended)"
+msgstr "Annuler (Recommandé)"
+
+msgid "Check File Exists"
+msgstr "Vérifier l'existence du fichier"
+
+msgid "Click Yes to continue or Hit No to abort."
+msgstr "Cliquez sur Oui pour continuer ou sur Non pour abandonner."
+
+msgid "Click on **Done creating the patch, continue** button <br/>\n"
+msgstr "Cliquez sur le bouton **Création du patch terminée, continuer** <br/>\n"
+
+msgid "Continue Flashing (I know what I'm doing)"
+msgstr "Continuer le flash (je sais ce que je fais)"
+
+msgid "Custom Superkey"
+msgstr "SUPERKEY personnalisée"
+
+msgid "Delete temporary files"
+msgstr "Supprimer les fichiers temporaires"
+
+msgid "Do you want to continue regardless?\n"
+msgstr "Voulez-vous quand même continuer ?\n"
+
+msgid "Do you want to continue to flash with the above options?\n"
+msgstr "Voulez-vous continuer le flash avec les options ci-dessus ?\n"
+
+msgid "Downgrade Patch Creation"
+msgstr "Création d'un patch de downgrade"
+
+msgid "Dynamic"
+msgstr "Dynamique"
+
+msgid "Enter SPL value"
+msgstr "Saisir la valeur SPL"
+
+msgid "Enter the SPL value (YYYY-MM-DD):"
+msgstr "Saisissez la valeur SPL (AAAA-MM-JJ) :"
+
+msgid "Flash Boot - Confirm Flash"
+msgstr "Flash Boot - Confirmer le flash"
+
+msgid "Flash stock to other partitions (if available)"
+msgstr "Flasher les images d'origine sur les autres partitions (si disponibles)"
+
+msgid ""
+"If you have %s already installed but PixelFlasher did not detect it, this is probably because the package name is either spoofed or not correctly set, in which case you should cancel out of this dialog and go to Settings and set the App's package name.<br/>\n"
+"\n"
+msgstr ""
+"Si %s est déjà installé mais que PixelFlasher ne l'a pas détecté, cela vient probablement du fait que le nom du paquet est masqué ou mal configuré. Dans ce cas, fermez cette boîte de dialogue, ouvrez les Paramètres et définissez le nom du paquet de l'application.<br/>\n"
+"\n"
+
+msgid ""
+"If your device is a newer Pixel device, it may not be in the list of supported devices yet.\n"
+"\n"
+msgstr ""
+"Si votre appareil est un Pixel récent, il ne figure peut-être pas encore dans la liste des appareils pris en charge.\n"
+"\n"
+
+msgid "In case it takes excessively long, it could possibly be due to improper or\n"
+msgstr "Si cela prend un temps excessivement long, cela peut être dû à des pilotes fastboot\n"
+
+msgid "Incompatible Magisk"
+msgstr "Magisk incompatible"
+
+msgid "Install the selected"
+msgstr "Installer la sélection"
+
+msgid "KB Stats"
+msgstr "Statistiques KB"
+
+msgid "List Missing Files"
+msgstr "Lister les fichiers manquants"
+
+msgid "List Unique Files"
+msgstr "Lister les fichiers uniques"
+
+msgid "List Unmarked Entries ..."
+msgstr "Lister les entrées non marquées..."
+
+msgid "List Valid Entries"
+msgstr "Lister les entrées valides"
+
+msgid "Live Boot - Confirm Flash"
+msgstr "Live Boot - Confirmer le flash"
+
+msgid "Low disk space"
+msgstr "Espace disque faible"
+
+msgid "Manual"
+msgstr "Manuel"
+
+msgid "Manual, let me provide my own apk"
+msgstr "Manuel, me laisser fournir mon propre APK"
+
+msgid "Non-Pixel Device Detected"
+msgstr "Appareil non-Pixel détecté"
+
+msgid "Option 1"
+msgstr "Option 1"
+
+msgid "Option 2"
+msgstr "Option 2"
+
+msgid "Option 3"
+msgstr "Option 3"
+
+msgid "Other Magisk"
+msgstr "Autre Magisk"
+
+msgid "Otherwise select one of the available release variants below or provide an APK manually.<br/>\n"
+msgstr "Sinon, sélectionnez l'une des variantes de version disponibles ci-dessous ou fournissez un APK manuellement.<br/>\n"
+
+msgid "Patch com.android.build.boot.fingerprint"
+msgstr "Patcher com.android.build.boot.fingerprint"
+
+msgid "Patch com.android.build.boot.security_patch"
+msgstr "Patcher com.android.build.boot.security_patch"
+
+msgid "Patching decision"
+msgstr "Décision de patch"
+
+msgid "Patching is only supported on Pixel devices.\n"
+msgstr "Le patch n'est pris en charge que sur les appareils Pixel.\n"
+
+msgid "Please enter a Superkey"
+msgstr "Veuillez saisir une SUPERKEY"
+
+msgid "Please follow these steps in Magisk.\n"
+msgstr "Veuillez suivre ces étapes dans Magisk.\n"
+
+msgid "Please make sure the %s file you are trying to patch,\n"
+msgstr "Veuillez vous assurer que le fichier %s que vous essayez de patcher\n"
+
+msgid "Press OK to continue or CANCEL to abort.\n"
+msgstr "Appuyez sur OK pour continuer ou sur ANNULER pour abandonner.\n"
+
+msgid "Process KB Index"
+msgstr "Traiter l'index KB"
+
+msgid "Remove Missing Entries from kb_index"
+msgstr "Supprimer les entrées manquantes de kb_index"
+
+msgid "Save Patched Magisk File"
+msgstr "Enregistrer le fichier Magisk patché"
+
+msgid "Security patch mismatch"
+msgstr "Incohérence du correctif de sécurité"
+
+msgid "Select %s Application"
+msgstr "Sélectionner l'application %s"
+
+msgid "Select Magisk Application"
+msgstr "Sélectionner l'application Magisk"
+
+msgid "Select dynamic module mount system"
+msgstr "Sélectionner le système de montage dynamique des modules"
+
+msgid "Select the kernel flavor"
+msgstr "Sélectionner la variante de noyau"
+
+msgid "Select the kernel image to use."
+msgstr "Sélectionner l'image de noyau à utiliser."
+
+msgid "Slot mismatch warning"
+msgstr "Avertissement d'incohérence entre les slots"
+
+msgid ""
+"The SUPERKEY has higher privileges than root access.\n"
+"Weak or compromised keys can result in unauthorized control of your device.\n"
+"It is critical to use robust keys and safeguard them from exposure to maintain the security of your device.\n"
+"\n"
+"The length of superkey should be at least 8 characters and include both numbers and letters."
+msgstr ""
+"La SUPERKEY dispose de privilèges supérieurs à l'accès root.\n"
+"Des clés faibles ou compromises peuvent entraîner un contrôle non autorisé de votre appareil.\n"
+"Il est essentiel d'utiliser des clés robustes et de les protéger contre toute divulgation afin de préserver la sécurité de votre appareil.\n"
+"\n"
+"La SUPERKEY doit comporter au moins 8 caractères et inclure des chiffres et des lettres."
+
+msgid ""
+"The current version of APatch can create a patch without a custom superkey. (Default)\n"
+"If you choose to use a custom superkey, you will be prompted to enter one.\n"
+"\n"
+"Do you want to use a custom superkey?"
+msgstr ""
+"La version actuelle d'APatch peut créer un patch sans SUPERKEY personnalisée (par défaut).\n"
+"Si vous choisissez d'utiliser une SUPERKEY personnalisée, vous serez invité à en saisir une.\n"
+"\n"
+"Voulez-vous utiliser une SUPERKEY personnalisée ?"
+
+msgid ""
+"The following partitions differ between slots: %(partitions)s.\n"
+"\n"
+"Flashing these partitions to both slots may cause boot or compatibility problems.\n"
+"Continue regardless?"
+msgstr ""
+"Les partitions suivantes diffèrent entre les slots : %(partitions)s.\n"
+"\n"
+"Flasher ces partitions sur les deux slots peut provoquer des problèmes de démarrage ou de compatibilité.\n"
+"Continuer malgré tout ?"
+
+msgid ""
+"The selected %s is from: %s\n"
+"\n"
+msgstr ""
+"Le fichier %s sélectionné provient de : %s\n"
+"\n"
+
+msgid ""
+"The selected factory image contains %(image_size).2f GB of image data and may need %(required_space).2f GB of temporary space, including 5%% headroom.\n"
+"Only 80%% of available disk space is counted to account for user quotas.\n"
+"\n"
+"Insufficient space may cause the flash to fail and leave the device partially updated.\n"
+"\n"
+"Continue anyway?"
+msgstr ""
+"L'image d'usine sélectionnée contient %(image_size).2f Go de données d'image et peut nécessiter %(required_space).2f Go d'espace temporaire, incluant une marge de 5%%.\n"
+"Seulement 80%% de l'espace disque disponible est comptabilisé afin de tenir compte des quotas utilisateur.\n"
+"\n"
+"Un espace insuffisant peut faire échouer le flash et laisser l'appareil partiellement mis à jour.\n"
+"\n"
+"Continuer quand même ?"
+
+msgid ""
+"The selected factory or OTA image has anti-rollback implications.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Flashing may permanently prevent returning to firmware with lower rollback indexes."
+msgstr ""
+"L'image d'usine ou OTA sélectionnée a des implications anti-rollback.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Le flash peut empêcher définitivement de revenir à un firmware ayant des indices de rollback inférieurs."
+
+msgid ""
+"The selected image security patch date does not match the target slot partition.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Continue flashing anyway?"
+msgstr ""
+"La date du correctif de sécurité de l'image sélectionnée ne correspond pas à la partition du slot cible.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Continuer le flash quand même ?"
+
+msgid "Use Magisk Application"
+msgstr "Utiliser l'application Magisk"
+
+msgid "Use Rooted Magisk"
+msgstr "Utiliser le Magisk rooté"
+
+msgid "Use UIAutomator"
+msgstr "Utiliser UIAutomator"
+
+msgid "Use boot.img"
+msgstr "Utiliser boot.img"
+
+msgid "Use init_boot.img"
+msgstr "Utiliser init_boot.img"
+
+msgid "Use vendor_boot"
+msgstr "Utiliser vendor_boot"
+
+msgid "WARNING! Incompatible Magisk"
+msgstr "AVERTISSEMENT ! Magisk incompatible"
+
+msgid ""
+"WARNING! Please wait for the OTA merging to complete.\n"
+"Check the logcat window for the completion message.\n"
+"You can close the logcat window when done."
+msgstr ""
+"AVERTISSEMENT ! Veuillez attendre la fin de la fusion OTA.\n"
+"Vérifiez la fenêtre logcat pour le message de fin.\n"
+"Vous pourrez fermer la fenêtre logcat une fois terminé."
+
+msgid ""
+"WARNING: Your phone model is: %s\n"
+"\n"
+msgstr ""
+"AVERTISSEMENT : Le modèle de votre téléphone est : %s\n"
+"\n"
+
+msgid "When done creating the patch in Magisk <br/>\n"
+msgstr "Une fois la création du patch terminée dans Magisk <br/>\n"
+
+msgid "Wipe is required."
+msgstr "Un effacement des données est requis."
+
+msgid ""
+"You can also choose to edit the script before continuing,\n"
+"in case you want to customize it.(Only choose this if you know what you are doing)\n"
+"\n"
+msgstr ""
+"Vous pouvez également choisir de modifier le script avant de continuer,\n"
+"si vous souhaitez le personnaliser (ne choisissez ceci que si vous savez ce que vous faites).\n"
+"\n"
+
+msgid "_If it is not, you  can try starting in manually._\n"
+msgstr "_Si ce n'est pas le cas, vous pouvez essayer de le démarrer manuellement._\n"
+
+msgid "_PixelFlasher will automatically detect your device and continue once it reaches %s mode, "
+msgstr "_PixelFlasher détectera automatiquement votre appareil et continuera dès qu'il atteindra le mode %s, "
+
+msgid "_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, "
+msgstr "_PixelFlasher détectera automatiquement votre montre et continuera dès qu'elle atteindra le mode bootloader, "
+
+msgid "_PixelFlasher will automatically detect your watch once it boots to system, "
+msgstr "_PixelFlasher détectera automatiquement votre montre dès qu'elle démarrera vers le système, "
+
+msgid "adb command, this could possibly take a long time and PixelFlasher\n"
+msgstr "des commandes adb ; cela peut prendre un certain temps et PixelFlasher\n"
+
+msgid "boot / init_boot / vendor_boot image to create patch from."
+msgstr "Image boot / init_boot / vendor_boot à utiliser pour créer le patch."
+
+msgid "boot / init_boot image to create patch from."
+msgstr "Image boot / init_boot à utiliser pour créer le patch."
+
+msgid "fastboot commands, this could possibly take a long time and PixelFlasher\n"
+msgstr "des commandes fastboot ; cela peut prendre un certain temps et PixelFlasher\n"
+
+msgid "faulty fastboot drivers.\n"
+msgstr "mal configurés ou défectueux.\n"
+
+msgid ""
+"is for the selected device: %s\n"
+"\n"
+msgstr ""
+"correspond bien à l'appareil sélectionné : %s\n"
+"\n"
+
+msgid "or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n"
+msgstr "ou cliquez sur le bouton **Redémarrage vers le système terminé, continuer** lorsque l'OS de la montre est complètement chargé._\n"
+
+msgid "or you can click on **Done rebooting to %s, continue** button_ <br/>\n"
+msgstr "ou vous pouvez cliquer sur le bouton **Redémarrage vers %s terminé, continuer**_ <br/>\n"
+
+msgid "or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n"
+msgstr "ou vous pouvez cliquer sur le bouton **Redémarrage vers le bootloader terminé, continuer**_ <br/>\n"
+
+msgid ""
+"will appear frozen. PLEASE BE PATIENT and don't interrupt the process.\n"
+"\n"
+msgstr ""
+"semblera figé. VEUILLEZ PATIENTER et n'interrompez pas le processus.\n"
+"\n"
+
+msgid "will appear frozen. PLEASE BE PATIENT. \n"
+msgstr "semblera figé. VEUILLEZ PATIENTER. \n"
+
+msgid ""
+"⚠️ Magisk versions older than 30.6 may not work correctly on this firmware.\n"
+"Are you sure want to continue?"
+msgstr ""
+"⚠️ Les versions de Magisk antérieures à 30.6 peuvent ne pas fonctionner correctement sur ce firmware.\n"
+"Voulez-vous vraiment continuer ?"
+
+msgid "⚠️ Magisk versions older than 30.6 may not work correctly on this firmware.."
+msgstr "⚠️ Les versions de Magisk antérieures à 30.6 peuvent ne pas fonctionner correctement sur ce firmware."
+
+msgid "⚠️ Wait for OTA Merging completion."
+msgstr "⚠️ Attendez la fin de la fusion OTA."
+
+msgid "✅ Firmware SHA256 Match"
+msgstr "✅ Correspondance SHA256 du firmware"
+
+msgid "❌ Encountered an error while running the flash boot script."
+msgstr "❌ Une erreur s'est produite lors de l'exécution du script de flash boot."
+
+#. --- pif_manager.py ---
+msgid ""
+"\n"
+"\n"
+"Extracted data:\n"
+msgstr ""
+"\n"
+"\n"
+"Données extraites :\n"
+
+msgid "All Betas"
+msgstr "Toutes les bêtas"
+
+msgid ""
+"Are you sure you want to delete the target '%s'?\n"
+"This will remove the target and its associated %s file from the device."
+msgstr ""
+"Voulez-vous vraiment supprimer la cible '%s' ?\n"
+"Cela supprimera la cible et son fichier %s associé de l'appareil."
+
+msgid "Beta Device"
+msgstr "Appareil Bêta"
+
+msgid "Canaries"
+msgstr "Canary"
+
+msgid "Canary Device"
+msgstr "Appareil Canary"
+
+msgid "Canary Emulator"
+msgstr "Émulateur Canary"
+
+msgid "Canary Miner Catalog"
+msgstr "Catalogue Canary Miner"
+
+msgid "Canary Miner Selection"
+msgstr "Sélection Canary Miner"
+
+msgid "Canary selection cancelled."
+msgstr "Sélection Canary annulée."
+
+msgid "Catalog"
+msgstr "Catalogue"
+
+msgid "Confirm Deletion"
+msgstr "Confirmer la suppression"
+
+msgid "Error processing factory image"
+msgstr "Erreur lors du traitement de l'image d'usine"
+
+msgid ""
+"Extracting fingerprint and security patch from factory image using PixelPlucker...\n"
+"Please wait..."
+msgstr ""
+"Extraction de l'empreinte et du correctif de sécurité depuis l'image d'usine avec PixelPlucker...\n"
+"Veuillez patienter..."
+
+msgid ""
+"Extracting fingerprint and security patch from system/vendor/product partitions using PixelPlucker...\n"
+"Please wait..."
+msgstr ""
+"Extraction de l'empreinte et du correctif de sécurité depuis les partitions system/vendor/product avec PixelPlucker...\n"
+"Veuillez patienter..."
+
+msgid "Factory Images"
+msgstr "Images d'usine"
+
+msgid "Failed to add target '%s' to device."
+msgstr "Échec de l'ajout de la cible '%s' à l'appareil."
+
+msgid "Failed to extract fingerprint and security patch from factory image"
+msgstr "Échec de l'extraction de l'empreinte et du correctif de sécurité depuis l'image d'usine"
+
+msgid "Failed to extract fingerprint and security patch from partitions"
+msgstr "Échec de l'extraction de l'empreinte et du correctif de sécurité depuis les partitions"
+
+msgid "Failed to parse fingerprint from factory image"
+msgstr "Échec de l'analyse de l'empreinte depuis l'image d'usine"
+
+msgid "Failed to parse fingerprint from partitions"
+msgstr "Échec de l'analyse de l'empreinte depuis les partitions"
+
+msgid "Forces First API value(s) to %s"
+msgstr "Force la ou les valeurs First API à %s"
+
+msgid "Get the Canary miner"
+msgstr "Obtenir Canary Miner"
+
+msgid "Get the latest Vagelis1608 Canary pif."
+msgstr "Obtenir le dernier PIF Canary de Vagelis1608."
+
+msgid "Main Channel"
+msgstr "Canal principal"
+
+msgid "Option 1: Pluck Fingerprint and Security Patch from vbmeta_system (Fastest)"
+msgstr "Option 1 : Extraire l'empreinte et le correctif de sécurité depuis vbmeta_system (le plus rapide)"
+
+msgid "Option 2: Pluck Fingerprint and Security Patch from system/vendor/product (Normal speed)"
+msgstr "Option 2 : Extraire l'empreinte et le correctif de sécurité depuis system/vendor/product (vitesse normale)"
+
+msgid "Option 3: Extract build.prop from system/vendor/product and process those (Slowest)"
+msgstr "Option 3 : Extraire build.prop depuis system/vendor/product et les traiter (le plus lent)"
+
+msgid "Pixel Factory Image Detected"
+msgstr "Image d'usine Pixel détectée"
+
+msgid "PixelPlucker binary not found"
+msgstr "Binaire PixelPlucker introuvable"
+
+msgid "Please make a selection"
+msgstr "Veuillez faire une sélection"
+
+msgid "Run %s Action"
+msgstr "Exécuter l'action %s"
+
+msgid "Run Module Action"
+msgstr "Exécuter l'action du module"
+
+msgid "Select a Canary or Beta factory image:"
+msgstr "Sélectionnez une image d'usine Canary ou Bêta :"
+
+msgid "Select a factory image to use:"
+msgstr "Sélectionnez une image d'usine à utiliser :"
+
+msgid "Spoof Vending Fingerprint"
+msgstr "Falsifier Empreinte Vending"
+
+msgid "Spoof Vending SDK"
+msgstr "Falsifier Vending SDK"
+
+msgid "Stable Channel (Recommended)"
+msgstr "Canal stable (Recommandé)"
+
+msgid "Target '%s' already exists in the list."
+msgstr "La cible '%s' existe déjà dans la liste."
+
+msgid "Target Exists"
+msgstr "La cible existe déjà"
+
+msgid "Telegram Factory Images"
+msgstr "Images d'usine Telegram"
+
+msgid "Unknown Build"
+msgstr "Version inconnue"
+
+msgid "You selected a Pixel Factory image. How would you like to process it?"
+msgstr "Vous avez sélectionné une image d'usine Pixel. Comment souhaitez-vous la traiter ?"
+
+#. --- runtime.py ---
+msgid ""
+"\n"
+"# Available Beta sources<br/>\n"
+"- **Automatic:** PixelFlasher automatically chooses the most recent option.\n"
+"- **OTA:** Sourced from Pixel beta OTA images.\n"
+"- **Factory:** Sourced from Pixel beta factory images.\n"
+"- **GSI:** Sourced from Pixel GSI images.\n"
+"- **Flash Tool:** Sourced from Android Flash Tool (Flashstation API) beta factory images.\n"
+msgstr ""
+"\n"
+"# Sources Bêta disponibles<br/>\n"
+"- **Automatique :** PixelFlasher choisit automatiquement l'option la plus récente.\n"
+"- **OTA :** Provenant des images OTA bêta Pixel.\n"
+"- **Factory :** Provenant des images d'usine bêta Pixel.\n"
+"- **GSI :** Provenant des images GSI Pixel.\n"
+"- **Flash Tool :** Provenant des images d'usine bêta d'Android Flash Tool (API Flashstation).\n"
+
+msgid "Asset Not Found"
+msgstr "Fichier introuvable"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgid "Factory Image"
+msgstr "Image d'usine"
+
+msgid "Flash Tool"
+msgstr "Flash Tool"
+
+msgid "GSI Image"
+msgstr "Image GSI"
+
+msgid "Low memory mode recommended"
+msgstr "Mode faible mémoire recommandé"
+
+msgid ""
+"Multiple KernelSU assets found for %s-%s.x\n"
+"Requested version: %s"
+msgstr ""
+"Plusieurs fichiers KernelSU trouvés pour %s-%s.x\n"
+"Version demandée : %s"
+
+msgid "No Releases Found"
+msgstr "Aucune version trouvée"
+
+msgid ""
+"No pre-releases found for %s/%s.\n"
+"\n"
+"Would you like to search in all releases (including older ones)?"
+msgstr ""
+"Aucune préversion trouvée pour %s/%s.\n"
+"\n"
+"Voulez-vous rechercher dans toutes les versions (y compris les plus anciennes) ?"
+
+msgid ""
+"No releases found for %s/%s.\n"
+"\n"
+"Would you like to search in all releases (including older ones)?"
+msgstr ""
+"Aucune version trouvée pour %s/%s.\n"
+"\n"
+"Voulez-vous rechercher dans toutes les versions (y compris les plus anciennes) ?"
+
+msgid "OTA Image"
+msgstr "Image OTA"
+
+msgid "SPL Mismatch Warning"
+msgstr "Avertissement d'incohérence SPL"
+
+msgid "Select %s Device"
+msgstr "Sélectionner un appareil %s"
+
+msgid "Select Beta print source"
+msgstr "Sélectionner la source d'empreinte Bêta"
+
+msgid "Select Factory Device"
+msgstr "Sélectionner un appareil Factory"
+
+msgid "Select Flash Tool Beta Device"
+msgstr "Sélectionner un appareil Flash Tool Bêta"
+
+msgid "Select KernelSU Asset"
+msgstr "Sélectionner le fichier KernelSU"
+
+msgid "Select OTA Device"
+msgstr "Sélectionner un appareil OTA"
+
+msgid "Select a %s device:"
+msgstr "Sélectionnez un appareil %s :"
+
+msgid "Select a %s file"
+msgstr "Sélectionner un fichier %s"
+
+msgid "Select a Factory device:"
+msgstr "Sélectionnez un appareil Factory :"
+
+msgid "Select a Flash Tool Beta device:"
+msgstr "Sélectionnez un appareil Flash Tool Bêta :"
+
+msgid "Select a file from %s to fetch"
+msgstr "Sélectionner un fichier depuis %s à récupérer"
+
+msgid "Select an OTA device:"
+msgstr "Sélectionnez un appareil OTA :"
+
+msgid "The archive is too large for the fast in-memory ZIP scan. Enable the 'System has low memory' option and try again. This slower mode uses disk instead of memory for nested archives."
+msgstr "L'archive est trop volumineuse pour l'analyse ZIP rapide en mémoire. Activez l'option « Le système dispose de peu de mémoire » et réessayez. Ce mode plus lent utilise le disque au lieu de la mémoire pour les archives imbriquées."
+
+msgid ""
+"The asset '%s' was not found in the latest release of %s/%s.\n"
+"\n"
+"Would you like to search in older releases?"
+msgstr ""
+"Le fichier '%s' est introuvable dans la dernière version de %s/%s.\n"
+"\n"
+"Voulez-vous rechercher dans les versions plus anciennes ?"
+
+#. --- self_update.py ---
+msgid "Checksum verification failed for the downloaded update."
+msgstr "La vérification de la somme de contrôle de la mise à jour téléchargée a échoué."
+
+msgid "Could not compare current version against release version (%s)."
+msgstr "Impossible de comparer la version actuelle avec la version publiée (%s)."
+
+msgid "Could not fetch release information from GitHub."
+msgstr "Impossible de récupérer les informations de version depuis GitHub."
+
+msgid "Could not parse the checksum file for %s."
+msgstr "Impossible d'analyser le fichier de somme de contrôle pour %s."
+
+msgid "Could not start the update helper process."
+msgstr "Impossible de démarrer le processus d'aide à la mise à jour."
+
+msgid "Could not write the update file to the application folder (permission denied?)."
+msgstr "Impossible d'écrire le fichier de mise à jour dans le dossier de l'application (autorisation refusée ?)."
+
+msgid "Could not write the update helper script to the temp directory."
+msgstr "Impossible d'écrire le script d'aide à la mise à jour dans le répertoire temporaire."
+
+msgid "Downloading %s ..."
+msgstr "Téléchargement de %s..."
+
+msgid "Downloading %s ... %d MB"
+msgstr "Téléchargement de %s... %d Mo"
+
+msgid "Downloading %s ... %d%% (%d MB of %d MB)"
+msgstr "Téléchargement de %s... %d%% (%d Mo sur %d Mo)"
+
+msgid "Downloading checksum ..."
+msgstr "Téléchargement de la somme de contrôle..."
+
+msgid "Failed to download %s."
+msgstr "Échec du téléchargement de %s."
+
+msgid "Network error while downloading the update."
+msgstr "Erreur réseau lors du téléchargement de la mise à jour."
+
+msgid "The asset %s was not found in release v%s."
+msgstr "Le fichier %s est introuvable dans la version v%s."
+
+msgid "The latest release (v%s) does not contain an update for this build."
+msgstr "La dernière version (v%s) ne contient pas de mise à jour pour cette compilation."
+
+msgid "The staged update file is incomplete."
+msgstr "Le fichier de mise à jour préparé est incomplet."
+
+msgid "The update download failed or was interrupted."
+msgstr "Le téléchargement de la mise à jour a échoué ou a été interrompu."
+
+msgid "The update download is incomplete."
+msgstr "Le téléchargement de la mise à jour est incomplet."
+
+msgid "Update cancelled."
+msgstr "Mise à jour annulée."
+
+msgid "Verifying checksum ..."
+msgstr "Vérification de la somme de contrôle..."
+
+#. --- ui_scaling.py ---
+msgid "Help"
+msgstr "Aide"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+#. --- wifi.py ---
+msgid "ADB Wireless"
+msgstr "ADB sans fil"
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Connect"
+msgstr "Connecter"
+
+msgid "Connect to device"
+msgstr "Se connecter à l'appareil"
+
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+msgid "Disconnect device"
+msgstr "Déconnecter l'appareil"
+
+msgid "IP/Hostname"
+msgstr "IP/Nom d'hôte"
+
+msgid "Note"
+msgstr "Remarque"
+
+msgid "Pair"
+msgstr "Associer"
+
+msgid "Pairing Code"
+msgstr "Code d'association"
+
+msgid "Pairs with device (only needed once per device)"
+msgstr "Associe l'appareil (nécessaire une seule fois par appareil)"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Port (Default:5555)"
+msgstr "Port (Par défaut : 5555)"

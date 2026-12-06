@@ -44,7 +44,7 @@ The application has two modes, normal mode (basic) and advanced mode (expert).
 
 - Simple UI interface, click and go. No more command line, no more placing all files in one directory.
 - `boot.img` / `init_boot.img` management UI, select the boot / init_boot file to patch and click the patch button.
-Fully Automated patching with Magisk, Apatch, KernelSU, KernelSU-Next, SukiSU, Wild_KSU (without manual steps) and perform upgrades without losing root.  
+Fully Automated patching with Magisk, Apatch, KernelSU, KernelSU-Next, SukiSU, Wild_KSU, BakaSU (without manual steps) and perform upgrades without losing root.  
 No more manually extracting files transferring to the phone, patching / re-flashing and doing multiple reboots.  
 No more setting airplane mode and clearing storage to retain Play Integrity passing.
 - Display details of `boot.img`, `init_boot.img`, `vendor_boot.img`
@@ -92,6 +92,7 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
   - Apatch
   - SukiSU
   - Wild_KSU
+  - BakaSU
   - Magisk zygote64_32 canary
   - Special builds that disable modules (used to recover from bootloops due to bad modules).
     - Magisk special v30600
@@ -391,7 +392,7 @@ You can download both OTA and factory images by clicking the ![Image of link](/i
 5. Process the full OTA or factory image.
 PixelFlasher will extract `boot.img`, `init_boot.img` `vendor_boot.img`, `vbmeta.img` from the image (if present in the image) and populate the boot list with an entry (5). This entry represent the stock boot / init_boot / vendor_boot.  
 6. Select the stock entry from step 5 in the boot list, the selected file can be patched (6), or flashed (10).
-7. Optional: Select this option if you want to patch the with Magisk, Apatch, KernelSU, KernelSU-Next, SukiSU or WildKSU. If rooting application is not already installed on your phone, PixelFlasher will install it for you and will automatically select the right image to patch (`boot.img`, `init_boot.img`, `vendor_boot.img`)
+7. Optional: Select this option if you want to patch the with Magisk, Apatch, KernelSU, KernelSU-Next, SukiSU, WildKSU or BakaSU. If rooting application is not already installed on your phone, PixelFlasher will install it for you and will automatically select the right image to patch (`boot.img`, `init_boot.img`, `vendor_boot.img`)
 Your phone does not need to be rooted to create a patched file.
 This would be the typical choice for monthly updates.  
 This option will allow updating the phone without losing root (not even temporarily).  

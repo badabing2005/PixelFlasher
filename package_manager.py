@@ -53,6 +53,19 @@ from runtime import *
 
 from datetime import datetime, timedelta
 from i18n import _
+import theme
+from ui_scaling import (
+    dip,
+    dip_size,
+    themed_bitmap,
+    create_scaled_image_list,
+    attach_window_geometry,
+    get_title_font,
+    get_mono_font,
+    get_list_header_font,
+    make_button,
+    make_search_ctrl,
+)
 
 
 # ============================================================================
@@ -95,10 +108,10 @@ class SuPermissionDialog(wx.Dialog):
         self.until_dropdown.SetSelection(0)
 
         # Buttons
-        allow_button = wx.Button(self, label=_("Allow"))
-        deny_button = wx.Button(self, label=_("Deny"))
-        revoke_button = wx.Button(self, label=_("Revoke"))
-        cancel_button = wx.Button(self, label=_("Cancel"))
+        allow_button = make_button(self, label=_("Allow"), variant="primary")
+        deny_button = make_button(self, label=_("Deny"))
+        revoke_button = make_button(self, label=_("Revoke"))
+        cancel_button = make_button(self, label=_("Cancel"))
 
         # Bind buttons to functions
         allow_button.Bind(wx.EVT_BUTTON, self.OnAllow)
@@ -122,6 +135,7 @@ class SuPermissionDialog(wx.Dialog):
         sizer.Add(button_sizer, 0, wx.ALIGN_CENTER)
 
         self.SetSizerAndFit(sizer)
+        attach_window_geometry(self, "su_permission", min_dip=(320, 180), max_ratio=0.90)
         self.Bind(wx.EVT_CLOSE, self.OnCancel)
 
     def OnAllow(self, event):
@@ -220,7 +234,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.package_count = 0
 
         splitter = wx.SplitterWindow(self, -1)
-        splitter.SetMinimumPaneSize(400)
+        splitter.SetMinimumPaneSize(dip(self, 120))
         panel1 = wx.Panel(splitter, -1)
         panel2 = wx.Panel(splitter, -1)
 
@@ -236,16 +250,17 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.message_label = wx.StaticText(panel1, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
         self.message_label.Label = _("%s Packages") % self.package_count
-        self.message_label.SetFont(wx.Font(12, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, "Arial"))
-        self.searchCtrl = wx.SearchCtrl(panel1, style=wx.TE_PROCESS_ENTER)
+        self.message_label.SetFont(get_title_font(panel1, scale=1.15, bold=True))
+        self.searchCtrl = make_search_ctrl(panel1, style=wx.TE_PROCESS_ENTER)
+        self.searchCtrl.SetMinSize(dip_size(panel1, 160, -1))
         self.searchCtrl.ShowCancelButton(True)
 
-        message_sizer.Add(self.message_label, 0, wx.ALL, 20)
+        message_sizer.Add(self.message_label, 0, wx.ALL, dip(panel1, 10))
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
         vSizer1.Add(message_sizer, 0, wx.EXPAND, 5)
 
-        hSizer1 = wx.BoxSizer( wx.HORIZONTAL )
+        hSizer1 = wx.WrapSizer(wx.HORIZONTAL)
         self.all_checkbox = wx.CheckBox(panel1, wx.ID_ANY, _("Check / Uncheck All"), wx.DefaultPosition, wx.DefaultSize, style=wx.CHK_3STATE)
         self.system_apps_checkbox = wx.CheckBox(panel1, wx.ID_ANY, _("Show System apps"), wx.DefaultPosition, wx.DefaultSize)
         self.system_apps_checkbox.SetValue(True)
@@ -257,120 +272,117 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.user_apps_checkbox.SetValue(True)
         self.hide_unchecked_checkbox = wx.CheckBox(panel1, wx.ID_ANY, _("Hide Unchecked"), wx.DefaultPosition, wx.DefaultSize)
 
-        self.button_get_names = wx.Button( panel1, wx.ID_ANY, _("Get Application Names"), wx.DefaultPosition, wx.DefaultSize, 0 )
+        self.button_get_names = make_button(panel1, wx.ID_ANY, _("Get Application Names"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.button_get_names.SetToolTip(_("Extracts App names, and caches them for faster loading in the future.\nNOTE: This could take a while."))
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
-        hSizer1.Add(self.all_checkbox, 0, wx.EXPAND, 5)
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
-        hSizer1.Add(self.system_apps_checkbox, 0, wx.EXPAND, 5)
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
-        hSizer1.Add(self.user_apps_checkbox, 0, wx.EXPAND, 5)
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 5 )
-        hSizer1.Add(self.hide_unchecked_checkbox, 0, wx.EXPAND, 5)
-        hSizer1.Add( (0, 0), 1, wx.EXPAND, 5 )
-        hSizer1.Add(self.searchCtrl, 1, wx.EXPAND)
-        hSizer1.Add( (0, 0), 1, wx.EXPAND, 5 )
-        hSizer1.Add( self.button_get_names, 0, wx.RIGHT, 28 )
-        vSizer1.Add(hSizer1, 0, wx.EXPAND, 5)
+        cb_pad = dip(panel1, 5)
+        hSizer1.Add(self.all_checkbox, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        hSizer1.Add(self.system_apps_checkbox, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        hSizer1.Add(self.user_apps_checkbox, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        hSizer1.Add(self.hide_unchecked_checkbox, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        hSizer1.Add(self.searchCtrl, 1, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        hSizer1.Add(self.button_get_names, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, cb_pad)
+        vSizer1.Add(hSizer1, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, dip(panel1, 5))
 
-        self.il = wx.ImageList(16, 16)
-
-        self.idx1 = self.il.Add(images.official_16.GetBitmap())
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        self.il, [self.idx1, self.sm_up, self.sm_dn] = create_scaled_image_list(
+            panel1, [images.official_24, images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         self.list  = ListCtrl(panel1, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(panel1, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         listmix.ColumnSorterMixin.__init__(self, 8)
 
-        vSizer1.Add(self.list , 1, wx.ALL|wx.EXPAND, 5)
+        vSizer1.Add(self.list , 1, wx.ALL|wx.EXPAND, dip(panel1, 5))
 
         panel1.SetSizer(vSizer1)
         panel1.Layout()
-        panel1.Centre(wx.BOTH)
 
         # Panel 2
         self.details = wx.TextCtrl(panel2, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL, size=(-1, -1))
         if sys.platform == "win32":
-            self.details.SetFont(wx.Font(9, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL,wx.FONTWEIGHT_NORMAL))
+            self.details.SetFont(get_mono_font(panel2))
 
-        vSizer2.Add(self.details , 1, wx.EXPAND, 5)
+        vSizer2.Add(self.details , 1, wx.EXPAND, dip(panel2, 5))
 
-        buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        buttons_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        btn_pad = dip(panel2, 6)
 
         if self.simplified_mode:
             # Simplified mode: only Add Target and Cancel buttons
-            self.add_target_button = wx.Button(panel2, wx.ID_OK, _("Add Target"))
+            self.add_target_button = make_button(panel2, wx.ID_OK, _("Add Target"), variant="primary")
             self.add_target_button.SetToolTip(_("Add selected package as TargetedFix target"))
             self.add_target_button.Enable(False)
-            buttons_sizer.Add(self.add_target_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.add_target_button, 0, wx.ALL, btn_pad)
 
-            self.close_button = wx.Button(panel2, wx.ID_CANCEL, _("Cancel"))
+            self.close_button = make_button(panel2, wx.ID_CANCEL, _("Cancel"))
         else:
             # Full mode: all the original buttons
-            self.disable_button = wx.Button(panel2, wx.ID_ANY, _("Disable"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.disable_button = make_button(panel2, wx.ID_ANY, _("Disable"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.disable_button.SetToolTip(_("Disable checked packages"))
             self.disable_button.Enable(False)
-            buttons_sizer.Add(self.disable_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.disable_button, 0, wx.ALL, btn_pad)
 
-            self.enable_button = wx.Button(panel2, wx.ID_ANY, _("Enable"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.enable_button = make_button(panel2, wx.ID_ANY, _("Enable"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.enable_button.SetToolTip(_("Enable checked packages"))
             self.enable_button.Enable(False)
-            buttons_sizer.Add(self.enable_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.enable_button, 0, wx.ALL, btn_pad)
 
-            self.uninstall_button = wx.Button(panel2, wx.ID_ANY, _("Uninstall"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.uninstall_button = make_button(panel2, wx.ID_ANY, _("Uninstall"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.uninstall_button.SetToolTip(_("Uninstall checked packages"))
             self.uninstall_button.Enable(False)
-            buttons_sizer.Add(self.uninstall_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.uninstall_button, 0, wx.ALL, btn_pad)
 
-            self.add_to_deny_button = wx.Button(panel2, wx.ID_ANY, _("Add to Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.add_to_deny_button = make_button(panel2, wx.ID_ANY, _("Add to Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.add_to_deny_button.SetToolTip(_("Add package to Magisk Denylist"))
             self.add_to_deny_button.Enable(False)
-            buttons_sizer.Add(self.add_to_deny_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.add_to_deny_button, 0, wx.ALL, btn_pad)
 
-            self.rm_from_deny_button = wx.Button(panel2, wx.ID_ANY, _("Remove from Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.rm_from_deny_button = make_button(panel2, wx.ID_ANY, _("Remove from Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.rm_from_deny_button.SetToolTip(_("Remove package from Magisk Denylist"))
             self.rm_from_deny_button.Enable(False)
-            buttons_sizer.Add(self.rm_from_deny_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.rm_from_deny_button, 0, wx.ALL, btn_pad)
 
-            self.install_apk_button = wx.Button(panel2, wx.ID_ANY, _("Install APK"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.install_apk_button = make_button(panel2, wx.ID_ANY, _("Install APK"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.install_apk_button.SetToolTip(_("Install an APK on the device"))
-            buttons_sizer.Add(self.install_apk_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.install_apk_button, 0, wx.ALL, btn_pad)
 
-            self.download_apk_button = wx.Button(panel2, wx.ID_ANY, _("Download APK"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.download_apk_button = make_button(panel2, wx.ID_ANY, _("Download APK"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.download_apk_button.SetToolTip(_("Extract and download APK"))
             self.download_apk_button.Enable(False)
-            buttons_sizer.Add(self.download_apk_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.download_apk_button, 0, wx.ALL, btn_pad)
 
-            self.export_list_button = wx.Button(panel2, wx.ID_ANY, _("Export List"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.export_list_button = make_button(panel2, wx.ID_ANY, _("Export List"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.export_list_button.SetToolTip(_("Export the package list in CSV format"))
-            buttons_sizer.Add(self.export_list_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.export_list_button, 0, wx.ALL, btn_pad)
 
-            self.load_preset_button = wx.Button(panel2, wx.ID_ANY, _("Load Preset"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.load_preset_button = make_button(panel2, wx.ID_ANY, _("Load Preset"), wx.DefaultPosition, wx.DefaultSize, 0)
             self.load_preset_button.SetToolTip(_("Select packages from a preset / debloat list file"))
-            buttons_sizer.Add(self.load_preset_button, 0, wx.ALL, 20)
+            buttons_sizer.Add(self.load_preset_button, 0, wx.ALL, btn_pad)
 
-            self.close_button = wx.Button(panel2, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+            self.close_button = make_button(panel2, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(_("Closes this dialog"))
-        buttons_sizer.Add(self.close_button, 0, wx.ALL, 20)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        buttons_sizer.Add(self.close_button, 0, wx.ALL, btn_pad)
 
-        vSizer2.Add(buttons_sizer, 0, wx.EXPAND, 5)
+        vSizer2.Add(buttons_sizer, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, dip(panel2, 4))
 
         panel2.SetSizer(vSizer2)
         panel2.Layout()
-        panel2.Centre(wx.BOTH)
 
         splitter.SplitHorizontally(panel1, panel2)
+        splitter.SetSashGravity(0.65)
 
-        # Autosize the dialog
-        self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
-        self.SetSize(vSizer.MinSize.Width + 80, vSizer.MinSize.Height + 620)
+        # Restore saved size/position or autosize in DIPs clamped to the active display
+        self.SetSizer(vSizer)
+        attach_window_geometry(
+            self,
+            "package_manager",
+            default_dip=(1020, 740),
+            min_dip=(560, 420),
+            max_ratio=0.92,
+        )
+        splitter.SetSashPosition(int(self.GetClientSize().height * 0.62))
 
         # Connect Events
         self.searchCtrl.Bind(wx.EVT_TEXT_ENTER, self.OnSearch)
@@ -434,35 +446,35 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         info.Align = 0
         info.Width = -1
         info.SetWidth(-1)
-        info.Text = "Package"
+        info.Text = _("Package")
         self.list.InsertColumn(0, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Type"
+        info.Text = _("Type")
         self.list.InsertColumn(1, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Installed"
+        info.Text = _("Installed")
         self.list.InsertColumn(2, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Enabled"
+        info.Text = _("Enabled")
         self.list.InsertColumn(3, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "User 0"
+        info.Text = _("User 0")
         self.list.InsertColumn(4, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Denylist"
+        info.Text = _("Denylist")
         self.list.InsertColumn(5, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "UID"
+        info.Text = _("UID")
         self.list.InsertColumn(6, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Name"
+        info.Text = _("Name")
         self.list.InsertColumn(7, info)
 
         itemDataMap = {}
@@ -489,13 +501,11 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItem(index, 6, str(data.uid))
                         self.list.SetItem(index, 7, str(data.label))
                         if data.type == 'System':
-                            row.SetTextColour(wx.RED)
-                        elif darkdetect.isLight():
-                            row.SetTextColour(wx.BLUE)
+                            row.SetTextColour(theme.get_error_colour())
                         else:
-                            row.SetTextColour(wx.CYAN)
+                            row.SetTextColour(theme.get_accent_colour())
                         if not data.enabled:
-                            row.SetTextColour(wx.LIGHT_GREY)
+                            row.SetTextColour(theme.get_muted_colour())
                         self.list.SetItem(row)
                         self.list.SetItemData(index, i + 1)
                     # hide image
@@ -1263,7 +1273,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         compileForSpeedItem.SetBitmap(images.compile_for_speed_24.GetBitmap())
         refreshItem.SetBitmap(images.scan_24.GetBitmap())
         checkItem.SetBitmap(images.check_24.GetBitmap())
-        unCheckItem.SetBitmap(images.uncheck_24.GetBitmap())
+        unCheckItem.SetBitmap(themed_bitmap(images.uncheck_24))
         clipboardItem.SetBitmap(images.clipboard_24.GetBitmap())
         addDenyItem.SetBitmap(images.magisk_24.GetBitmap())
         removeDenyItem.SetBitmap(images.magisk_24.GetBitmap())
@@ -1319,7 +1329,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         pkg = self.list.GetItem(index).Text
         uid = self.list.GetItem(index, 6).Text
         label = self.list.GetItem(index, 7).Text
-        text = f"Set SU Permission for: {pkg} {uid} {label}"
+        text = _("Set SU Permission for: %s %s %s") % (pkg, uid, label)
         print(f"{text} ...")
 
         # Popup a small dialog to display SU Permission selection

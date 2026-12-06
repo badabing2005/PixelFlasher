@@ -49,6 +49,16 @@ import images as images
 from runtime import *
 from constants import *
 from i18n import _
+import theme
+from ui_scaling import (
+    dip,
+    dip_size,
+    create_scaled_image_list,
+    attach_window_geometry,
+    get_title_font,
+    get_list_header_font,
+    make_button,
+)
 
 
 # ============================================================================
@@ -90,23 +100,17 @@ class MagiskDownloads(wx.Dialog):
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
         self.message_label.Label = _("Select rooting app to install.")
-        if sys.platform == "win32":
-            self.message_label.SetFont(wx.Font(12, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, "Arial"))
+        self.message_label.SetFont(get_title_font(self, scale=1.15, bold=True))
 
-        message_sizer.Add(self.message_label, 0, wx.ALL, 20)
+        message_sizer.Add(self.message_label, 0, wx.ALL, dip(self, 10))
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
         vSizer.Add(message_sizer, 0, wx.EXPAND, 5)
 
         list_sizer = wx.BoxSizer(wx.HORIZONTAL)
         # list control
-        if self.CharHeight > 20:
-            self.il = wx.ImageList(24, 24)
-            self.idx1 = self.il.Add(images.official_24.GetBitmap())
-        else:
-            self.il = wx.ImageList(16, 16)
-            self.idx1 = self.il.Add(images.official_16.GetBitmap())
-        self.list  = ListCtrl(self, -1, size=wx.Size(-1, self.CharHeight * 20), style = wx.LC_REPORT)
+        self.il, [self.idx1] = create_scaled_image_list(self, [images.official_24], dip_icon_size=16)
+        self.list  = ListCtrl(self, -1, size=wx.Size(-1, max(dip(self, 160), self.GetCharHeight() * 10)), style = wx.LC_REPORT)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
 
         device = get_phone(True)
@@ -117,7 +121,7 @@ class MagiskDownloads(wx.Dialog):
 
         apks = get_rooting_app_apks()
 
-        max_url_column_width = 600
+        max_url_column_width = dip(self, 500)
         self.list.InsertColumn(0, _('Root App'), width = -1)
         self.list.InsertColumn(1, _('Version'), wx.LIST_FORMAT_LEFT, -1)
         self.list.InsertColumn(2, _('VersionCode'), wx.LIST_FORMAT_LEFT,  -1)
@@ -125,7 +129,7 @@ class MagiskDownloads(wx.Dialog):
         self.list.SetColumnWidth(3, min(self.list.GetColumnWidth(3), max_url_column_width))
         self.list.InsertColumn(4, _('Package'), wx.LIST_FORMAT_LEFT,  -1)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=True)
 
         i = 0
         if not apks:
@@ -159,41 +163,39 @@ class MagiskDownloads(wx.Dialog):
         self.list.SetColumnWidth(4, -1)
         grow_column(self.list, 4, 20)
 
-        list_sizer.Add(self.list, 1, wx.ALL|wx.EXPAND, 10)
+        pad = dip(self, 10)
+        list_sizer.Add(self.list, 1, wx.ALL|wx.EXPAND, pad)
 
-        vSizer.Add(list_sizer , 0, wx.EXPAND, 5)
+        vSizer.Add(list_sizer, 1, wx.EXPAND, dip(self, 5))
 
         # Release Notes
-        self.html = HtmlWindow(self, wx.ID_ANY, size=(420, -1))
-        if darkdetect.isDark():
-            black_html = "<!DOCTYPE html>\n<html><body style=\"background-color:#1e1e1e;\"></body></html>"
-            self.html.SetPage(black_html)
+        self.html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, 420, 180))
+        theme.set_themed_html(self.html, "")
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             self.html.SetStandardFonts()
-        vSizer.Add(self.html , 1, wx.EXPAND | wx.ALL, 10)
+        vSizer.Add(self.html , 1, wx.EXPAND | wx.ALL, pad)
 
         buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
         buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
-        self.install_button = wx.Button(self, wx.ID_ANY, _("Install"), wx.DefaultPosition, wx.DefaultSize, 0)
+        btn_pad = dip(self, 10)
+        self.install_button = make_button(self, wx.ID_ANY, _("Install"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
         self.install_button.SetToolTip(_("WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\nFirst unhide Magisk before attempting an install."))
         self.install_button.Enable(False)
-        buttons_sizer.Add(self.install_button, 0, wx.ALL, 20)
+        buttons_sizer.Add(self.install_button, 0, wx.ALL, btn_pad)
 
-        self.download_button = wx.Button(self, wx.ID_ANY, _("Download"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.download_button = make_button(self, wx.ID_ANY, _("Download"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.download_button.SetToolTip(_("Download the rooting app."))
         self.download_button.Enable(False)
-        buttons_sizer.Add(self.download_button, 0, wx.ALL, 20)
+        buttons_sizer.Add(self.download_button, 0, wx.ALL, btn_pad)
 
-        self.cancel_button = wx.Button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
-        buttons_sizer.Add(self.cancel_button, 0, wx.ALL, 20)
+        self.cancel_button = make_button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
+        buttons_sizer.Add(self.cancel_button, 0, wx.ALL, btn_pad)
         buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
 
         vSizer.Add(buttons_sizer, 0, wx.EXPAND, 5)
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
 
         # Connect Events
         self.install_button.Bind(wx.EVT_BUTTON, self._onOk)
@@ -208,12 +210,15 @@ class MagiskDownloads(wx.Dialog):
         self.Bind(wx.EVT_LIST_ITEM_SELECTED, self._onItemSelected, self.list)
         self.Bind(wx.EVT_CLOSE, self._onCancel)
 
-
-        # Autosize the dialog
+        # Restore saved size/position or autosize in DIPs clamped to the active display
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
-        a = self.list.GetViewRect()
-        self.SetSize(vSizer.MinSize.Width + 80, vSizer.MinSize.Height + 420)
+        attach_window_geometry(
+            self,
+            "magisk_downloads",
+            default_dip=(960, 720),
+            min_dip=(520, 400),
+            max_ratio=0.90,
+        )
 
         print("\nOpening Root App Installer / Downloader ...")
         puml(f":Open Root App Installer / Downloader;\n", True)
@@ -320,16 +325,13 @@ class MagiskDownloads(wx.Dialog):
             self.list.Select(i, 0)
             item = self.list.GetItem(i)
             # reset colors
-            if sys.platform == "win32":
-                item.SetTextColour(wx.BLACK)
-            elif darkdetect.isDark():
-                item.SetTextColour(wx.WHITE)
+            item.SetTextColour(theme.get_text_colour())
             self.list.SetItem(item)
         if row != -1:
             self.list.Select(row)
             item = self.list.GetItem(row)
             if sys.platform == "win32":
-                item.SetTextColour(wx.BLUE)
+                item.SetTextColour(wx.WHITE if theme.is_dark_mode() else theme.get_accent_colour())
             self.list.SetItem(item)
             self.channel = self.list.GetItemText(row, col=0)
             self.version = self.list.GetItemText(row, col=1)
@@ -345,7 +347,7 @@ class MagiskDownloads(wx.Dialog):
             release_notes = apks[row].release_notes
             # convert markdown to html
             self.release_notes = markdown.markdown(release_notes)
-            self.html.SetPage(self.release_notes)
+            theme.set_themed_html(self.html, self.release_notes)
             if device:
                 self.install_button.Enable(True)
         else:

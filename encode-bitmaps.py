@@ -205,6 +205,11 @@ command_lines = [
     "-a -F -i -n logcat-24 images/logcat-24.png images.py",
     "-a -F -i -n bootloader-versions-24 images/bootloader-versions-24.png images.py",
     "-a -F -i -n compile-for-speed-24 images/compile-for-speed-24.png images.py",
+    "-a -F -i -n modules-24 images/modules-24.png images.py",
+    "-a -F -i -n modules-64 images/modules-64.png images.py",
+    "-a -F -i -n bakasu-16 images/bakasu-16.png images.py",
+    "-a -F -i -n bakasu-24 images/bakasu-24.png images.py",
+    "-a -F -i -n bakasu-48 images/bakasu-48.png images.py",
 ]
 
 if __name__ == "__main__":

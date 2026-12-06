@@ -31,5 +31,7 @@ polib>=1.1.1
 # --find-links https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-24.04/
 --find-links wheels
 enlighten>=1.14.1
-wxPython==4.2.2; platform_system == "Windows" or platform_system == "Darwin"
+wxPython>=4.3.2; platform_system == "Windows" and python_version >= "3.10"
+wxPython==4.2.2; platform_system == "Windows" and python_version < "3.10"
+wxPython==4.2.2; platform_system == "Darwin"
 wxPython>=4.2.2; platform_system == "Linux"

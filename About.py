@@ -50,47 +50,19 @@ from packaging.version import parse
 from i18n import _
 import self_update
 from self_update import SelfUpdateError
+import theme
+from ui_scaling import dip, dip_size, attach_window_geometry, make_button
 
 # ============================================================================
 #                               Class AboutDlg
 # ============================================================================
 class AboutDlg(wx.Dialog):
-    text = '''
-<html>
-<body bgcolor="#DCDCDC" style="font-family: Arial; background-color: #DCDCDC;">
-<center>
-    <img src="{0}/images/icon-dark-64.png" width="64" height="64" alt="PixelFlasher">
-
-    <h1>PixelFlasher</h1>
-    <p>By Badabing</p>
-    <h3>Version {1}</h3>
-
-    {2}
-
-    <p>Fork the <a style="color: #004CE5;" href="https://github.com/badabing2005/PixelFlasher/fork">project on
-    GitHub</a> and help improve it for all!</p>
-
-    <p> Beware! </p>
-    <p> If you are asked to donate or pay money for this program, check your source. </p>
-    <p> This program is free, will always remain totally free, ad free, even donation free.</p>
-
-    <p>
-        <wxp module="wx" class="Button">
-            <param name="label" value="Close">
-            <param name="id" value="ID_OK">
-        </wxp>
-    </p>
-</center>
-</body>
-</html>
-'''
-
     # ------------------------------------------------------------------
     #                       Function __init__
     # ------------------------------------------------------------------
     def __init__(self, parent):
-        wx.Dialog.__init__(self, parent, wx.ID_ANY, "About PixelFlasher")
-        html = HtmlWindow(self, wx.ID_ANY, size=(420, -1))
+        wx.Dialog.__init__(self, parent, wx.ID_ANY, _("About PixelFlasher"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, 420, -1))
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             html.SetStandardFonts()
 
@@ -108,36 +80,66 @@ class AboutDlg(wx.Dialog):
             return
         self.l_version = l_version
         update_available = parse(VERSION) < parse(l_version)
+        _bg, _fg, link_hex = theme.get_html_colours(surface="panel")
         if update_available:
-            update_text = f"<p><b>Update</b> <a style=\"color: #004CE5;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v{l_version}</a> is available.</p>"
+            update_text = _("<p><b>Update</b> <a style=\"color: %(link_hex)s;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v%(version)s</a> is available.</p>") % {
+                "link_hex": link_hex,
+                "version": l_version,
+            }
         else:
-            update_text = "<p> You're up to date! </p>"
+            update_text = _("<p> You're up to date! </p>")
 
-        txt = self.text.format(get_bundle_dir(), VERSION, update_text, datetime.datetime.now().year)
-        html.SetPage(txt)
+        by_text = _("By Badabing")
+        version_text = _("Version %s") % VERSION
+        fork_text = _("Fork the <a style=\"color: %s;\" href=\"https://github.com/badabing2005/PixelFlasher/fork\">project on GitHub</a> and help improve it for all!") % link_hex
+        beware_title = _("Beware!")
+        beware_donate = _("If you are asked to donate or pay money for this program, check your source.")
+        beware_free = _("This program is free, will always remain totally free, ad free, even donation free.")
+        txt = f'''
+<center>
+    <img src="{get_bundle_dir()}/images/icon-dark-64.png" width="64" height="64" alt="PixelFlasher">
+
+    <h1>PixelFlasher</h1>
+    <p>{by_text}</p>
+    <h3>{version_text}</h3>
+
+    {update_text}
+
+    <p>{fork_text}</p>
+
+    <p> {beware_title} </p>
+    <p> {beware_donate} </p>
+    <p> {beware_free}</p>
+</center>
+'''
+        theme.set_themed_html(html, txt, surface="panel", extra_body_style="font-family: Arial;")
         ir = html.GetInternalRepresentation()
-        html.SetMinSize((ir.GetWidth() + 25, ir.GetHeight() + 25))
+        html.SetMinSize((ir.GetWidth() + dip(self, 25), ir.GetHeight() + dip(self, 25)))
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(html, 1, wx.EXPAND | wx.ALL, 5)
+        sizer.Add(html, 1, wx.EXPAND | wx.ALL, dip(self, 5))
 
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
         # In-place update support: show action buttons when a newer version is
         # available and the running (frozen) binary belongs to a swappable
         # platform.
         if update_available and self_update.can_self_update():
-            button_sizer = wx.BoxSizer(wx.HORIZONTAL)
             # '&&' renders a literal ampersand in the button label
-            self.update_button = wx.Button(self, label=_("Download Update && Restart"), size=(-1, 32))
+            self.update_button = make_button(self, label=_("Download Update && Restart"), size=dip_size(self, -1, 32), variant="primary")
             self.update_button.Bind(wx.EVT_BUTTON, self._on_update_now)
-            button_sizer.Add(self.update_button, 0, wx.ALL, 5)
+            button_sizer.Add(self.update_button, 0, wx.ALL, dip(self, 5))
 
-            self.skip_button = wx.Button(self, label=_("Skip This Version"), size=(-1, 32))
+            self.skip_button = make_button(self, label=_("Skip This Version"), size=dip_size(self, -1, 32))
             self.skip_button.Bind(wx.EVT_BUTTON, self._on_skip_version)
-            button_sizer.Add(self.skip_button, 0, wx.ALL, 5)
-            sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, 5)
+            button_sizer.Add(self.skip_button, 0, wx.ALL, dip(self, 5))
+
+        close_variant = "default" if (update_available and self_update.can_self_update()) else "primary"
+        self.close_button = make_button(self, wx.ID_OK, _("Close"), size=dip_size(self, 96, 32), variant=close_variant)
+        button_sizer.Add(self.close_button, 0, wx.ALL, dip(self, 5))
+        sizer.Add(button_sizer, 0, wx.ALIGN_CENTER | wx.BOTTOM, dip(self, 8))
 
         self.SetSizerAndFit(sizer)
-        self.CentreOnParent(wx.BOTH)
+        attach_window_geometry(self, "about", max_ratio=0.88)
 
     # ------------------------------------------------------------------
     #                       Function _on_update_now

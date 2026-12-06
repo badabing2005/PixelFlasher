@@ -64,7 +64,8 @@ class KsuAssetSelectorDialog(wx.Dialog):
         filter_label = wx.StaticText(self, label=_("Filter:"))
         filter_sizer.Add(filter_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
 
-        self.filter_text = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        from ui_scaling import dip, attach_window_geometry, make_button, make_search_ctrl
+        self.filter_text = make_search_ctrl(self, style=wx.TE_PROCESS_ENTER)
         self.filter_text.SetDescriptiveText(_("Search assets..."))
         self.filter_text.ShowSearchButton(True)
         self.filter_text.ShowCancelButton(True)
@@ -79,10 +80,10 @@ class KsuAssetSelectorDialog(wx.Dialog):
 
         # Asset list
         self.asset_list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
-        self.asset_list.AppendColumn(_("Asset Name"), width=500)
-        self.asset_list.AppendColumn(_("Version"), width=100)
-        self.asset_list.AppendColumn(_("Release"), width=220)
-        self.asset_list.AppendColumn(_("Size"), width=100)
+        self.asset_list.AppendColumn(_("Asset Name"), width=dip(self, 460))
+        self.asset_list.AppendColumn(_("Version"), width=dip(self, 100))
+        self.asset_list.AppendColumn(_("Release"), width=dip(self, 200))
+        self.asset_list.AppendColumn(_("Size"), width=dip(self, 90))
 
         main_sizer.Add(self.asset_list, 1, wx.ALL | wx.EXPAND, 10)
 
@@ -100,38 +101,28 @@ class KsuAssetSelectorDialog(wx.Dialog):
             main_sizer.Add(self.suggested_text, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         # Buttons
-        button_sizer = wx.StdDialogButtonSizer()
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        button_sizer.AddStretchSpacer()
 
-        ok_button = wx.Button(self, wx.ID_OK, _("OK"))
+        ok_button = make_button(self, wx.ID_OK, _("OK"), variant="primary")
         ok_button.SetDefault()
-        button_sizer.AddButton(ok_button)
+        button_sizer.Add(ok_button, 0, wx.RIGHT, dip(self, 6))
 
-        cancel_button = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
-        button_sizer.AddButton(cancel_button)
+        cancel_button = make_button(self, wx.ID_CANCEL, _("Cancel"))
+        button_sizer.Add(cancel_button, 0)
 
-        button_sizer.Realize()
         main_sizer.Add(button_sizer, 0, wx.ALL | wx.EXPAND, 10)
 
         self.SetSizer(main_sizer)
 
-        # Check screen size and adjust dialog size if needed
-        display = wx.Display()
-        screen_size = display.GetGeometry().GetSize()
-
-        # Desired size
-        desired_width = 1030
-        desired_height = 950
-
-        # Leave some margin from screen edges
-        margin = 50
-        max_width = screen_size.width - (margin * 2)
-        max_height = screen_size.height - (margin * 2)
-
-        # Adjust size to fit screen
-        final_width = min(desired_width, max_width)
-        final_height = min(desired_height, max_height)
-
-        self.SetSize((final_width, final_height))
+        # Restore saved size/position or autosize in DIPs clamped to the active monitor
+        attach_window_geometry(
+            self,
+            "ksu_asset_selector",
+            default_dip=(920, 720),
+            min_dip=(520, 380),
+            max_ratio=0.90,
+        )
 
         # Bind events
         self.Bind(wx.EVT_BUTTON, self.on_ok, id=wx.ID_OK)
@@ -243,7 +234,11 @@ class KsuAssetSelectorDialog(wx.Dialog):
 # ============================================================================
 #                  Function show_ksu_asset_selector
 # ============================================================================
-def show_ksu_asset_selector(parent, assets, title=_("Select KSU Asset"), message=_("Select a KSU asset:"), suggested_asset=None, initial_filter=None):
+def show_ksu_asset_selector(parent, assets, title=None, message=None, suggested_asset=None, initial_filter=None):
+    if title is None:
+        title = _("Select KSU Asset")
+    if message is None:
+        message = _("Select a KSU asset:")
     dialog = KsuAssetSelectorDialog(parent, assets, title, message, suggested_asset, initial_filter)
 
     if dialog.ShowModal() == wx.ID_OK:

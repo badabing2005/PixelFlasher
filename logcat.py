@@ -37,6 +37,7 @@
 import wx
 from runtime import *
 from i18n import _
+from ui_scaling import make_button
 
 # ============================================================================
 #                               Class LogcatPanel
@@ -167,8 +168,8 @@ class LogcatPanel(wx.Panel):
         priority_sizer = wx.StaticBoxSizer(priority_box, wx.VERTICAL)
 
         priorities = [
-            ("V", "_(Verbose (default for specific tag))"),
-            ("D", "_(Debug (default for *))"),
+            ("V", _("Verbose (default for specific tag)")),
+            ("D", _("Debug (default for *)")),
             ("I", _("Info")),
             ("W", _("Warn")),
             ("E", _("Error")),
@@ -221,15 +222,15 @@ class LogcatPanel(wx.Panel):
         button_sizer = wx.BoxSizer(wx.HORIZONTAL)        # Add spacer to center the buttons
         button_sizer.Add((0, 0), 1, wx.EXPAND)
 
-        self.view_btn = wx.Button(self, -1, _("View Logcat"))
+        self.view_btn = make_button(self, -1, _("View Logcat"), variant="primary")
         self.view_btn.SetToolTip(_("View logcat output with selected options"))
         self.view_btn.Bind(wx.EVT_BUTTON, self.on_view_logcat)
 
-        self.clear_btn = wx.Button(self, -1, _("Clear Logcat"))
+        self.clear_btn = make_button(self, -1, _("Clear Logcat"))
         self.clear_btn.SetToolTip(_("Clear logcat buffer"))
         self.clear_btn.Bind(wx.EVT_BUTTON, self.on_clear_logcat)
 
-        self.cancel_btn = wx.Button(self, -1, _("Cancel"))
+        self.cancel_btn = make_button(self, -1, _("Cancel"))
         self.cancel_btn.SetToolTip(_("Close this panel"))
         self.cancel_btn.Bind(wx.EVT_BUTTON, self.on_cancel)
 
@@ -337,18 +338,27 @@ class LogcatPanel(wx.Panel):
 #                               Class LogcatDialog
 # ============================================================================
 class LogcatDialog(wx.Dialog):
-    def __init__(self, parent, title=_("Logcat")):
-        wx.Dialog.__init__(self, parent, title=title, size=(580, 450))
+    def __init__(self, parent, title=None):
+        from ui_scaling import dip, attach_window_geometry
+        if title is None:
+            title = _("Logcat")
+        wx.Dialog.__init__(self, parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.panel = LogcatPanel(self)
 
         # Layout
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.panel, 1, wx.EXPAND | wx.ALL, 2)
+        sizer.Add(self.panel, 1, wx.EXPAND | wx.ALL, dip(self, 2))
         self.SetSizer(sizer)
 
-        self.Fit()
-        self.CenterOnParent()
+        attach_window_geometry(
+            self,
+            "logcat",
+            default_dip=(580, 460),
+            min_dip=(440, 340),
+            max_ratio=0.90,
+            allow_grow_from_sizer=True,
+        )
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
     def _on_close(self, event):

@@ -46,6 +46,16 @@ import wx.lib.wxpTag
 import images as images
 from runtime import *
 from i18n import _
+import theme
+from ui_scaling import (
+    dip,
+    create_scaled_image_list,
+    attach_window_geometry,
+    get_title_font,
+    get_list_header_font,
+    make_button,
+    make_search_ctrl,
+)
 
 # ============================================================================
 #                               Class ListCtrl
@@ -76,21 +86,20 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
         self.message_label.Label = self.sha1
-        self.message_label.SetFont(wx.Font(12, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, "Arial"))
+        self.message_label.SetFont(get_title_font(self, scale=1.15, bold=True))
 
         self.all_checkbox = wx.CheckBox(self, wx.ID_ANY, _("Check / Uncheck All"), wx.DefaultPosition, wx.DefaultSize, style=wx.CHK_3STATE)
 
-        self.searchCtrl = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.searchCtrl = make_search_ctrl(self, style=wx.TE_PROCESS_ENTER)
         self.searchCtrl.ShowCancelButton(True)
 
-        self.il = wx.ImageList(16, 16)
-        self.idx1 = self.il.Add(images.official_16.GetBitmap())
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        self.il, [self.idx1, self.sm_up, self.sm_dn] = create_scaled_image_list(
+            self, [images.official_24, images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         self.list  = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         itemDataMap = self.PopulateList()
@@ -98,49 +107,50 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
             self.itemDataMap = itemDataMap
         listmix.ColumnSorterMixin.__init__(self, 6)
 
-        self.delete_button = wx.Button(self, wx.ID_ANY, _("Delete"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.delete_button = make_button(self, wx.ID_ANY, _("Delete"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.delete_button.SetToolTip(_("Delete checked backups"))
         self.delete_button.Enable(False)
 
-        self.add_backup_button = wx.Button(self, wx.ID_ANY, _("Add Backup from Computer"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.add_backup_button = make_button(self, wx.ID_ANY, _("Add Backup from Computer"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.add_backup_button.SetToolTip(_("Select a boot.img and create a backup from it.\nWARNING! No verification is done if the selected file is stock boot image or even for the correct device."))
 
-        self.auto_backup_button = wx.Button(self, wx.ID_ANY, _("Auto Create Backup"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.auto_backup_button = make_button(self, wx.ID_ANY, _("Auto Create Backup"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.auto_backup_button.SetToolTip(_("Checks current boot partition,\nFf it is a Magisk Patched with SHA1\nand the boot.img is available, then it\nAutomatically creates a backup of boot image."))
 
-        self.close_button = wx.Button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button = make_button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.close_button.SetToolTip(_("Closes this dialog"))
 
+        pad = dip(self, 10)
         vSizer = wx.BoxSizer(wx.VERTICAL)
         message_sizer = wx.BoxSizer(wx.HORIZONTAL)
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        message_sizer.Add(self.message_label, 0, wx.ALL, 20)
+        message_sizer.Add(self.message_label, 0, wx.ALL, pad)
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
         hSizer1 = wx.BoxSizer( wx.HORIZONTAL )
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 10 )
-        hSizer1.Add(self.all_checkbox, 0, wx.EXPAND, 10)
-        hSizer1.Add( (0, 0), 1, wx.EXPAND, 10 )
-        hSizer1.Add(self.searchCtrl, 1, wx.RIGHT, 10)
-        buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        buttons_sizer.Add(self.delete_button, 0, wx.ALL, 20)
-        buttons_sizer.Add(self.add_backup_button, 0, wx.ALL, 20)
-        buttons_sizer.Add(self.auto_backup_button, 0, wx.ALL, 20)
-        buttons_sizer.Add(self.close_button, 0, wx.ALL, 20)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        hSizer1.Add( (pad, 0), 0, wx.EXPAND, pad )
+        hSizer1.Add(self.all_checkbox, 0, wx.EXPAND, pad)
+        hSizer1.Add( (0, 0), 1, wx.EXPAND, pad )
+        hSizer1.Add(self.searchCtrl, 1, wx.RIGHT, pad)
+        buttons_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        btn_pad = dip(self, 8)
+        buttons_sizer.Add(self.delete_button, 0, wx.ALL, btn_pad)
+        buttons_sizer.Add(self.add_backup_button, 0, wx.ALL, btn_pad)
+        buttons_sizer.Add(self.auto_backup_button, 0, wx.ALL, btn_pad)
+        buttons_sizer.Add(self.close_button, 0, wx.ALL, btn_pad)
         vSizer.Add(message_sizer, 0, wx.EXPAND, 5)
-        vSizer.Add(hSizer1, 0, wx.EXPAND, 10)
-        vSizer.Add(self.list , 1, wx.ALL|wx.EXPAND, 10)
-        vSizer.Add(buttons_sizer, 0, wx.EXPAND, 5)
+        vSizer.Add(hSizer1, 0, wx.EXPAND, pad)
+        vSizer.Add(self.list , 1, wx.ALL|wx.EXPAND, pad)
+        vSizer.Add(buttons_sizer, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, dip(self, 5))
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
-
-        # Autosize the dialog
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
-        self.SetSize(vSizer.MinSize.Width + 80, vSizer.MinSize.Height + 400)
+        attach_window_geometry(
+            self,
+            "backup_manager",
+            default_dip=(840, 600),
+            min_dip=(480, 360),
+            max_ratio=0.90,
+        )
 
         # Connect Events
         self.searchCtrl.Bind(wx.EVT_TEXT_ENTER, self.OnSearch)
@@ -172,15 +182,15 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
         info.Align = 0
         info.Width = -1
         info.SetWidth(-1)
-        info.Text = "SHA1"
+        info.Text = _("SHA1")
         self.list.InsertColumn(0, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Date"
+        info.Text = _("Date")
         self.list.InsertColumn(1, info)
 
         info.Align = wx.LIST_FORMAT_LEFT # 0
-        info.Text = "Firmware"
+        info.Text = _("Firmware")
         self.list.InsertColumn(2, info)
 
         if not self.device:
@@ -190,7 +200,7 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
         query = self.searchCtrl.GetValue().lower()
         if res == 0:
             self.backupCount = len(self.device.backups)
-            self.message_label.Label = f"{self.backupCount} Backups\n{self.sha1}"
+            self.message_label.Label = _("%s Backups\n%s") % (self.backupCount, self.sha1)
             i = 0
             items = self.device.backups.items()
             for key, data in items:
@@ -203,13 +213,13 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
                         self.list.SetItem(index, 1, data.date)
                         self.list.SetItem(index, 2, str(data.firmware))
                         if self.sha1 and self.sha1 == data.value:
-                            row.SetTextColour(wx.RED)
+                            row.SetTextColour(theme.get_error_colour())
                         self.list.SetItem(row)
                         self.list.SetItemData(index, i + 1)
                     # hide image
                     self.list.SetItemColumnImage(i, 0, -1)
                     i += 1
-            self.message_label.Label = f"{str(i)} / {self.backupCount} Backups\n{self.sha1}"
+            self.message_label.Label = _("%s / %s Backups\n%s") % (str(i), self.backupCount, self.sha1)
         self.list.SetColumnWidth(0, -2)
         grow_column(self.list, 0, 20)
         self.list.SetColumnWidth(1, -2)

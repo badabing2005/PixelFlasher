@@ -44,6 +44,7 @@ import shutil
 import sqlite3 as sl
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import zipfile
@@ -58,7 +59,7 @@ from constants import *
 from file_editor import FileEditor
 from magisk_downloads import MagiskDownloads
 from message_box_ex import MessageBoxEx
-from phone import get_connected_devices, update_phones
+from phone import Device, get_connected_devices, update_phones, wait_for_device_mode
 from runtime import *
 
 console_widget = None
@@ -711,6 +712,8 @@ def populate_boot_list(self, sortColumn=None, sorting_direction='ASC', select_fi
                     img_index = 5  # sukisu image index
                 elif 'wild_ksu' in patch_method:
                     img_index = 6  # wild_ksu image index
+                elif 'bakasu' in patch_method:
+                    img_index = 7  # bakasu image index
                 if row[3] and img_index != -1:
                     self.list.SetItemColumnImage(i, 0, img_index)
                 else:
@@ -779,7 +782,9 @@ def auto_resize_boot_list(self):
             cw += width
 
         # Set the last column width to the available room
-        available_width = self.list.BestVirtualSize.Width - cw - 20
+        pad = self.list.FromDIP(20) if hasattr(self.list, "FromDIP") else 20
+        min_last_col = self.list.FromDIP(120) if hasattr(self.list, "FromDIP") else 120
+        available_width = max(min_last_col, self.list.GetClientSize().Width - cw - pad)
         self.list.SetColumnWidth(self.list.ColumnCount - 1, available_width)
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while auto resizing boot list")
@@ -1020,7 +1025,7 @@ def select_firmware(self):
                 if firmware_hash and firmware_hash[:8] in firmware:
                     print(f"✅ Expected to match {firmware_hash[:8]} in the filename and did. This is good!")
                     puml(f":Checksum matches portion of the filename {firmware};<<#CDFFC8>>\n")
-                    self.toast("_(✅ Firmware SHA256 Match", _("SHA256 of %s%s matches the segment in the filename.") % (filename, extension))
+                    self.toast(_("✅ Firmware SHA256 Match"), _("SHA256 of %s%s matches the segment in the filename.") % (filename, extension))
                     set_firmware_hash_validity(True)
                 else:
                     print(f"⚠️ WARNING: Expected to match {firmware_hash[:8]} in the {filename}{extension} but didn't, please double check to make sure the checksum is good.")
@@ -1176,7 +1181,7 @@ def process_file(self, file_type):
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not extract {file_to_process}")
                     puml(":ERROR: Could not extract image;<<#red>>\n")
                     print("Aborting ...\n")
-                    self.toast(_("Process action"), "❌ Could not extract %s" % file_to_process)
+                    self.toast(_("Process action"), _("❌ Could not extract %s") % file_to_process)
                     return
                 if os.path.exists(image_file_path):
                     print("Possibly the selected image is an official Pixel factory image.")
@@ -1313,7 +1318,7 @@ def process_file(self, file_type):
                                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not extract {boot_image_file}")
                                 puml(f":ERROR: Could not extract {boot_image_file};<<#red>>\n")
                                 print("Aborting ...\n")
-                                self.toast(_("Process action"), "❌ Could not extract %s." % boot_image_file)
+                                self.toast(_("Process action"), _("❌ Could not extract %s") % boot_image_file)
                                 return
                             else:
                                 if boot_image_file == "boot.img.lz4":
@@ -1888,13 +1893,13 @@ def setup_for_downgrade(self):
             disabled_buttons = [1]
             device_is_rooted = False
 
-        title = "Downgrade Patch Creation"
-        buttons_text = ["Option 1", "Option 2", "Option 3", "Cancel"]
-        buttons_text[option -1] += " (Recommended)"
-        checkboxes=["Patch com.android.build.boot.security_patch", "Patch com.android.build.boot.fingerprint"]
+        title = _("Downgrade Patch Creation")
+        buttons_text = [_("Option 1"), _("Option 2"), _("Option 3"), _("Cancel")]
+        buttons_text[option -1] += _(" (Recommended)")
+        checkboxes=[_("Patch com.android.build.boot.security_patch"), _("Patch com.android.build.boot.fingerprint")]
         checkbox_values=[True, False]
 
-        message = '''
+        message = _('''
 #                   WARNING! WARNING! WARNING! WARNING!
 **This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>
 
@@ -1908,7 +1913,7 @@ def setup_for_downgrade(self):
 ### How to get the target `boot.img`
   - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.
 
-'''
+''')
         message += f"<pre>Rooted:                                   {device_is_rooted}\n"
         device_spl = ''
         with contextlib.suppress(Exception):
@@ -1974,7 +1979,7 @@ def setup_for_downgrade(self):
 
         # option 2 - Patch com.android.build.boot.fingerprint
         elif option == 2:
-            with wx.FileDialog(self, "Select Boot Image", '', '', wildcard="All files (*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
+            with wx.FileDialog(self, _("Select Boot Image"), '', '', wildcard="All files (*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print("User cancelled file push.")
                     return
@@ -2011,7 +2016,7 @@ def setup_for_downgrade(self):
                 dlg.Destroy()
             if checkbox_values is not None:
                 checkbox_values[1] = False
-            dialog = wx.TextEntryDialog(None, "Enter the SPL value (YYYY-MM-DD):", "Enter SPL value", device_spl, style=wx.OK | wx.CANCEL)
+            dialog = wx.TextEntryDialog(None, _("Enter the SPL value (YYYY-MM-DD):"), _("Enter SPL value"), device_spl, style=wx.OK | wx.CANCEL)
             while True:
                 if dialog.ShowModal() == wx.ID_OK:
                     current_spl = dialog.GetValue()
@@ -2178,9 +2183,9 @@ def avbtool_get_info(self, boot_file_path):
 # ============================================================================
 def kb_stats_ui(self):
     try:
-        title = "KB Stats"
-        buttons_text = ["Process KB Index", "Cancel"]
-        checkboxes = ["Verbose", "List Unique Files", "List Valid Entries", "List Unmarked Entries ...", "Add Missing Files ...", "Check File Exists", "List Missing Files", "Remove Missing Entries from kb_index"]
+        title = _("KB Stats")
+        buttons_text = [_("Process KB Index"), _("Cancel")]
+        checkboxes = [_("Verbose"), _("List Unique Files"), _("List Valid Entries"), _("List Unmarked Entries ..."), _("Add Missing Files ..."), _("Check File Exists"), _("List Missing Files"), _("Remove Missing Entries from kb_index")]
         checkbox_initial_values = [False, False, True, True, True, True, True, True]
         message = _("**KB Stats Options**<br/>\n")
         dlg = MessageBoxEx(
@@ -2221,7 +2226,7 @@ def kb_stats_ui(self):
                 if self.config.unmarked_entries_path and os.path.exists(self.config.unmarked_entries_path):
                     target_path = self.config.unmarked_entries_path
 
-                with wx.DirDialog(self, "Select reference marking folder", defaultPath=target_path, style=wx.DD_DEFAULT_STYLE) as dirDialog:
+                with wx.DirDialog(self, _("Select reference marking folder"), defaultPath=target_path, style=wx.DD_DEFAULT_STYLE) as dirDialog:
                     if dirDialog.ShowModal() == wx.ID_OK:
                         target_path = dirDialog.GetPath()
                         print(f"Selected reference folder: {target_path}")
@@ -2656,20 +2661,20 @@ def manual_magisk(self, boot_file_name):
         # Message Dialog Here to Patch Manually
         title = _("Manual Patching")
         buttons_text = [_("Done creating the patch, continue"), _("Cancel")]
-        message = "## Magisk should now be running on your phone\n"
+        message = _("## Magisk should now be running on your phone\n")
         message += "\n"
-        message += "_If it is not, you  can try starting in manually._\n"
+        message += _("_If it is not, you  can try starting in manually._\n")
         message += "\n"
-        message += "Please follow these steps in Magisk.\n"
+        message += _("Please follow these steps in Magisk.\n")
         message += "\n"
-        message += "- Click on **Install** or **Upgrade** in the section under **Magisk** block (Not App)\n"
-        message += "- Click on **Select and patch a file**\n"
-        message += "- Select `%s` in `%s` \n" % (boot_file_name, self.config.phone_path)
-        message += "- Then hit **Let's go**\n"
+        message += _("- Click on **Install** or **Upgrade** in the section under **Magisk** block (Not App)\n")
+        message += _("- Click on **Select and patch a file**\n")
+        message += _("- Select `%s` in `%s` \n") % (boot_file_name, self.config.phone_path)
+        message += _("- Then hit **Let's go**\n")
         message += "\n"
-        message += "When done creating the patch in Magisk <br/>\n"
-        message += "Click on **Done creating the patch, continue** button <br/>\n"
-        message += "or hit the **Cancel** button to abort.\n"
+        message += _("When done creating the patch in Magisk <br/>\n")
+        message += _("Click on **Done creating the patch, continue** button <br/>\n")
+        message += _("or hit the **Cancel** button to abort.\n")
 
         dlg = MessageBoxEx(
             parent=self,
@@ -2784,8 +2789,8 @@ def get_all_dialog_values(dlg):
 #                               Function kernel_flavors
 # ============================================================================
 def kernel_flavors(self, default_button, radio_initial_value, kernel_recommendation, checkbox_initial_values=None) -> dict:
-    title = "Select the kernel flavor"
-    button_texts = ["KernelSU", "KernelSU-Next", "WildKernels", "ShirkNeko", "MiRinFork", "Manual", "Cancel"]
+    title = _("Select the kernel flavor")
+    button_texts = ["KernelSU", "KernelSU-Next", "WildKernels", "ShirkNeko", "MiRinFork", _("Manual"), _("Cancel")]
     if default_button < 1 or default_button > len(button_texts):
         default_button = 1
     button_texts[default_button -1] += _(" (Recommended)")
@@ -2794,11 +2799,11 @@ def kernel_flavors(self, default_button, radio_initial_value, kernel_recommendat
     if not checkbox_initial_values:
         checkbox_initial_values=[False, False]
 
-    message = '''
+    message = _('''
 # Available kernel flavors<br/>
   - **KernelSU:** Sourced from `tiann/KernelSU` repository and recommended for use with `KernelSU`.
   - **KernelSU-Next:** Sourced from `KernelSU-Next/KernelSU-Next` repository and recommended for use with `KernelSU-Next`.
-  - **WildKernels:** Sourced from `WildKernels/GKI_KernelSU_SUSFS` repository and recommended for use with `WildKSU`.
+  - **WildKernels:** Sourced from `WildKernels/GKI_KernelSU_SUSFS` repository and recommended for use with `WildKSU` and `BakaSU`.
   - **ShirkNeko:** Sourced from `ShirkNeko/GKI_KernelSU_SUSFS` repository and recommended for use with SukiSU.
   - **MiRinFork:** Sourced from `MiRinFork/GKI_SukiSU_SUSFS` repository and recommended for use with SukiSU.
   - **Manual:** User provides the kernel (Not recommended for beginers).
@@ -2812,7 +2817,7 @@ def kernel_flavors(self, default_button, radio_initial_value, kernel_recommendat
 Depending on the selected rooting app option,
 PixelFlasher will offer available choices and recommend a suitable kernel flavor.<br/>
 However you're free to choose the kernel of your choice.
-'''
+''')
 
     message += f"<pre>Recommended kernel flavor:      {kernel_recommendation}</pre>\n"
     clean_message = message.replace("<br/>", "").replace("</pre>", "").replace("<pre>", "")
@@ -2909,6 +2914,13 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             path_getter = lambda: device.wild_ksu_path  # type: ignore[union-attr]
             app_name = "Wild_KSU"
             package_key = 'wild_ksu'
+        elif app_type == 'BakaSU':
+            repo_user = 'Baka-SU'
+            repo_name = 'BakaSU'
+            pattern = r'(?i)^(?:BakaSU|ReSukiSU)(?!.*-debug\.apk$).*\.apk$'
+            path_getter = lambda: device.bakasu_path  # type: ignore[union-attr]
+            app_name = "BakaSU"
+            package_key = 'bakasu'
         elif app_type == "KernelSU-Legacy":
             repo_user = 'rsuntk'
             repo_name = 'KernelSU'
@@ -2929,12 +2941,21 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         # Check if app is already installed
         app_path = path_getter()
         if app_path:
-            resolved_package = device.sukisu_package if app_type == 'SukiSU' else package_name
+            if app_type == 'SukiSU':
+                resolved_package = device.sukisu_package
+            elif app_type == 'BakaSU':
+                resolved_package = device.bakasu_package
+            else:
+                resolved_package = package_name
             version, version_code = device.get_app_version(resolved_package)
             return True, app_path, None, version, version_code
 
         # Fetch the latest release to discover available APK variants (regular + spoofed)
-        release = get_gh_release_object(user=repo_user, repo=repo_name, include_prerelease=False)
+        if app_type == 'BakaSU':
+            releases = get_gh_release_object(user=repo_user, repo=repo_name, latest_any=True, get_all_releases=True)
+            release = next((r for r in releases if not r.get('prerelease')), releases[0]) if releases else None
+        else:
+            release = get_gh_release_object(user=repo_user, repo=repo_name, include_prerelease=False)
         if not release:
             return False, None, f"Could not find {app_name} release", None, None
 
@@ -2944,14 +2965,16 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             return False, None, f"Could not find {app_name} APK", None, None
 
         # Ask how to provide the app when the configured package is not installed.
-        title = f"Select {app_name} Application"
-        checked_packages = get_rooting_app_package_candidates(package_key) if app_type == 'SukiSU' else ([package_name] if package_name else [])
+        title = _("Select %s Application") % app_name
+        checked_packages = get_rooting_app_package_candidates(package_key) if app_type in ('SukiSU', 'BakaSU') else ([package_name] if package_name else [])
         checked_packages_display = ', '.join(checked_packages) if checked_packages else package_name
-        message = f"**{app_name} ({checked_packages_display}) is not installed.**<br/>\n\n"
-        message += f"If you have the {app_name} already installed but PixelFlasher did not detect it, "
-        message += "this is probably because the package name is either spoofed or not correctly set, "
-        message += "in which case you should cancel out of this dialog and go to Settings and set the App's package name.<br/>\n\n"
-        message += "Otherwise select one of the available release variants below or provide an APK manually.<br/>\n"
+        message = _("**%s (%s) is not installed.**<br/>\n\n") % (app_name, checked_packages_display)
+        message += _(
+            "If you have %s already installed but PixelFlasher did not detect it, "
+            "this is probably because the package name is either spoofed or not correctly set, "
+            "in which case you should cancel out of this dialog and go to Settings and set the App's package name.<br/>\n\n"
+        ) % app_name
+        message += _("Otherwise select one of the available release variants below or provide an APK manually.<br/>\n")
         for a in apk_assets:
             message += f"  - {a['name']}<br/>\n"
 
@@ -3046,6 +3069,8 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 set_rooting_app_packages(self.config.rooting_app_packages)
                 if package_key == 'sukisu':
                     device._sukisu_package = package_name
+                elif package_key == 'bakasu':
+                    device._bakasu_package = package_name
                 self.config.save(get_config_file_path())
                 version, version_code = device.get_app_version(package_name)
                 return True, app_path, None, version, version_code
@@ -3055,7 +3080,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 
         # Manual APK selection
         elif result == 2:
-            with wx.FileDialog(self, f"Select {app_name} Application", '', '', wildcard="APK files (*.apk)|*.apk", style=wx.FD_OPEN) as fileDialog:
+            with wx.FileDialog(self, _("Select %s Application") % app_name, '', '', wildcard="APK files (*.apk)|*.apk", style=wx.FD_OPEN) as fileDialog:
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print("User cancelled APK selection.")
                     return False, None, "User cancelled APK selection", None, None
@@ -3099,6 +3124,8 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                     set_rooting_app_packages(self.config.rooting_app_packages)
                     if package_key == 'sukisu':
                         device._sukisu_package = package_name
+                    elif package_key == 'bakasu':
+                        device._bakasu_package = package_name
                     self.config.save(get_config_file_path())
                     version, version_code = device.get_app_version(package_name)
                     print(f"Installed {sanitized_name} ({package_name}) version {version} ({version_code})")
@@ -3149,7 +3176,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             exec_cmd = f"\"{get_adb()}\" -s {device.id} shell {busybox_shell_cmd} /data/local/tmp/pf_patch.sh"
             perform_as_root = False
             # select the Magisk to use for patching
-            with wx.FileDialog(self, "Select Magisk Application", '', '', wildcard="Images (*.apk)|*.apk", style=wx.FD_OPEN) as fileDialog:
+            with wx.FileDialog(self, _("Select Magisk Application"), '', '', wildcard="Images (*.apk)|*.apk", style=wx.FD_OPEN) as fileDialog:
                 puml(":Other Magisk Application for patch use ;\n")
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print("⚠️ User cancelled.")
@@ -3399,6 +3426,16 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 return -1
             VERSION_VAR = "WILD_KSU_VERSION"
             PATH_VAR = "WILD_KSU_PATH"
+        elif 'BakaSU' in patch_flavor:
+            patch_label = "BakaSU App"
+            success, flavor_path, error_msg, with_version, with_version_code = ensure_root_app_installed('BakaSU')
+            if not success:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {error_msg}")
+                puml(f":{error_msg};<<#red>>\n")
+                print("Aborting ...\n")
+                return -1
+            VERSION_VAR = "BAKASU_VERSION"
+            PATH_VAR = "BAKASU_PATH"
         elif 'KernelSU-Legacy' in patch_flavor:
             patch_label = "KernelSU-Legacy App"
             success, flavor_path, error_msg, with_version, with_version_code = ensure_root_app_installed('KernelSU-Legacy')
@@ -3573,6 +3610,16 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 return -1, ""
             VERSION_VAR = "WILD_KSU_VERSION"
             PATH_VAR = "WILD_KSU_PATH"
+        elif 'BakaSU' in patch_flavor:
+            patch_label = "BakaSU App"
+            success, flavor_path, error_msg, with_version, with_version_code = ensure_root_app_installed('BakaSU')
+            if not success:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {error_msg}")
+                puml(f":{error_msg};<<#red>>\n")
+                print("Aborting ...\n")
+                return -1, ""
+            VERSION_VAR = "BAKASU_VERSION"
+            PATH_VAR = "BAKASU_PATH"
         elif 'KernelSU-Legacy' in patch_flavor:
             patch_label = "KernelSU-Legacy App"
             success, flavor_path, error_msg, with_version, with_version_code = ensure_root_app_installed('KernelSU-Legacy')
@@ -3617,9 +3664,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         if self.config.force_ksud_mount_selection or patch_flavor == 'Wild_KSU_LKM' or (patch_flavor == 'KernelSU-Next_LKM' and version_code_int < 32857) :
             magiskboot = "magiskboot"
             # show a question dialog to ask the user to select mount type MagicMount or OverlayFS
-            title = "Select dynamic module mount system"
-            buttons_text = ["MagicMount", "OverlayFS", "Dynamic", "Cancel"]
-            message = f'''
+            title = _("Select dynamic module mount system")
+            buttons_text = ["MagicMount", "OverlayFS", _("Dynamic"), _("Cancel")]
+            message = _('''
 ## Select dynamic module mount
 
 - **System MagicMount**
@@ -3628,7 +3675,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
 - **Dynamic**
   `Recommended for newer versions.`
 
-'''
+''')
             print(f"\n*** Dialog ***\n{message}\n______________\n")
             dlg = MessageBoxEx(
                 parent=self,
@@ -3681,6 +3728,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             skip_magiskboot = True
         if patch_flavor == 'KernelSU-Next_LKM' and version_code_int >= 33214:
             # as of KernelSU 3.3.0 (version code 33214), magiskboot flag is not accepted
+            skip_magiskboot = True
+        if patch_flavor == 'BakaSU_LKM':
+            # BakaSU ksud uses built-in android_bootimg and does not accept --magiskboot
             skip_magiskboot = True
 
         # Create the patch script
@@ -3926,21 +3976,21 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         if skip_magiskboot and patch_method == "manual":
             # present a yes / no dialog to ask the user if they want to use a custom superkey for the patching process
             dialog1 = wx.MessageDialog(None,
-                "The current version of APatch can create a patch without a custom superkey. (Default)\n"
+                _("The current version of APatch can create a patch without a custom superkey. (Default)\n"
                 "If you choose to use a custom superkey, you will be prompted to enter one.\n\n"
-                "Do you want to use a custom superkey?",
-                "Custom Superkey",
+                "Do you want to use a custom superkey?"),
+                _("Custom Superkey"),
                 style=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
             if dialog1.ShowModal() == wx.ID_NO:
                 skip_superkey = True
             dialog1.Destroy()
         if not skip_superkey:
             dialog = wx.TextEntryDialog(None,
-                "The SUPERKEY has higher privileges than root access.\n"
+                _("The SUPERKEY has higher privileges than root access.\n"
                 "Weak or compromised keys can result in unauthorized control of your device.\n"
                 "It is critical to use robust keys and safeguard them from exposure to maintain the security of your device.\n\n"
-                "The length of superkey should be at least 8 characters and include both numbers and letters.",
-                "Please enter a Superkey", style=wx.OK | wx.CANCEL)
+                "The length of superkey should be at least 8 characters and include both numbers and letters."),
+                _("Please enter a Superkey"), style=wx.OK | wx.CANCEL)
             while True:
                 if dialog.ShowModal() == wx.ID_OK:
                     superkey = dialog.GetValue()
@@ -4257,7 +4307,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
     # If patch_flavor is KernelSU* check if the device is a Pixel device and if the kernel is KMI
     kmi = ''
     anykernel = False
-    if patch_flavor in ['KernelSU', 'KernelSU_LKM','KernelSU-Next', 'KernelSU_Next_LKM', 'SukiSU', 'SukiSU_LKM', 'Wild_KSU', 'Wild_KSU_LKM', 'KernelSU-Legacy']:
+    if patch_flavor in ['KernelSU', 'KernelSU_LKM','KernelSU-Next', 'KernelSU_Next_LKM', 'SukiSU', 'SukiSU_LKM', 'Wild_KSU', 'Wild_KSU_LKM', 'BakaSU', 'BakaSU_LKM', 'KernelSU-Legacy']:
         if self.config.override_kmi:
             title = _("Kernel KMI Override")
             message_en = f"Kernel KMI Override: {self.config.override_kmi}\n\n"
@@ -4359,7 +4409,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         if device.hardware in pixel_devices:
             anykernel = True
         else:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: KernelSU (Next) / SukiSU / Wild_KSU patching in PixelFlasher is only supported on Pixel devices")
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: KernelSU (Next) / SukiSU / Wild_KSU / BakaSU patching in PixelFlasher is only supported on Pixel devices")
 
             # add a dialog to ask if the user wants to continue regardless of the device not being a Pixel device.
             # The device could be a new Pixel device that is not yet in the list of supported devices, or it could be a custom ROM that is not yet supported.
@@ -4391,7 +4441,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
     file_sha1: str = ""
 
     if patch_flavor == 'Custom':
-        with wx.FileDialog(self, "boot / init_boot image to create patch from.", '', '', wildcard="Images (*.*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
+        with wx.FileDialog(self, _("boot / init_boot image to create patch from."), '', '', wildcard="Images (*.*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
             puml(":Select boot image to patch;\n")
             if fileDialog.ShowModal() == wx.ID_CANCEL:
                 print("User cancelled boot selection.")
@@ -4497,7 +4547,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 puml(":boot.img or init_boot.img is not found;<<#red>>\n")
                 print("You can select custom option and provide a file to be patched.\n\n")
 
-        elif patch_flavor in ['KernelSU', 'KernelSU-Next', 'SukiSU', 'Wild_KSU', 'KernelSU-Legacy']:
+        elif patch_flavor in ['KernelSU', 'KernelSU-Next', 'SukiSU', 'Wild_KSU', 'BakaSU', 'KernelSU-Legacy']:
             if patch_flavor == 'KernelSU-Next':
                 app_name = "KernelSU-Next"
                 app_version = device.get_uncached_ksu_next_app_version()
@@ -4507,6 +4557,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             elif patch_flavor == 'Wild_KSU':
                 app_name = "Wild_KSU"
                 app_version = device.get_uncached_wild_ksu_app_version()
+            elif patch_flavor == 'BakaSU':
+                app_name = "BakaSU"
+                app_version = device.get_uncached_bakasu_app_version()
             elif patch_flavor == 'KernelSU-Legacy':
                 app_name = "KernelSU-Legacy"
                 app_version = device.get_uncached_ksu_app_version()
@@ -4521,7 +4574,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 puml(":boot.img is not found;<<#red>>\n")
                 print("You can select custom option and provide a file to be patched.\n\n")
 
-        elif patch_flavor in ['KernelSU_LKM', 'KernelSU-Next_LKM', 'SukiSU_LKM', 'Wild_KSU_LKM']:
+        elif patch_flavor in ['KernelSU_LKM', 'KernelSU-Next_LKM', 'SukiSU_LKM', 'Wild_KSU_LKM', 'BakaSU_LKM']:
             if patch_flavor == 'KernelSU-Next_LKM':
                 app_name = "KernelSU-Next_LKM"
                 app_version = device.get_uncached_ksu_next_app_version()
@@ -4531,6 +4584,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             elif patch_flavor == 'Wild_KSU_LKM':
                 app_name = "Wild_KSU_LKM"
                 app_version = device.get_uncached_wild_ksu_app_version()
+            elif patch_flavor == 'BakaSU_LKM':
+                app_name = "BakaSU_LKM"
+                app_version = device.get_uncached_bakasu_app_version()
             else:
                 app_name = "KernelSU_LKM"
                 app_version = device.get_uncached_ksu_app_version()
@@ -4538,7 +4594,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             if boot_exists:
                 recommendation = 1 # "boot.img"
             if vendor_boot_exists:
-                if ((patch_flavor == 'KernelSU_LKM' and (device.ksu_app_version_code and int(device.ksu_app_version_code) >= 12109)) or patch_flavor == 'KernelSU-Next_LKM' or patch_flavor == 'SukiSU_LKM' or patch_flavor == 'Wild_KSU_LKM'):
+                if ((patch_flavor == 'KernelSU_LKM' and (device.ksu_app_version_code and int(device.ksu_app_version_code) >= 12109)) or patch_flavor == 'KernelSU-Next_LKM' or patch_flavor == 'SukiSU_LKM' or patch_flavor == 'Wild_KSU_LKM' or patch_flavor == 'BakaSU_LKM'):
                     recommendation = 3 # "vendor_boot.img"
             if init_boot_exists:
                 recommendation = 2 # "init_boot.img"
@@ -4574,11 +4630,11 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         # Determine the patch image based on the recommendation
         assert recommendation is not None
         if self.config.offer_patch_methods:
-            title = "Patching decision"
-            buttons_text = ["Use boot.img", "Use init_boot.img", "Use vendor_boot", "Custom", "Cancel"]
-            buttons_text[recommendation -1] += " (Recommended)"
+            title = _("Patching decision")
+            buttons_text = [_("Use boot.img"), _("Use init_boot.img"), _("Use vendor_boot"), _("Custom"), _("Cancel")]
+            buttons_text[recommendation -1] += _(" (Recommended)")
 
-            message = '''
+            message = _('''
 **PixelFlasher** can create a patch by using different extracted images.<br/>
 
 This is a summary of what each rooting system typically patches.<br/>
@@ -4587,9 +4643,9 @@ This is a summary of what each rooting system typically patches.<br/>
 
 - **Apatch** patches the kernel in `boot`.<br/>
 
-- **KernelSU**, **KernelSU-Next**, **SukiSU** and **Wild_KSU** (non LKM options) patches the kernel in `boot`.<br/>
+- **KernelSU**, **KernelSU-Next**, **SukiSU**, **Wild_KSU** and **BakaSU** (non LKM options) patches the kernel in `boot`.<br/>
 
-- **KernelSU LKM**, **KernelSU-Next LKM**, **SukiSU LKM** and ** Wild_KSU** patches the ramdisk in the following priority order:
+- **KernelSU LKM**, **KernelSU-Next LKM**, **SukiSU LKM**, **Wild_KSU LKM** and **BakaSU LKM** patches the ramdisk in the following priority order:
   `vendor_boot/ramdisk`, `vendor_boot/init_boot`, `init_boot/ramdisk`, `boot/ramdisk`<br/>
   _**Note:** Due to a bug in KSUN which fails to detect root, for the time being PixelFlasher_
   _will prioritize init_boot over vendor_boot until the issue is addressed in KSUN._<br/>
@@ -4599,7 +4655,7 @@ This is a summary of what each rooting system typically patches.<br/>
 Depending on the selected rooting option,
 PixelFlasher will offer available choices and recommend the best image for patching.<br/>
 Unless you know what you're doing, it is recommended that you choose the default suggested selection.
-'''
+''')
             app_name_padding = max(0, 31 - len(f"{app_name} Version:"))
             message += f"<pre>{app_name} Version:{' ' * app_name_padding}{app_version}\n"
             message += f"Recommended Patch image:       {buttons_text[recommendation -1]}</pre>\n"
@@ -4653,7 +4709,7 @@ Unless you know what you're doing, it is recommended that you choose the default
                 # User selected Custom
                 print("User selected Custom patching.")
                 puml(":User selected Custom patching;\n")
-                with wx.FileDialog(self, "boot / init_boot / vendor_boot image to create patch from.", '', '', wildcard="Images (*.*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
+                with wx.FileDialog(self, _("boot / init_boot / vendor_boot image to create patch from."), '', '', wildcard="Images (*.*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
                     puml(":Select image to patch;\n")
                     if fileDialog.ShowModal() == wx.ID_CANCEL:
                         print("User cancelled image selection.")
@@ -4727,12 +4783,12 @@ Unless you know what you're doing, it is recommended that you choose the default
             message_en += f"is for the selected device: {device.id}\n\n"
             message_en += "Click OK to accept and continue.\n"
             message_en += "or Hit CANCEL to abort."
-            message =  "WARNING: Your phone model is: %s\n\n" % device.hardware
-            message += "The selected %s is from: %s\n\n" % (boot_file_name, boot.package_sig)
-            message += "Please make sure the %s file you are trying to patch,\n" % boot_file_name
-            message += "is for the selected device: %s\n\n" % device.id
-            message += "Click OK to accept and continue.\n"
-            message += "or Hit CANCEL to abort."
+            message =  _("WARNING: Your phone model is: %s\n\n") % device.hardware
+            message += _("The selected %s is from: %s\n\n") % (boot_file_name, boot.package_sig)
+            message += _("Please make sure the %s file you are trying to patch,\n") % boot_file_name
+            message += _("is for the selected device: %s\n\n") % device.id
+            message += _("Click OK to accept and continue.\n")
+            message += _("or Hit CANCEL to abort.")
             print(f"\n*** Dialog ***\n{message_en}\n______________\n")
             puml(":WARNING;<<#orange>>\n", True)
             puml(f"note right\n{message_en}\nend note\n")
@@ -4818,7 +4874,7 @@ Unless you know what you're doing, it is recommended that you choose the default
     kernel_patch_version = None
 
     # KernelSU
-    if patch_flavor in ['KernelSU', 'KernelSU-Next', 'SukiSU', 'Wild_KSU', 'KernelSU-Legacy']:
+    if patch_flavor in ['KernelSU', 'KernelSU-Next', 'SukiSU', 'Wild_KSU', 'BakaSU', 'KernelSU-Legacy']:
         assert kmi is not None
         magiskboot_created = False
         if is_rooted:
@@ -4880,6 +4936,9 @@ Unless you know what you're doing, it is recommended that you choose the default
             res = kernel_flavors(self, default_button=5, radio_initial_value=1, kernel_recommendation="MiRinFork", checkbox_initial_values=[False, False])
         elif patch_flavor == 'Wild_KSU':
             method = 86
+            res = kernel_flavors(self, default_button=3, radio_initial_value=2, kernel_recommendation="WildKernels", checkbox_initial_values=[False, True])
+        elif patch_flavor == 'BakaSU':
+            method = 92
             res = kernel_flavors(self, default_button=3, radio_initial_value=2, kernel_recommendation="WildKernels", checkbox_initial_values=[False, True])
         elif patch_flavor == 'KernelSU-Legacy':
             method = 88
@@ -4963,7 +5022,7 @@ Unless you know what you're doing, it is recommended that you choose the default
             # Manual
             # show a file dialog to select the kernel file
             chosen_kernel='Manual'
-            with wx.FileDialog(self, "Select the kernel image to use.", '', '', wildcard="Kernel image (*.gz;*.zip)|*.gz;*.zip", style=wx.FD_OPEN) as fileDialog:
+            with wx.FileDialog(self, _("Select the kernel image to use."), '', '', wildcard="Kernel image (*.gz;*.zip)|*.gz;*.zip", style=wx.FD_OPEN) as fileDialog:
                 puml(":Select kernel image to use;\n")
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print("User cancelled kernel image selection.")
@@ -5049,6 +5108,10 @@ Unless you know what you're doing, it is recommended that you choose the default
     # Wild_KSU_LKM
     elif patch_flavor == 'Wild_KSU_LKM':
         method = 87
+
+    # BakaSU_LKM
+    elif patch_flavor == 'BakaSU_LKM':
+        method = 93
 
     # APatch
     elif patch_flavor == 'APatch':
@@ -5293,17 +5356,17 @@ Unless you know what you're doing, it is recommended that you choose the default
         # Let the user select with Guidance
         # -------------------------------
         if self.config.offer_patch_methods:
-            title = "Patching decision"
-            buttons_text = ["Use Rooted Magisk", "Use Magisk Application", "Use UIAutomator", "Manual", "Other Magisk", "Cancel"]
-            buttons_text[method -1] += " (Recommended)"
+            title = _("Patching decision")
+            buttons_text = [_("Use Rooted Magisk"), _("Use Magisk Application"), _("Use UIAutomator"), _("Manual"), _("Other Magisk"), _("Cancel")]
+            buttons_text[method -1] += _(" (Recommended)")
             if self.config.show_recovery_patching_option:
-                checkboxes=["Delete temporary files", "Recovery" ]
+                checkboxes=[_("Delete temporary files"), _("Recovery")]
                 checkbox_initial_values=[True, False]
             else:
-                checkboxes=["Delete temporary files"]
+                checkboxes=[_("Delete temporary files")]
                 checkbox_initial_values=[True]
 
-            message = '''
+            message = _('''
 **PixelFlasher** can create a patch by utilizing different methods.<br/>
 
 This is a summary of available methods.<br/>
@@ -5327,7 +5390,7 @@ One common use case would be when you want to create a patch with an older versi
 Depending on the state of your phone (root, Magisk versions, Magisk hidden ...)
 PixelFlasher will offer available choices and recommend the best method to utilize for patching.
 Unless you know what you're doing, it is recommended that you take the default suggested selection.
-'''
+''')
             message += f"<pre>Core Magisk Version:          {magisk_version}\n"
             message += f"Magisk Application Version:   {magisk_app_version}\n"
             message += f"Recommended Patch method:     Method {method}</pre>\n"
@@ -5460,6 +5523,16 @@ Unless you know what you're doing, it is recommended that you take the default s
         patch_method = f'kernelsu{gki_used}'
         set_patched_with(kernelsu_version)
         patched_img = patch_kernelsu_script(kernelsu_version)
+    elif method == 92:
+        # BakaSU
+        patch_method = f'bakasu{gki_used}'
+        set_patched_with(kernelsu_version)
+        patched_img = patch_kernelsu_script(kernelsu_version)
+    elif method == 93:
+        # BakaSU_LKM
+        patch_method = 'bakasu_lkm'
+        # set_patched_with(bakasu_app_version)
+        patched_img, mountType = patch_kernelsu_lkm_script()
     elif method == 90:
         # APatch
         patch_method = 'apatch'
@@ -5616,7 +5689,7 @@ Unless you know what you're doing, it is recommended that you take the default s
 
     if patch_flavor == "Custom":
         # Display save as dialog to save the patched file
-        with wx.FileDialog(self, "Save Patched Magisk File", '', f"{patched_img}", wildcard="Image files (*.img)|*.img", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+        with wx.FileDialog(self, _("Save Patched Magisk File"), '', f"{patched_img}", wildcard="Image files (*.img)|*.img", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
             if fileDialog.ShowModal() == wx.ID_CANCEL:
                 print(f"User Cancelled saving: {patched_img}")
                 return     # the user changed their mind
@@ -5645,7 +5718,7 @@ Unless you know what you're doing, it is recommended that you take the default s
             return None
         cursor = con.cursor()
         is_init_boot = 1 if boot.is_init_boot else 0
-        if patch_flavor in ['KernelSU', 'KernelSU-Next', 'APatch', 'APatch_manual', 'SukiSU', 'Wild_KSU', 'KernelSU-Legacy']:
+        if patch_flavor in ['KernelSU', 'KernelSU-Next', 'APatch', 'APatch_manual', 'SukiSU', 'Wild_KSU', 'BakaSU', 'KernelSU-Legacy']:
             is_init_boot = 0
         sql = 'INSERT INTO BOOT (boot_hash, file_path, is_patched, magisk_version, hardware, epoch, patch_method, is_odin, is_stock_boot, is_init_boot, patch_source_sha1) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (boot_hash) DO NOTHING'
         data = (checksum, cached_boot_img_path, 1, get_patched_with(), device.hardware, time.time(), patch_method, False, False, is_init_boot, boot_sha1_long)
@@ -5706,6 +5779,8 @@ Unless you know what you're doing, it is recommended that you take the default s
         print(f"\nSukiSU Version: {get_patched_with()}")
     elif patch_flavor in ["Wild_KSU", "Wild_KSU_LKM"]:
         print(f"\nWild_KSU Version: {get_patched_with()}")
+    elif patch_flavor in ["BakaSU", "BakaSU_LKM"]:
+        print(f"\nBakaSU Version: {get_patched_with()}")
     elif patch_flavor in ["KernelSU-Next", "KernelSU-Next_LKM"]:
         print(f"\nKernelSU-Next Version: {get_patched_with()}")
     elif patch_flavor == "APatch":
@@ -5826,7 +5901,7 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
         return -1
 
     # setup the dialog options
-    title = f"{option} Boot"
+    title = _("Live Boot") if option == 'Live' else _("Flash Boot")
     message = ""
     size = (940, 440)
     button_texts = [_("OK"), _("Cancel")]
@@ -5930,6 +6005,8 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
             message += f"Patched With SukiSU:    {boot.magisk_version}\n"
         elif boot.patch_method in ["wild_ksu", "wild_ksu_lkm"]:
             message += f"Patched With Wild_KSU:  {boot.magisk_version}\n"
+        elif boot.patch_method and "bakasu" in boot.patch_method:
+            message += f"Patched With BakaSU:    {boot.magisk_version}\n"
         elif boot.patch_method and "kernelsu-next" in boot.patch_method:
             message += f"Patched With KSU-Next:  {boot.magisk_version}\n"
         elif boot.patch_method and "apatch" in boot.patch_method:
@@ -6486,16 +6563,16 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
         data = data_win
         flash_pf_file = flash_pf_file_win
 
-    title = f"{option} Boot - Confirm Flash"
-    message = "\nNote: Pressing OK button will invoke a script that will utilize\n"
-    message += "fastboot commands, this could possibly take a long time and PixelFlasher\n"
-    message += "will appear frozen. PLEASE BE PATIENT. \n"
-    message += "In case it takes excessively long, it could possibly be due to improper or\n"
-    message += "faulty fastboot drivers.\n"
-    message += "In such cases, killing the fastboot process will resume to normalcy.\n\n"
-    message += "Do you want to continue to flash with the above options?\n"
-    message += "You can also choose to edit the script before continuing,\nin case you want to customize it.(Only choose this if you know what you are doing)\n\n"
-    message += "Press OK to continue or CANCEL to abort.\n"
+    title = _("Live Boot - Confirm Flash") if option == 'Live' else _("Flash Boot - Confirm Flash")
+    message = _("\nNote: Pressing OK button will invoke a script that will utilize\n")
+    message += _("fastboot commands, this could possibly take a long time and PixelFlasher\n")
+    message += _("will appear frozen. PLEASE BE PATIENT. \n")
+    message += _("In case it takes excessively long, it could possibly be due to improper or\n")
+    message += _("faulty fastboot drivers.\n")
+    message += _("In such cases, killing the fastboot process will resume to normalcy.\n\n")
+    message += _("Do you want to continue to flash with the above options?\n")
+    message += _("You can also choose to edit the script before continuing,\nin case you want to customize it.(Only choose this if you know what you are doing)\n\n")
+    message += _("Press OK to continue or CANCEL to abort.\n")
     print(f"\n*** Dialog ***\n{message}\n______________\n")
     print(f"The script content that will be executed:")
     print(f"___________________________________________________\n{data}")
@@ -7119,7 +7196,7 @@ def flash_phone(self):
             if self.config.flash_to_inactive_slot:
                 fastboot_options += '--slot other '
             if image_mode and get_image_path():
-                title = "Advanced Flash Options"
+                title = _("Advanced Flash Options")
                 # create flash-pf.bat based on the custom options.
                 f_win = open_batch_file(flash_pf_file_win.strip(), cp)
                 f_linux = open(flash_pf_file_linux.strip(), "w", encoding="ISO-8859-1", errors="replace")
@@ -7326,9 +7403,9 @@ def flash_phone(self):
                         print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: Wipe is required.")
                         puml(":Error WARNING, wipe is required;<<#red>>\n")
                         # dialog to accept / abort
-                        title = "Wipe is required."
-                        buttons_text = ["Continue Flashing (I know what I'm doing)", "Cancel (Recommended)"]
-                        message = '''
+                        title = _("Wipe is required.")
+                        buttons_text = [_("Continue Flashing (I know what I'm doing)"), _("Cancel (Recommended)")]
+                        message = _('''
     The selected patch is created by [Magisk Zygote64_32](https://github.com/Namelesswonder/magisk-files).<br/>
 
     **PixelFlasher** detected a condition where a wipe is necessary to avoid bootloops.<br/>
@@ -7340,7 +7417,7 @@ def flash_phone(self):
     It is strongly recommended that you Cancel and abort flashing, choose the **Wipe Data** option before continuing to flash.<br/>
 
     If you insist to continue, you can press the **Continue** button, otherwise please press the **Cancel** button.<br/>
-    '''
+    ''')
                         clean_message = message.replace("<br/>", "")
                         print(f"\n*** Dialog ***\n{clean_message}\n______________\n")
                         puml(":Dialog;\n", True)
@@ -7505,17 +7582,64 @@ def flash_phone(self):
                 fin.write(data_linux)
                 fin.close()
 
-            title = "Flash Options"
+            title = _("Flash Options")
             message = "%s%s \n" % (get_flash_settings(self), message)
+
+        ota_logcat_launched = False
+        skip_final_sleep = False
+
+        # ============================================
+        # Sub Function         launch_ota_merge_logcat
+        # ============================================
+        def launch_ota_merge_logcat(target_device=None):
+            nonlocal ota_logcat_launched
+            if ota_logcat_launched or self.config.flash_mode != 'OTA':
+                return
+            if target_device is None:
+                target_device = Device(device_id, 'adb')
+            if target_device.mode != 'adb':
+                return
+            ota_logcat_launched = True
+            self.toast(_("⚠️ Wait for OTA Merging completion."), _("WARNING! Please wait for the OTA merging to complete.\nCheck the logcat window for the completion message.\nYou can close the logcat window when done."))
+            print("\n===================================================================")
+            print("  Opening logcat to show the merging of the OTA progress.")
+            print("  Please wait until the merging is complete.")
+            print("  When the merging is complete, you should see a message:")
+            print("      ActionProcessor: finished ... ErrorCode::kSuccess")
+            print("  You can close the logcat window when done.")
+            print("  If logcat windows is closed before the merging is complete,")
+            print("  (this can happen when you unlock the screen)")
+            print("  you can open it again from PixelFlasher menu:")
+            print("      Device | Logcat filter: update_engine")
+            print("  If you get a blank logcat, this could happen, just play it safe")
+            print("  and wait 10 minutes before you reboot again.")
+            print("===================================================================\n")
+            target_device.open_update_engine_logcat()
 
         # ============================================
         # Sub Function                refresh_and_done
         # ============================================
-        def refresh_and_done(final_message=False):
+        def refresh_and_done(final_message=False, skip_sleep=False):
             # nonlocal device
-            print("Sleeping 10 seconds ...")
-            puml(f":Sleeping 10 seconds;\n", True)
-            time.sleep(10)
+            detected_mode = None
+            if not skip_sleep:
+                print(f"Waiting for device: {device_id} ...")
+                puml(f":Waiting for device: {device_id};\n", True)
+                detected_mode = wait_for_device_mode(
+                    device_id,
+                    timeout=10 if final_message else 5,
+                    poll_interval=0.5,
+                    update=True,
+                )
+            if (
+                final_message
+                and self.config.flash_mode == 'OTA'
+                and not ota_logcat_launched
+                and not self.config.no_reboot
+            ):
+                cur_phone = get_phone()
+                if detected_mode == 'adb' or (cur_phone and cur_phone.mode == 'adb' and cur_phone.true_mode == 'adb'):
+                    launch_ota_merge_logcat(Device(device_id, 'adb'))
             self.refresh_device(device_id)
             device = get_phone()
             ### Done
@@ -7528,23 +7652,9 @@ def flash_phone(self):
             puml("}\n")
             os.chdir(cwd)
             # if we're sideloading OTA, we should open logcat to show the merging of the OTA
-            if self.config.flash_mode == 'OTA':
-                if device:
-                    self.toast(_("⚠️ Wait for OTA Merging completion."), _("WARNING! Please wait for the OTA merging to complete.\nCheck the logcat window for the completion message.\nYou can close the logcat window when done."))
-                    print("\n===================================================================")
-                    print("  Opening logcat to show the merging of the OTA progress.")
-                    print("  Please wait until the merging is complete.")
-                    print("  When the merging is complete, you should see a message:")
-                    print("      ActionProcessor: finished ... ErrorCode::kSuccess")
-                    print("  You can close the logcat window when done.")
-                    print("  If logcat windows is closed before the merging is complete,")
-                    print("  (this can happen when you unlock the screen)")
-                    print("  you can open it again from PixelFlasher menu:")
-                    print("      Device | Logcat filter: update_engine")
-                    print("  If you get a blank logcat, this could happen, just play it safe")
-                    print("  and wait 10 minutes before you reboot again.")
-                    print("===================================================================\n")
-                    device.open_update_engine_logcat()
+            if self.config.flash_mode == 'OTA' and not ota_logcat_launched:
+                if device and device.mode == 'adb':
+                    launch_ota_merge_logcat(device)
             if final_message:
                 message_after_flashing()
 
@@ -7629,19 +7739,19 @@ def flash_phone(self):
             flash_pf_file = flash_pf_file_win
             data = data_win
 
-        message += "\nNote: Pressing OK button will invoke a script that will utilize\n"
+        message += _("\nNote: Pressing OK button will invoke a script that will utilize\n")
         if self.config.advanced_options and self.config.flash_mode == 'customFlash' and image_mode == 'SIDELOAD':
-            message += "adb command, this could possibly take a long time and PixelFlasher\n"
-            message += "will appear frozen. PLEASE BE PATIENT and don\'t interrupt the process.\n\n"
+            message += _("adb command, this could possibly take a long time and PixelFlasher\n")
+            message += _("will appear frozen. PLEASE BE PATIENT and don't interrupt the process.\n\n")
         else:
-            message += "fastboot commands, this could possibly take a long time and PixelFlasher\n"
-            message += "will appear frozen. PLEASE BE PATIENT. \n"
-            message += "In case it takes excessively long, it could possibly be due to improper or\n"
-            message += "faulty fastboot drivers.\n"
-            message += "In such cases, killing the fastboot process will resume to normalcy.\n\n"
-        message += "Do you want to continue to flash with the above options?\n"
-        message += "You can also choose to edit the script before continuing,\nin case you want to customize it.(Only choose this if you know what you are doing)\n\n"
-        message += "Press OK to continue or CANCEL to abort.\n"
+            message += _("fastboot commands, this could possibly take a long time and PixelFlasher\n")
+            message += _("will appear frozen. PLEASE BE PATIENT. \n")
+            message += _("In case it takes excessively long, it could possibly be due to improper or\n")
+            message += _("faulty fastboot drivers.\n")
+            message += _("In such cases, killing the fastboot process will resume to normalcy.\n\n")
+        message += _("Do you want to continue to flash with the above options?\n")
+        message += _("You can also choose to edit the script before continuing,\nin case you want to customize it.(Only choose this if you know what you are doing)\n\n")
+        message += _("Press OK to continue or CANCEL to abort.\n")
         print(f"\n*** Dialog ***\n{message}\n______________\n")
         print(f"The script content that will be executed:")
         print(f"___________________________________________________\n{data}")
@@ -7656,7 +7766,7 @@ def flash_phone(self):
                 parent=None,
                 title=title,
                 message=message,
-                button_texts=["OK", "Edit script before continuing", "Cancel"],
+                button_texts=[_("OK"), _("Edit script before continuing"), _("Cancel")],
                 default_button=1,
                 disable_buttons=None,
                 is_md=False,
@@ -7965,12 +8075,18 @@ def flash_phone(self):
             # see if we got a device
             nonlocal device
             if not device:
-                # sleep 5 seconds and try again
-                print("Sleeping 5 seconds to find the device ...")
-                puml(f":Sleeping 5 seconds;\n", True)
-                time.sleep(5)
-                self.refresh_device(device_id)
-                device = get_phone()
+                print("Waiting for device to be detected in bootloader mode ...")
+                puml(":Waiting for device in bootloader mode;\n", True)
+                detected_mode = wait_for_device_mode(
+                    device_id,
+                    expected_modes={'fastboot'},
+                    timeout=60,
+                    poll_interval=0.5,
+                    update=True,
+                )
+                if detected_mode:
+                    self.refresh_device(device_id)
+                    device = get_phone()
                 if not device:
                     # TODO: Improve the message, we don't need to suggest flashing when doing OTA, depending on the options selected, the suggestions vary.
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Your device is not found in bootloader mode.\nIf your device is actually in bootloader mode,\nhit the scan button and see if PixelFlasher finds it.\nIf it does, you can hit the Flash button again,\notherwise there seems to be a connection issue (USB drivers, cable, PC port ...)\n")
@@ -7984,12 +8100,26 @@ def flash_phone(self):
         # ============================================
         # Sub Function                 get_device_mode
         # ============================================
-        def get_device_mode(expect_bootloader=False):
+        def get_device_mode(expect_bootloader=False, timeout=60, exclude_modes=None, detected_mode=None):
             nonlocal device
             nonlocal device_id
             assert device is not None
-            mode = device.get_device_state(device_id=device_id, timeout=60, retry=3)
-            if mode and mode != "ERROR":
+            if detected_mode:
+                mode = detected_mode
+                update_phones(device_id, mode)
+            else:
+                expected = {'fastboot'} if expect_bootloader else None
+                print(f"\n{datetime.now():%Y-%m-%d %H:%M:%S} Waiting for device: {device_id} ...")
+                puml(f":Waiting for device: {device_id};\n", True)
+                mode = wait_for_device_mode(
+                    device_id,
+                    expected_modes=expected,
+                    exclude_modes=exclude_modes,
+                    timeout=timeout,
+                    poll_interval=0.5,
+                    update=True,
+                )
+            if mode:
                 print(f"Currently the device is in {mode} mode.")
                 if expect_bootloader and mode != "fastboot":
                     print("ERROR: Expected the device to be in bootloader mode")
@@ -8006,29 +8136,85 @@ def flash_phone(self):
                     print("Aborting ...\n")
                     return -1
             else:
-                if mode and mode == "ERROR":
-                    print(f"Currently the device is in {mode} mode.")
+                if expect_bootloader:
+                    print("ERROR: Expected the device to be in bootloader mode")
                 print("ERROR: Device could not be detected")
                 print("Aborting ...\n")
                 return -1
+
+        # ============================================
+        # Sub Function     show_wait_for_device_dialog
+        # ============================================
+        def show_wait_for_device_dialog(title, message, message_en, buttons_text, target_modes, size=(800, 400)):
+            print(f"\n*** Dialog ***\n{message_en}\n______________\n")
+            dlg = MessageBoxEx(
+                parent=self,
+                title=title,
+                message=message,
+                button_texts=buttons_text,
+                default_button=1,
+                disable_buttons=[],
+                is_md=True,
+                size=size,
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=None,
+                radio_initial_value=None,
+                disable_radios=None,
+                vertical_radios=False
+            )
+            dlg.CentreOnParent(wx.BOTH)
+            stop_event = threading.Event()
+
+            def _watch_for_target():
+                detected = wait_for_device_mode(
+                    device_id,
+                    expected_modes=target_modes,
+                    timeout=None,
+                    poll_interval=0.75,
+                    stop_event=stop_event,
+                    update=False,
+                )
+                if detected and not stop_event.is_set():
+                    dlg.auto_dismiss(button_value=1, data=detected)
+
+            watcher = threading.Thread(target=_watch_for_target, name="pf-dialog-device-wait", daemon=True)
+            watcher.start()
+            try:
+                result = dlg.ShowModal()
+            finally:
+                stop_event.set()
+                if watcher.is_alive():
+                    watcher.join(timeout=1.5)
+                auto_dismissed = dlg.auto_dismissed
+                detected_mode = dlg.auto_dismiss_data
+                dlg.Destroy()
+
+            if auto_dismissed and detected_mode:
+                print(f"✅ {datetime.now():%Y-%m-%d %H:%M:%S} Auto-detected device: {device_id} in {detected_mode} mode, continuing ...")
+            elif isinstance(result, int) and 1 <= result <= len(buttons_text):
+                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result - 1]}")
+            return result, detected_mode
 
         # -------------------------------------------------------------------------
         # 5 Finish up Do the additional checks and flashing / rebooting
         # -------------------------------------------------------------------------
         # At this point when pf_script completes the execution,
         # the device should be in bootloader mode for factory and custom flashing,
-        # And in recovery for sideload
-        # To be safe let's give it 10 seconds
-        print("Sleeping 10 seconds ...")
-        puml(f":Sleeping 10 seconds;\n", True)
-        time.sleep(10)
+        # And in recovery for sideload. Give USB a brief 2-second settle before waiting dynamically.
+        time.sleep(2)
 
         # !!!!!!!!!!!!
         # Custom Flash
         # !!!!!!!!!!!!
         if self.config.flash_mode == 'customFlash':
             # get device state
-            res = get_device_mode(expect_bootloader=True)
+            res = get_device_mode(expect_bootloader=True, timeout=60)
             if res == -1:
                 refresh_and_done()
                 return -1
@@ -8058,7 +8244,7 @@ def flash_phone(self):
             #     return -1
             # if Device is a Phone
             if device.hardware is None or device.hardware == "" or not is_pixel_watch(device.hardware):
-                res = get_device_mode(expect_bootloader=False)
+                res = get_device_mode(expect_bootloader=False, timeout=12, exclude_modes={'sideload'})
                 if res == -1:
                     # On Android 15, sometimes the device is not detected after sideloading the OTA
                     # It typically waits for user interaction to reboot to system.
@@ -8082,7 +8268,8 @@ def flash_phone(self):
                     message_en += "\n"
                     message_en += f"When done, the device should reboot to {action_text} <br/>\n"
                     message_en += f"Wait for the device to fully boot to {action_text} <br/>\n\n"
-                    message_en += f"Click on **Done rebooting to {action_text}, continue** button <br/>\n"
+                    message_en += f"_PixelFlasher will automatically detect your device and continue once it reaches {action_text} mode, "
+                    message_en += f"or you can click on **Done rebooting to {action_text}, continue** button_ <br/>\n"
                     message_en += "or hit the **Cancel** button to abort.\n"
 
                     message = _("## Is your device waiting for interaction?\n")
@@ -8096,64 +8283,63 @@ def flash_phone(self):
                     message += "\n"
                     message += _("When done, the device should reboot to %s <br/>\n") % action_text
                     message += _("Wait for the device to fully boot to %s <br/>\n\n") % action_text
-                    message += _("Click on **Done rebooting to %s, continue** button <br/>\n") % action_text
+                    message += _("_PixelFlasher will automatically detect your device and continue once it reaches %s mode, ") % action_text
+                    message += _("or you can click on **Done rebooting to %s, continue** button_ <br/>\n") % action_text
                     message += _("or hit the **Cancel** button to abort.\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    target_modes = {'adb'} if action_text == 'system' else {'fastboot'}
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,400],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes=target_modes,
+                        size=(800, 420),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
                     if result == 2:
                         print("Aborting ...")
                         refresh_and_done()
                         return -1
                     # Check device mode again
                     if action_text == 'bootloader':
-                        res = get_device_mode(expect_bootloader=True)
+                        res = get_device_mode(expect_bootloader=True, timeout=60, detected_mode=detected_mode)
                         if res == -1:
                             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in bootloader mode.")
                             print("Aborting ...\n")
                             refresh_and_done()
                             return -1
                     else:
-                        res = get_device_mode(expect_bootloader=False)
-                        if res == -1:
-                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in system mode.")
-                            print("Aborting ...\n")
-                            refresh_and_done()
-                            return -1
-                        if action_text == 'system':
-                            refresh_and_done(True)
+                        system_timeout = self.config.reboot_to_system_timeout or 90
+                        adb_confirmed = (
+                            detected_mode
+                            if detected_mode == 'adb'
+                            else wait_for_device_mode(
+                                device_id,
+                                expected_modes={'adb'},
+                                timeout=system_timeout,
+                                poll_interval=0.5,
+                                update=False,
+                            )
+                        )
+                        if adb_confirmed == 'adb':
+                            print(f"Currently the device is in {adb_confirmed} mode.")
+                            launch_ota_merge_logcat(Device(device_id, 'adb'))
+                            update_phones(device_id, 'adb')
+                            refresh_and_done(True, skip_sleep=True)
                             return 0
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the device or device is not in system mode.")
+                        print("Aborting ...\n")
+                        refresh_and_done()
+                        return -1
                 # reboot to bootloader if flashing is necessary
                 res = reboot_device_to_bootloader()
                 if res == -1:
                     refresh_and_done()
                     return -1
                 elif res == 1:
-                    reboot_to_system_if_needed()
+                    if reboot_to_system_if_needed() == 0 and not self.config.no_reboot:
+                        launch_ota_merge_logcat(Device(device_id, 'adb'))
+                        skip_final_sleep = True
                 else:
                     continue_ota_flag = True
 
@@ -8179,7 +8365,8 @@ def flash_phone(self):
                     message_en += "\n"
                     message_en += "When done, the watch should reboot to bootloader mode <br/>\n"
                     message_en += "Wait for the watch to indicate that it is in bootloader mode <br/>\n\n"
-                    message_en += "Click on **Done rebooting to bootloader, continue** button <br/>\n"
+                    message_en += "_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, "
+                    message_en += "or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n"
                     message_en += "or hit the **Cancel** button to abort.\n"
 
                     message = _("## Your watch should now be in Android Recovery\n")
@@ -8193,37 +8380,26 @@ def flash_phone(self):
                     message += "\n"
                     message += _("When done, the watch should reboot to bootloader mode <br/>\n")
                     message += _("Wait for the watch to indicate that it is in bootloader mode <br/>\n\n")
-                    message += _("Click on **Done rebooting to bootloader, continue** button <br/>\n")
+                    message += _("_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, ")
+                    message += _("or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n")
                     message += _("or hit the **Cancel** button to abort.\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,400],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes={'fastboot'},
+                        size=(800, 420),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
                     if result == 2:
                         print("Aborting ...")
+                        refresh_and_done()
+                        return -1
+                    res = get_device_mode(expect_bootloader=True, timeout=60, detected_mode=detected_mode)
+                    if res == -1:
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to detect the watch or watch is not in bootloader mode.")
+                        print("Aborting ...\n")
                         refresh_and_done()
                         return -1
                     continue_ota_flag = True
@@ -8240,7 +8416,8 @@ def flash_phone(self):
                     message_en += "- Press the side button to apply.\n"
                     message_en += "\n"
                     message_en += "When applied, the watch should reboot to system. <br/>\n"
-                    message_en += "Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n"
+                    message_en += "_PixelFlasher will automatically detect your watch once it boots to system, "
+                    message_en += "or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n"
 
                     message = _("## Your watch should now be in Android Recovery\n")
                     message += "\n"
@@ -8250,34 +8427,33 @@ def flash_phone(self):
                     message += _("- Press the side button to apply.\n")
                     message += "\n"
                     message += _("When applied, the watch should reboot to system. <br/>\n")
-                    message += _("Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n")
+                    message += _("_PixelFlasher will automatically detect your watch once it boots to system, ")
+                    message += _("or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n")
 
-                    print(f"\n*** Dialog ***\n{message_en}\n______________\n")
-                    dlg = MessageBoxEx(
-                        parent=self,
+                    result, detected_mode = show_wait_for_device_dialog(
                         title=title,
                         message=message,
-                        button_texts=buttons_text,
-                        default_button=1,
-                        disable_buttons=[],
-                        is_md=True,
-                        size=[800,300],
-                        checkbox_labels=None,
-                        checkbox_initial_values=None,
-                        disable_checkboxes=None,
-                        vertical_checkboxes=False,
-                        checkbox_labels2=None,
-                        checkbox_initial_values2=None,
-                        disable_checkboxes2=None,
-                        radio_labels=None,
-                        radio_initial_value=None,
-                        disable_radios=None,
-                        vertical_radios=False
+                        message_en=message_en,
+                        buttons_text=buttons_text,
+                        target_modes={'adb'},
+                        size=(800, 320),
                     )
-                    dlg.CentreOnParent(wx.BOTH)
-                    result = dlg.ShowModal()
-                    dlg.Destroy()
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
+                    system_timeout = self.config.reboot_to_system_timeout or 90
+                    adb_confirmed = (
+                        detected_mode
+                        if detected_mode == 'adb'
+                        else wait_for_device_mode(
+                            device_id,
+                            expected_modes={'adb'},
+                            timeout=system_timeout,
+                            poll_interval=0.5,
+                            update=False,
+                        )
+                    )
+                    if adb_confirmed == 'adb':
+                        launch_ota_merge_logcat(Device(device_id, 'adb'))
+                        update_phones(device_id, 'adb')
+                        skip_final_sleep = True
 
             # continue with flashing
             if continue_ota_flag:
@@ -8313,14 +8489,16 @@ def flash_phone(self):
                         return -1
 
                 # reboot to system if needed
-                reboot_to_system_if_needed()
+                if reboot_to_system_if_needed() == 0 and not self.config.no_reboot:
+                    launch_ota_merge_logcat(Device(device_id, 'adb'))
+                    skip_final_sleep = True
 
         # !!!!!!!!!!!!
         # Factory
         # !!!!!!!!!!!!
         else:
             # get device state
-            res = get_device_mode(expect_bootloader=True)
+            res = get_device_mode(expect_bootloader=True, timeout=60)
             if res == -1:
                 refresh_and_done()
                 return -1
@@ -8343,7 +8521,7 @@ def flash_phone(self):
         # !!!!!!!!!!!!
         # Done
         # !!!!!!!!!!!!
-        refresh_and_done(True)
+        refresh_and_done(True, skip_sleep=skip_final_sleep)
         return 0
 
     finally:

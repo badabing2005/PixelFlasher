@@ -41,6 +41,8 @@ import wx
 import images as images
 from runtime import *
 from i18n import _
+import theme
+from ui_scaling import dip, dip_size, attach_window_geometry, get_list_header_font, make_button, make_search_ctrl
 
 
 # ============================================================================
@@ -52,12 +54,11 @@ class MyToolsDialog(wx.Dialog):
         self.SetTitle(_("My Tools Manager"))
         self.mytools = {}
         self.load_mytools()
-        self.SetSize((900, 750))
 
         self.list = wx.ListCtrl(parent=self, id=wx.ID_ANY, size=(-1, -1), style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.LC_SINGLE_SEL)
 
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(colText=wx.Colour('BLACK'), colBack=wx.Colour('DARK GREY'), font=wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
 
         # Enable checkboxes
         if hasattr(self.list, 'EnableCheckBoxes'):
@@ -65,27 +66,26 @@ class MyToolsDialog(wx.Dialog):
 
         self.Refresh()
 
-        self.title_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
-        title_ctrl_default_height = self.title_ctrl.GetSize().height
-        self.title_ctrl.SetMinSize((500, title_ctrl_default_height))
+        self.title_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
+        self.title_ctrl.SetMinSize(dip_size(self, 340, -1))
         self.title_ctrl.ShowCancelButton(True)
         self.title_ctrl.SetDescriptiveText(_("Title"))
         self.title_ctrl.ShowSearchButton(False)
         self.title_ctrl.SetToolTip(_("Title of the tool"))
 
-        self.command_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.command_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.command_ctrl.ShowCancelButton(True)
         self.command_ctrl.SetDescriptiveText(_("Command"))
         self.command_ctrl.ShowSearchButton(False)
         self.command_ctrl.SetToolTip(_("Command to run"))
 
-        self.args_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.args_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.args_ctrl.ShowCancelButton(True)
         self.args_ctrl.SetDescriptiveText(_("Arguments"))
         self.args_ctrl.ShowSearchButton(False)
         self.args_ctrl.SetToolTip(_("Arguments to pass to the command"))
 
-        self.directory_ctrl = wx.SearchCtrl(self, style=wx.TE_LEFT)
+        self.directory_ctrl = make_search_ctrl(self, style=wx.TE_LEFT)
         self.directory_ctrl.ShowCancelButton(True)
         self.directory_ctrl.SetDescriptiveText(_("Directory"))
         self.directory_ctrl.ShowSearchButton(False)
@@ -103,65 +103,69 @@ class MyToolsDialog(wx.Dialog):
         self.enabled_checkbox = wx.CheckBox(self, label=_("Enabled"))
         self.enabled_checkbox.SetToolTip(_("Enable the tool"))
 
-        self.add_button = wx.Button(self, label=_("Add"))
+        self.add_button = make_button(self, label=_("Add"), variant="primary")
         self.add_button.SetToolTip(_("Add a new tool"))
         self.add_button.Disable()
 
-        self.add_separator = wx.Button(self, label=_("Add Separator"))
+        self.add_separator = make_button(self, label=_("Add Separator"))
         self.add_separator.SetToolTip(_("Add a separator"))
         self.add_separator.Disable()
 
-        self.remove_button = wx.Button(self, label=_("Remove"))
+        self.remove_button = make_button(self, label=_("Remove"))
         self.remove_button.SetToolTip(_("Remove the selected tool"))
         self.remove_button.Disable()
 
-        self.update_button = wx.Button(self, label=_("Update"))
+        self.update_button = make_button(self, label=_("Update"))
         self.update_button.SetToolTip(_("Update the selected tool"))
         self.update_button.Disable()
 
-        self.up_button = wx.Button(self, label=_("Up"))
+        self.up_button = make_button(self, label=_("Up"))
         self.up_button.SetToolTip(_("Move selected tool up"))
         self.up_button.Disable()
 
-        self.down_button = wx.Button(self, label=_("Down"))
+        self.down_button = make_button(self, label=_("Down"))
         self.down_button.SetToolTip(_("Move selected tool down"))
         self.down_button.Disable()
 
-        self.close_button = wx.Button(self, label=_("Close"))
+        self.close_button = make_button(self, label=_("Close"))
         self.close_button.SetToolTip(_("Close this dialog"))
 
+        pad = dip(self, 8)
         vSizer = wx.BoxSizer(wx.VERTICAL)
 
         entry_vSizer = wx.BoxSizer(wx.VERTICAL)
-        entry_vSizer.Add(self.title_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.command_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.args_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.directory_ctrl, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.shell_method_choice, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.run_detached_checkbox, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.Add(self.enabled_checkbox, 0, wx.ALL|wx.EXPAND, 10)
-        entry_vSizer.AddSpacer(40)
-        entry_vSizer.Add(self.add_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.add_separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.remove_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.update_button, 0, wx.EXPAND | wx.ALL, 10)
-        entry_vSizer.Add(self.up_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        entry_vSizer.Add(self.down_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.title_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.command_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.args_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.directory_ctrl, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.shell_method_choice, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.run_detached_checkbox, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.Add(self.enabled_checkbox, 0, wx.ALL|wx.EXPAND, pad)
+        entry_vSizer.AddSpacer(dip(self, 16))
+        entry_vSizer.Add(self.add_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.add_separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.remove_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.update_button, 0, wx.EXPAND | wx.ALL, pad)
+        entry_vSizer.Add(self.up_button, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad)
+        entry_vSizer.Add(self.down_button, 0, wx.EXPAND | wx.ALL, pad)
         entry_vSizer.AddStretchSpacer()
-        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, 10)
+        entry_vSizer.Add(self.close_button, 0, wx.EXPAND | wx.ALL, pad)
 
         main_hSizer = wx.BoxSizer(wx.HORIZONTAL)
-        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, 10)
+        main_hSizer.Add(self.list, 1, wx.ALL|wx.EXPAND, pad)
         main_hSizer.Add(entry_vSizer, 2, wx.ALL|wx.EXPAND, 0)
 
-        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, 10)
+        vSizer.Add(main_hSizer , 1, wx.ALL|wx.EXPAND, pad)
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
-
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
+        attach_window_geometry(
+            self,
+            "my_tools",
+            default_dip=(880, 680),
+            min_dip=(520, 420),
+            max_ratio=0.90,
+        )
 
         # Connect Events
         self.add_button.Bind(wx.EVT_BUTTON, self.OnAdd)
@@ -185,7 +189,7 @@ class MyToolsDialog(wx.Dialog):
     def PopulateList(self):
         try:
             self.list.ClearAll()  # Clear existing items and columns
-            self.list.InsertColumn(0, "Tools", width=wx.LIST_AUTOSIZE_USEHEADER)
+            self.list.InsertColumn(0, _("Tools"), width=wx.LIST_AUTOSIZE_USEHEADER)
 
             min_width = 250  # Minimum column width
             max_width = 500  # Maximum column width
@@ -197,7 +201,7 @@ class MyToolsDialog(wx.Dialog):
                     if data["enabled"]:
                         self.list.CheckItem(index, check=True)
                     else:
-                        self.list.SetItemTextColour(index, wx.Colour(128, 128, 128))
+                        self.list.SetItemTextColour(index, theme.get_muted_colour())
                         self.list.CheckItem(index, check=False)
 
                     # Measure text width of the current item

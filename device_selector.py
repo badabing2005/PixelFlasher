@@ -56,7 +56,11 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
     # ============================================================================
     #                               Function __init__
     # ============================================================================
-    def __init__(self, parent, devices, title=_("Select Device"), message=_("Select a device:"), select_device=None, show_filename=True):
+    def __init__(self, parent, devices, title=None, message=None, select_device=None, show_filename=True):
+        if title is None:
+            title = _("Select Device")
+        if message is None:
+            message = _("Select a device:")
         wx.Dialog.__init__(self, parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.devices = devices
@@ -80,20 +84,21 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         main_sizer.Add(message_label, 0, wx.ALL | wx.EXPAND, 10)
 
         # Sort arrow images
-        self.il = wx.ImageList(16, 16)
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        from ui_scaling import dip, create_scaled_image_list, fit_window_to_display, make_button
+        self.il, [self.sm_up, self.sm_dn] = create_scaled_image_list(
+            self, [images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         # Device list
         self.device_list = ListCtrl(self, -1, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         self.device_list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
-        self.device_list.AppendColumn(_("Device"), width=200)
+        self.device_list.AppendColumn(_("Device"), width=dip(self, 200))
         if self.show_filename:
-            self.device_list.AppendColumn(_("Filename"), width=400)
+            self.device_list.AppendColumn(_("Filename"), width=dip(self, 380))
 
         has_dates = any('last_updated' in d for d in self.devices)
         if has_dates:
-            self.device_list.AppendColumn(_("Last Updated"), width=110)
+            self.device_list.AppendColumn(_("Last Updated"), width=dip(self, 110))
 
         # Populate the list
         self.itemDataMap = {}
@@ -135,16 +140,15 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         main_sizer.Add(self.device_list, 1, wx.ALL | wx.EXPAND, 10)
 
         # Buttons
-        button_sizer = wx.StdDialogButtonSizer()
+        button_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        ok_button = wx.Button(self, wx.ID_OK, _("OK"))
+        ok_button = make_button(self, wx.ID_OK, _("OK"), variant="primary")
         ok_button.SetDefault()
-        button_sizer.AddButton(ok_button)
+        button_sizer.Add(ok_button, 0, wx.RIGHT, dip(self, 6))
 
-        cancel_button = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
-        button_sizer.AddButton(cancel_button)
+        cancel_button = make_button(self, wx.ID_CANCEL, _("Cancel"))
+        button_sizer.Add(cancel_button, 0)
 
-        button_sizer.Realize()
         main_sizer.Add(button_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 10)
 
         self.SetSizer(main_sizer)
@@ -216,8 +220,14 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
     #                               Function _size_and_center
     # ============================================================================
     def _size_and_center(self):
-        self.SetSize((750, 850))
-        self.CenterOnParent()
+        from ui_scaling import attach_window_geometry
+        attach_window_geometry(
+            self,
+            "device_selector",
+            default_dip=(750, 680),
+            min_dip=(460, 360),
+            max_ratio=0.90,
+        )
 
     # ============================================================================
     #                               Function on_item_activated
@@ -253,7 +263,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
 # ============================================================================
 #                               Function show_device_selector
 # ============================================================================
-def show_device_selector(parent, devices, title=_("Select Device"), message=_("Select a device:"), select_device=None, show_filename=True):
+def show_device_selector(parent, devices, title=None, message=None, select_device=None, show_filename=True):
     """
     Show device selector dialog and return selected device.
 
@@ -268,6 +278,10 @@ def show_device_selector(parent, devices, title=_("Select Device"), message=_("S
     Returns:
         Selected device dictionary or None if cancelled
     """
+    if title is None:
+        title = _("Select Device")
+    if message is None:
+        message = _("Select a device:")
     if not devices:
         wx.MessageBox(_("No devices available."), _("Error"), wx.OK | wx.ICON_ERROR, parent)
         return None

@@ -50,7 +50,7 @@ from datetime import datetime
 from urllib.parse import urlparse
 from packaging.version import parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any
+from typing import Any, Iterable
 
 from constants import *
 from runtime import *
@@ -485,20 +485,7 @@ class DeviceMonitor:
             self.reconcile_source('adb', entries)
 
     def _recv_exact(self, sock: socket.socket, n: int) -> bytes | None:
-        chunks = bytearray()
-        while len(chunks) < n:
-            if self._stop_event.is_set():
-                return None
-            try:
-                chunk = sock.recv(n - len(chunks))
-            except socket.timeout:
-                continue
-            except OSError:
-                return None
-            if not chunk:
-                return None
-            chunks.extend(chunk)
-        return bytes(chunks)
+        return _recv_exact_with_stop(sock, n, self._stop_event)
 
     def _open_adb_track_socket(self) -> socket.socket | None:
         port = self._get_adb_server_port()
@@ -814,6 +801,13 @@ class Device():
         self._wild_ksu_version_code = None
         self._wild_ksu_app_version = None
         self._wild_ksu_app_version_code = None
+        self._get_bakasu_detailed_modules = None
+        self._bakasu_modules_summary = None
+        self._bakasu_version = None
+        self._bakasu_version_code = None
+        self._bakasu_app_version = None
+        self._bakasu_app_version_code = None
+        self._bakasu_package = None
         self._get_lsposed_detailed_modules = None
         self._lsposed_modules_summary = None
         self._has_init_boot = None
@@ -868,10 +862,13 @@ class Device():
         self._sukisu_modules_summary = None
         self._get_wild_ksu_detailed_modules = None
         self._wild_ksu_modules_summary = None
+        self._get_bakasu_detailed_modules = None
+        self._bakasu_modules_summary = None
         self._get_lsposed_detailed_modules = None
         self._lsposed_modules_summary = None
         self._rooting_app_packages_info = None
         self._sukisu_package = None
+        self._bakasu_package = None
         self._magisk_app_version = None
         self._magisk_app_version_code = None
         self._module_updates_checked = False
@@ -903,6 +900,8 @@ class Device():
         self._sukisu_version_code = None
         self._wild_ksu_version = None
         self._wild_ksu_version_code = None
+        self._bakasu_version = None
+        self._bakasu_version_code = None
         self._aapt2_pushed = False
 
     # ----------------------------------------------------------------------------
@@ -1639,7 +1638,7 @@ class Device():
                     "echo '===PF_APATCH_MODS==='",
                     "/data/adb/apd module list 2>/dev/null",
                 ])
-            elif 'kernelsu' in su_lower or 'sukisu' in su_lower:
+            elif is_ksu_su_version(su_lower):
                 root_lines.extend([
                     "echo '===PF_KSU_VER==='",
                     "ksud -V 2>/dev/null || /data/adb/ksud -V 2>/dev/null",
@@ -2481,6 +2480,38 @@ class Device():
         return None
 
     # ----------------------------------------------------------------------------
+    #                               property bakasu_package
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_package(self):
+        if self._bakasu_package:
+            return self._bakasu_package
+        return get_rooting_app_package('bakasu')
+
+    # ----------------------------------------------------------------------------
+    #                               property bakasu_path
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_path(self):
+        try:
+            if self.true_mode == 'adb':
+                for pkg in get_rooting_app_package_candidates('bakasu'):
+                    res = self.get_package_path(pkg, True)
+                    if res and res != -1:
+                        self._bakasu_package = pkg
+                        return res
+                self._bakasu_package = None
+                self._rooted = None
+                self._su_version = ''
+                self._magisk_denylist_enforced = None
+                self._magisk_zygisk_enabled = None
+                return None
+        except Exception:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not get BakaSU path")
+            traceback.print_exc()
+        return None
+
+    # ----------------------------------------------------------------------------
     #                               property apatch_path
     # ----------------------------------------------------------------------------
     @property
@@ -2553,6 +2584,10 @@ class Device():
             primary_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud -V\'\""
             fallback_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'/data/adb/ksud -V\'\""
         elif solution_type == 'wild_ksu':
+            cmd_name = 'ksud'
+            primary_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud -V\'\""
+            fallback_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'/data/adb/ksud -V\'\""
+        elif solution_type == 'bakasu':
             cmd_name = 'ksud'
             primary_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud -V\'\""
             fallback_cmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'/data/adb/ksud -V\'\""
@@ -2642,6 +2677,15 @@ class Device():
         return self._wild_ksu_version
 
     # ----------------------------------------------------------------------------
+    #                               property bakasu_version
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_version(self):
+        if self._bakasu_version is None and self.true_mode == 'adb' and self.rooted:
+            self._bakasu_version, self._bakasu_version_code = self._get_root_solution_version('bakasu')
+        return self._bakasu_version
+
+    # ----------------------------------------------------------------------------
     #                               property magisk_version_code
     # ----------------------------------------------------------------------------
     @property
@@ -2690,6 +2734,16 @@ class Device():
             return ''
         else:
             return self._wild_ksu_version_code
+
+    # ----------------------------------------------------------------------------
+    #                               property bakasu_version_code
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_version_code(self):
+        if self._bakasu_version_code is None:
+            return ''
+        else:
+            return self._bakasu_version_code
 
     # ----------------------------------------------------------------------------
     #                               property magisk_config_path
@@ -4467,6 +4521,23 @@ add_hosts_module
         return self._wild_ksu_app_version
 
     # ----------------------------------------------------------------------------
+    #                               property bakasu_app_version
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_app_version(self):
+        if self._bakasu_app_version is None and self.true_mode == 'adb':
+            self._bakasu_app_version = ''
+            self._bakasu_app_version_code = ''
+            for pkg in get_rooting_app_package_candidates('bakasu'):
+                ver, ver_code = self.get_app_version(pkg)
+                if ver or ver_code:
+                    self._bakasu_package = pkg
+                    self._bakasu_app_version = ver
+                    self._bakasu_app_version_code = ver_code
+                    break
+        return self._bakasu_app_version
+
+    # ----------------------------------------------------------------------------
     #                               property apatch_app_version
     # ----------------------------------------------------------------------------
     @property
@@ -4598,7 +4669,7 @@ add_hosts_module
             except Exception:
                 packages = {}
         if not packages:
-            known_keys = ['magisk', 'kernelsu', 'ksu_next', 'sukisu', 'wild_ksu', 'apatch', 'apatch_next']
+            known_keys = ['magisk', 'kernelsu', 'ksu_next', 'sukisu', 'wild_ksu', 'bakasu', 'apatch', 'apatch_next']
             for key in known_keys:
                 try:
                     pkg = get_rooting_app_package(key)
@@ -4700,6 +4771,8 @@ add_hosts_module
                                 result[current_key]['app_name'] = matched_pkg
                         if current_key == 'sukisu':
                             self._sukisu_package = matched_pkg if is_installed else None
+                        elif current_key == 'bakasu':
+                            self._bakasu_package = matched_pkg if is_installed else None
                     else:
                         current_key = None
                     continue
@@ -4737,6 +4810,7 @@ add_hosts_module
                 'ksu_next': ('_ksu_next_app_version', '_ksu_next_app_version_code'),
                 'sukisu': ('_sukisu_app_version', '_sukisu_app_version_code'),
                 'wild_ksu': ('_wild_ksu_app_version', '_wild_ksu_app_version_code'),
+                'bakasu': ('_bakasu_app_version', '_bakasu_app_version_code'),
                 'apatch': ('_apatch_app_version', '_apatch_app_version_code'),
                 'apatch_next': ('_apatch_next_app_version', '_apatch_next_app_version_code'),
             }
@@ -4827,6 +4901,16 @@ add_hosts_module
             return self._wild_ksu_app_version_code
 
     # ----------------------------------------------------------------------------
+    #                               property bakasu_app_version_code
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_app_version_code(self):
+        if self._bakasu_app_version_code is None:
+            return ''
+        else:
+            return self._bakasu_app_version_code
+
+    # ----------------------------------------------------------------------------
     #                               Method get_uncached_magisk_app_version
     # ----------------------------------------------------------------------------
     def get_uncached_magisk_app_version(self):
@@ -4862,6 +4946,15 @@ add_hosts_module
     def get_uncached_wild_ksu_app_version(self):
         self._wild_ksu_app_version = None
         return self.wild_ksu_app_version
+
+    # ----------------------------------------------------------------------------
+    #                               Method get_uncached_bakasu_app_version
+    # ----------------------------------------------------------------------------
+    def get_uncached_bakasu_app_version(self):
+        self._bakasu_app_version = None
+        self._bakasu_app_version_code = None
+        self._bakasu_package = None
+        return self.bakasu_app_version
 
     # ----------------------------------------------------------------------------
     #                               Method get_uncached_apatch_app_version
@@ -4936,7 +5029,7 @@ add_hosts_module
 
             if solution_name == 'APatch':
                 cmd = 'apd'
-            elif solution_name in ('KernelSU', 'SukiSU', 'Wild_KSU'):
+            elif solution_name in ('KernelSU', 'SukiSU', 'Wild_KSU', 'BakaSU'):
                 cmd = 'ksud'
             else:
                 return []
@@ -5010,6 +5103,17 @@ add_hosts_module
         return self._get_wild_ksu_detailed_modules
 
     # ----------------------------------------------------------------------------
+    #                               method get_bakasu_detailed_modules
+    # ----------------------------------------------------------------------------
+    def get_bakasu_detailed_modules(self, refresh=False, check_updates=None):
+        if check_updates is None:
+            check_updates = bool(refresh)
+        if self._get_bakasu_detailed_modules is None or refresh == True:
+            self._get_bakasu_detailed_modules = self._get_json_modules_common('BakaSU', check_updates=check_updates)
+            self._bakasu_modules_summary = None
+        return self._get_bakasu_detailed_modules
+
+    # ----------------------------------------------------------------------------
     #                               method get_magisk_detailed_modules
     # ----------------------------------------------------------------------------
     def get_magisk_detailed_modules(self, refresh=False, check_updates=None):
@@ -5063,6 +5167,62 @@ add_hosts_module
         return self._get_magisk_detailed_modules
 
     # ----------------------------------------------------------------------------
+    #                     method get_active_rooting_app_info
+    # ----------------------------------------------------------------------------
+    def get_active_rooting_app_info(self):
+        """Return (app_name, manager_version, root_version) for the active rooting solution."""
+        su_ver = (self.su_version or '').strip()
+        root_ver_raw = (self.root_version or '').strip() if self.rooted else ''
+        combined_lower = f"{su_ver} {root_ver_raw}".lower()
+
+        if 'apatch' in combined_lower:
+            app_name = "APatch"
+            manager_version = self.apatch_app_version or self.apatch_next_app_version
+            root_version = self.apatch_version or su_ver
+            return app_name, manager_version, root_version
+
+        if is_ksu_su_version(combined_lower):
+            root_version = self.ksu_version or su_ver
+            if 'ksu-next' in combined_lower:
+                return "KernelSU-Next", self.ksu_next_app_version, root_version
+            if 'sukisu' in combined_lower:
+                return "SukiSU", self.sukisu_app_version, root_version
+            if 'wild_ksu' in combined_lower or 'wildksu' in combined_lower:
+                return "Wild_KSU", self.wild_ksu_app_version, root_version
+            if 'bakasu' in combined_lower:
+                return "BakaSU", self.bakasu_app_version, root_version
+
+            # Generic KernelSU su_version (used by KernelSU, BakaSU, SukiSU Nova, etc.):
+            # identify the installed KSU-family manager app if available.
+            ksu_candidates = [
+                ('kernelsu', "KernelSU", 'ksu_app_version'),
+                ('bakasu', "BakaSU", 'bakasu_app_version'),
+                ('sukisu', "SukiSU", 'sukisu_app_version'),
+                ('ksu_next', "KernelSU-Next", 'ksu_next_app_version'),
+                ('wild_ksu', "Wild_KSU", 'wild_ksu_app_version'),
+            ]
+            pkgs_info = getattr(self, '_rooting_app_packages_info', None)
+            if isinstance(pkgs_info, dict):
+                for key, label, attr in ksu_candidates:
+                    entry = pkgs_info.get(key)
+                    if entry and entry.get('installed'):
+                        ver = entry.get('version', '')
+                        vc = entry.get('version_code', '')
+                        mgr_ver = f"{ver}:{vc}" if (ver or vc) else getattr(self, attr, '')
+                        return label, mgr_ver, root_version
+            for _key, label, attr in ksu_candidates:
+                mgr_ver = getattr(self, attr, '')
+                if mgr_ver:
+                    return label, mgr_ver, root_version
+            return "KernelSU", self.ksu_app_version, root_version
+
+        # Default / Magisk
+        app_name = "Magisk"
+        manager_version = self.magisk_app_version
+        root_version = self.magisk_version or su_ver
+        return app_name, manager_version, root_version
+
+    # ----------------------------------------------------------------------------
     #                     method get_active_root_modules
     # ----------------------------------------------------------------------------
     def get_active_root_modules(self):
@@ -5072,7 +5232,7 @@ add_hosts_module
         su_lower = (self.su_version or '').lower()
         if 'apatch' in su_lower:
             return self.get_apatch_detailed_modules(refresh=False, check_updates=False) or []
-        if 'kernelsu' in su_lower or 'sukisu' in su_lower:
+        if is_ksu_su_version(su_lower):
             return self.get_ksu_detailed_modules(refresh=False, check_updates=False) or []
         return self.get_magisk_detailed_modules(refresh=False, check_updates=False) or []
 
@@ -5113,6 +5273,7 @@ add_hosts_module
                         self._apatch_modules_summary = None
                         self._sukisu_modules_summary = None
                         self._wild_ksu_modules_summary = None
+                        self._bakasu_modules_summary = None
             if callable(on_complete):
                 on_complete(summary)
 
@@ -5235,6 +5396,25 @@ add_hosts_module
             else:
                 self._wild_ksu_modules_summary = ''
         return self._wild_ksu_modules_summary
+
+    # ----------------------------------------------------------------------------
+    #                               property bakasu_modules_summary
+    # ----------------------------------------------------------------------------
+    @property
+    def bakasu_modules_summary(self):
+        if self._bakasu_modules_summary is None:
+            if self.get_bakasu_detailed_modules():
+                summary = ''
+                for module in self.get_bakasu_detailed_modules():
+                    with contextlib.suppress(Exception):
+                        updateText = ''
+                        if module.updateAvailable:
+                            updateText = "\t [Update Available]"
+                        summary += f"        {module.name:<36}{module.state:<10}{module.version}{updateText}\n"
+                self._bakasu_modules_summary = summary
+            else:
+                self._bakasu_modules_summary = ''
+        return self._bakasu_modules_summary
 
     # ----------------------------------------------------------------------------
     #                               method get_lsposed_modules
@@ -6583,11 +6763,7 @@ add_hosts_module
                     puml(":Failed to transfer the module file to the phone;<<#red>>\n")
                     print("Aborting ...\n}\n")
                     return -1
-                if "kernelsu" in self.su_version.lower():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module install /sdcard/Download/{module_name}\'\""
-                elif "sukisu" in self.su_version.lower():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module install /sdcard/Download/{module_name}\'\""
-                elif "wild_ksu" in self.su_version.lower():
+                if is_ksu_su_version(self.su_version):
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module install /sdcard/Download/{module_name}\'\""
                 elif "apatch" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'apd module install /sdcard/Download/{module_name}\'\""
@@ -6846,11 +7022,7 @@ add_hosts_module
                 print(f"Uninstalling magisk module {dirname} ...")
                 puml(":Uninstall magisk module;\n", True)
                 puml(f"note right:{dirname};\n")
-                if "kernelsu" in self.su_version.lower():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
-                elif "sukisu" in self.su_version.lower():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
-                elif "wild_ksu" in self.su_version.lower():
+                if is_ksu_su_version(self.su_version):
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module uninstall {dirname}\'\""
                 elif "apatch" in self.su_version.lower():
                     theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'apd module uninstall {dirname}\'\""
@@ -7674,3 +7846,311 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
 
     set_device_list(devices)
     return devices
+
+
+# ============================================================================
+#                               Function _recv_exact_with_stop
+# ============================================================================
+def _recv_exact_with_stop(
+    sock: socket.socket,
+    n: int,
+    stop_event: threading.Event,
+    deadline: float | None = None,
+    external_stop_event: threading.Event | None = None,
+) -> bytes | None:
+    """Receive exactly `n` bytes from `sock`, returning `None` on EOF, stop, or deadline."""
+    chunks = bytearray()
+    while len(chunks) < n:
+        if stop_event.is_set() or (external_stop_event is not None and external_stop_event.is_set()):
+            return None
+        if deadline is not None and time.monotonic() >= deadline:
+            return None
+        try:
+            chunk = sock.recv(n - len(chunks))
+        except socket.timeout:
+            continue
+        except OSError:
+            return None
+        if not chunk:
+            return None
+        chunks.extend(chunk)
+    return bytes(chunks)
+
+
+# ============================================================================
+#                               Function _normalize_wait_mode
+# ============================================================================
+def _normalize_wait_mode(mode: str | None) -> str | None:
+    """Normalize ADB/fastboot mode names consistently with `Device.get_device_state()`."""
+    raw = (mode or '').strip()
+    if not raw:
+        return None
+    if raw == 'device':
+        return 'adb'
+    if raw == 'f.b':
+        return 'fastboot'
+    return raw
+
+
+# ============================================================================
+#                               Function wait_for_device_mode
+# ============================================================================
+def wait_for_device_mode(
+    device_id: str,
+    expected_modes: Iterable[str] | None = None,
+    exclude_modes: Iterable[str] | None = None,
+    timeout: float | None = 15.0,
+    poll_interval: float = 0.75,
+    stop_event: threading.Event | None = None,
+    update: bool = False,
+) -> str | None:
+    """Wait event-driven for `device_id` to appear in a matching ADB or Fastboot mode.
+
+    Uses ADB `host:track-devices-l` TCP push notifications (with `adb get-state` fallback)
+    and lightweight `fastboot devices -l` polling in parallel without touching the UI
+    `DeviceMonitor`. Returns normalized mode (`'adb'`, `'recovery'`, `'sideload'`, `'rescue'`,
+    or `'fastboot'`), or `None` on timeout/cancellation.
+    """
+    if not device_id:
+        return None
+
+    expected: set[str] | None = None
+    if expected_modes is not None:
+        expected = {m for m in (_normalize_wait_mode(x) for x in expected_modes) if m}
+        if not expected:
+            return None
+
+    excluded: set[str] = set()
+    if exclude_modes is not None:
+        excluded = {m for m in (_normalize_wait_mode(x) for x in exclude_modes) if m}
+
+    # --------------------------------------------
+    # Sub Function                        _matches
+    # --------------------------------------------
+    def _matches(mode: str | None) -> bool:
+        norm = _normalize_wait_mode(mode)
+        if not norm or norm in excluded:
+            return False
+        return expected is None or norm in expected
+
+    adb_path = get_adb()
+    fastboot_path = get_fastboot()
+    watch_fastboot = (expected is None or 'fastboot' in expected) and ('fastboot' not in excluded) and bool(fastboot_path)
+    watch_adb = (expected is None or bool(expected - excluded - {'fastboot'})) and bool(adb_path)
+
+    if not watch_adb and not watch_fastboot:
+        return None
+
+    deadline = (time.monotonic() + float(timeout)) if timeout is not None else None
+    poll_step = max(0.2, float(poll_interval))
+    internal_stop = threading.Event()
+    found_event = threading.Event()
+    state_lock = threading.Lock()
+    detected: dict[str, str | None] = {'mode': None}
+    active_sock_holder: list[socket.socket | None] = [None]
+
+    # --------------------------------------------
+    # Sub Function                    _should_stop
+    # --------------------------------------------
+    def _should_stop() -> bool:
+        return (
+            internal_stop.is_set()
+            or found_event.is_set()
+            or (stop_event is not None and stop_event.is_set())
+        )
+
+    # --------------------------------------------
+    # Sub Function                      _remaining
+    # --------------------------------------------
+    def _remaining() -> float | None:
+        if deadline is None:
+            return None
+        return max(0.0, deadline - time.monotonic())
+
+    # --------------------------------------------
+    # Sub Function                     _close_sock
+    # --------------------------------------------
+    def _close_sock(sock: socket.socket | None = None) -> None:
+        with state_lock:
+            target = sock if sock is not None else active_sock_holder[0]
+            if active_sock_holder[0] is target:
+                active_sock_holder[0] = None
+        if target is not None:
+            with contextlib.suppress(Exception):
+                target.shutdown(socket.SHUT_RDWR)
+            with contextlib.suppress(Exception):
+                target.close()
+
+    # --------------------------------------------
+    # Sub Function                         _record
+    # --------------------------------------------
+    def _record(mode: str | None) -> bool:
+        norm = _normalize_wait_mode(mode)
+        if not _matches(norm):
+            return False
+        with state_lock:
+            if detected['mode'] is None:
+                detected['mode'] = norm
+                found_event.set()
+                internal_stop.set()
+                return True
+        return False
+
+    # --------------------------------------------
+    # Sub Function                _open_track_sock
+    # --------------------------------------------
+    def _open_track_sock() -> socket.socket | None:
+        port = DeviceMonitor._get_adb_server_port()
+        for cmd in ('host:track-devices-l', 'host:track-devices'):
+            if _should_stop():
+                return None
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                return None
+            sock: socket.socket | None = None
+            try:
+                conn_timeout = min(1.5, rem) if rem is not None else 1.5
+                sock = socket.create_connection(('127.0.0.1', port), timeout=max(0.2, conn_timeout))
+                sock.settimeout(0.4)
+                sock.sendall(f"{len(cmd):04x}{cmd}".encode('ascii'))
+                status = _recv_exact_with_stop(sock, 4, internal_stop, deadline=deadline, external_stop_event=stop_event)
+                if status == b'OKAY':
+                    with state_lock:
+                        if _should_stop():
+                            sock.close()
+                            return None
+                        active_sock_holder[0] = sock
+                    return sock
+                with contextlib.suppress(Exception):
+                    sock.close()
+            except OSError:
+                if sock is not None:
+                    with contextlib.suppress(Exception):
+                        sock.close()
+                return None
+        return None
+
+    # --------------------------------------------
+    # Sub Function                 _watch_adb_loop
+    # --------------------------------------------
+    def _watch_adb_loop() -> None:
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            sock = _open_track_sock()
+            if sock is not None:
+                try:
+                    while not _should_stop():
+                        len_hdr = _recv_exact_with_stop(
+                            sock, 4, internal_stop, deadline=deadline, external_stop_event=stop_event
+                        )
+                        if len_hdr is None:
+                            break
+                        try:
+                            payload_len = int(len_hdr.decode('ascii'), 16)
+                        except ValueError:
+                            break
+                        payload_bytes = b''
+                        if payload_len > 0:
+                            data = _recv_exact_with_stop(
+                                sock, payload_len, internal_stop, deadline=deadline, external_stop_event=stop_event
+                            )
+                            if data is None:
+                                break
+                            payload_bytes = data
+                        payload = payload_bytes.decode('utf-8', errors='replace')
+                        entries, _unknown = parse_adb_devices_l_output(payload)
+                        for entry in entries:
+                            if entry.get('id') == device_id and _record(entry.get('state')):
+                                return
+                except Exception as e:
+                    debug(f"wait_for_device_mode ADB track error: {e}")
+                finally:
+                    _close_sock(sock)
+                if _should_stop():
+                    break
+                rem = _remaining()
+                wait_s = min(0.5, rem) if rem is not None else 0.5
+                if wait_s > 0:
+                    internal_stop.wait(wait_s)
+                continue
+
+            # Fallback if ADB server TCP port is unreachable/not yet running
+            assert adb_path
+            try:
+                cmd_timeout = min(5.0, max(0.5, rem)) if rem is not None else 5.0
+                res = run_cmd([adb_path, '-s', device_id, 'get-state'], timeout=cmd_timeout, encoding='utf-8', quiet=True)
+                if _should_stop():
+                    break
+                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                    if _record(res.stdout):
+                        return
+            except Exception as e:
+                debug(f"wait_for_device_mode adb get-state fallback error: {e}")
+
+            rem = _remaining()
+            wait_s = min(poll_step, rem) if rem is not None else poll_step
+            if wait_s <= 0:
+                break
+            internal_stop.wait(wait_s)
+
+    # --------------------------------------------
+    # Sub Function            _watch_fastboot_loop
+    # --------------------------------------------
+    def _watch_fastboot_loop() -> None:
+        assert fastboot_path
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            try:
+                cmd_timeout = min(5.0, max(0.5, rem)) if rem is not None else 5.0
+                res = run_cmd([fastboot_path, 'devices', '-l'], timeout=cmd_timeout, encoding='utf-8', quiet=True)
+                if _should_stop():
+                    break
+                if res and isinstance(res, subprocess.CompletedProcess) and res.returncode == 0:
+                    fb_entries, _perm = parse_fastboot_devices_l_output(res.stdout or '')
+                    if any(entry.get('id') == device_id for entry in fb_entries):
+                        if _record('fastboot'):
+                            return
+            except Exception as e:
+                debug(f"wait_for_device_mode fastboot poll error: {e}")
+
+            rem = _remaining()
+            wait_s = min(poll_step, rem) if rem is not None else poll_step
+            if wait_s <= 0:
+                break
+            internal_stop.wait(wait_s)
+
+    threads: list[threading.Thread] = []
+    if watch_adb:
+        threads.append(threading.Thread(target=_watch_adb_loop, name="pf-wait-adb", daemon=True))
+    if watch_fastboot:
+        threads.append(threading.Thread(target=_watch_fastboot_loop, name="pf-wait-fb", daemon=True))
+
+    try:
+        for t in threads:
+            t.start()
+
+        while not _should_stop():
+            rem = _remaining()
+            if rem is not None and rem <= 0:
+                break
+            wait_tick = min(0.15, rem) if rem is not None else 0.15
+            if found_event.wait(wait_tick):
+                break
+    finally:
+        internal_stop.set()
+        _close_sock()
+        for t in threads:
+            if t.is_alive() and t is not threading.current_thread():
+                with contextlib.suppress(Exception):
+                    t.join(timeout=1.0)
+
+    found_mode = detected['mode']
+    if update and found_mode:
+        update_phones(device_id, found_mode)
+    return found_mode
+
+

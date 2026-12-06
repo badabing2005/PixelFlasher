@@ -44,6 +44,17 @@ import wx.lib.wxpTag
 
 import images as images
 from runtime import *
+from i18n import _
+import theme
+from ui_scaling import (
+    dip,
+    create_scaled_image_list,
+    attach_window_geometry,
+    get_title_font,
+    get_list_header_font,
+    make_button,
+    make_divider,
+)
 
 
 # ============================================================================
@@ -61,7 +72,7 @@ class ListCtrl(wx.ListCtrl, listmix.ListCtrlAutoWidthMixin):
 class PartitionManager(wx.Dialog, listmix.ColumnSorterMixin):
     def __init__(self, *args, **kwargs):
         wx.Dialog.__init__(self, *args, **kwargs, style = wx.RESIZE_BORDER | wx.DEFAULT_DIALOG_STYLE)
-        self.SetTitle("Partition Manager")
+        self.SetTitle(_("Partition Manager"))
         self.partitionCount = 0
         self.all_cb_clicked = False
         self.downloadFolder = None
@@ -69,12 +80,12 @@ class PartitionManager(wx.Dialog, listmix.ColumnSorterMixin):
         self.device = get_phone(True)
         if not self.device:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: You must first select a valid device.")
-            wx.MessageBox(f"❌ ERROR: You must first select a valid device.", "Error", wx.OK | wx.ICON_ERROR)
+            wx.MessageBox(_("❌ ERROR: You must first select a valid device."), _("Error"), wx.OK | wx.ICON_ERROR)
             self.Close()
             return
 
         warning_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        warning_text = '''WARNING!
+        warning_text = _('''WARNING!
 This is advanced feature.
 Unless you know what you are doing,
 you should not be touching this.
@@ -83,79 +94,79 @@ YOU AND YOU ALONE ARE RESPONSIBLE FOR ANYTHING THAT HAPPENS TO YOUR DEVICE.
 THIS TOOL IS CODED WITH THE EXPRESS ASSUMPTION THAT YOU ARE FAMILIAR WITH
 ADB, MAGISK, ANDROID, ROOT AND PARTITION MANIPULATION.
 IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
-'''
+''')
         # warning label
         self.warning_label = wx.StaticText(self, wx.ID_ANY, warning_text, wx.DefaultPosition, wx.DefaultSize, wx.ALIGN_CENTER_HORIZONTAL)
         self.warning_label.Wrap(-1)
-        self.warning_label.SetForegroundColour(wx.Colour(255, 0, 0))
+        self.warning_label.SetForegroundColour(theme.get_error_colour())
 
         # static line
-        staticline = wx.StaticLine(self, wx.ID_ANY, wx.DefaultPosition, wx.DefaultSize, wx.LI_HORIZONTAL)
+        staticline = make_divider(self, wx.LI_HORIZONTAL)
 
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
         self.message_label.Label = ""
-        self.message_label.SetFont(wx.Font(12, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, "Arial"))
+        self.message_label.SetFont(get_title_font(self, scale=1.15, bold=True))
 
-        self.all_checkbox = wx.CheckBox(self, wx.ID_ANY, u"Check / Uncheck All", wx.DefaultPosition, wx.DefaultSize, style=wx.CHK_3STATE)
+        self.all_checkbox = wx.CheckBox(self, wx.ID_ANY, _("Check / Uncheck All"), wx.DefaultPosition, wx.DefaultSize, style=wx.CHK_3STATE)
 
-        self.il = wx.ImageList(16, 16)
-        self.idx1 = self.il.Add(images.official_16.GetBitmap())
-        self.sm_up = self.il.Add(images.SmallUpArrow.GetBitmap())
-        self.sm_dn = self.il.Add(images.SmallDnArrow.GetBitmap())
+        self.il, [self.idx1, self.sm_up, self.sm_dn] = create_scaled_image_list(
+            self, [images.official_24, images.SmallUpArrow, images.SmallDnArrow], dip_icon_size=16
+        )
 
         self.list  = ListCtrl(self, -1, size=wx.Size(-1, -1), style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_NONE)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLACK'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=False)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
         self.list.EnableCheckBoxes(enable=True)
         itemDataMap = self.PopulateList()
         if itemDataMap != -1:
             self.itemDataMap = itemDataMap
 
-        self.erase_button = wx.Button(self, wx.ID_ANY, u"Erase", wx.DefaultPosition, wx.DefaultSize, 0)
-        self.erase_button.SetToolTip(u"Erase checked partitions")
+        self.erase_button = make_button(self, wx.ID_ANY, _("Erase"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.erase_button.SetToolTip(_("Erase checked partitions"))
         self.erase_button.Enable(False)
 
-        self.dump_partition = wx.Button(self, wx.ID_ANY, u"Dump / Backup", wx.DefaultPosition, wx.DefaultSize, 0)
-        self.dump_partition.SetToolTip(u"Dumps / Backups the checked partitions")
+        self.dump_partition = make_button(self, wx.ID_ANY, _("Dump / Backup"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
+        self.dump_partition.SetToolTip(_("Dumps / Backups the checked partitions"))
         self.dump_partition.Enable(False)
 
 
-        self.close_button = wx.Button(self, wx.ID_ANY, u"Close", wx.DefaultPosition, wx.DefaultSize, 0)
-        self.close_button.SetToolTip(u"Closes this dialog")
+        self.close_button = make_button(self, wx.ID_ANY, _("Close"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.close_button.SetToolTip(_("Closes this dialog"))
 
+        pad = dip(self, 10)
+        btn_pad = dip(self, 8)
         vSizer = wx.BoxSizer(wx.VERTICAL)
-        warning_sizer.Add(self.warning_label, 1, wx.ALL, 10)
+        warning_sizer.Add(self.warning_label, 1, wx.ALL, pad)
         message_sizer = wx.BoxSizer(wx.HORIZONTAL)
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        message_sizer.Add(self.message_label, 0, wx.ALL, 20)
+        message_sizer.Add(self.message_label, 0, wx.ALL, pad)
         message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
         hSizer1 = wx.BoxSizer( wx.HORIZONTAL )
-        hSizer1.Add( (10, 0), 0, wx.EXPAND, 10 )
-        hSizer1.Add(self.all_checkbox, 0, wx.EXPAND, 10)
-        hSizer1.Add( (0, 0), 1, wx.EXPAND, 10 )
-        buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        buttons_sizer.Add(self.erase_button, 0, wx.ALL, 20)
-        buttons_sizer.Add(self.dump_partition, 0, wx.ALL, 20)
-        buttons_sizer.Add(self.close_button, 0, wx.ALL, 20)
-        buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        hSizer1.Add( (pad, 0), 0, wx.EXPAND, pad )
+        hSizer1.Add(self.all_checkbox, 0, wx.EXPAND, pad)
+        hSizer1.Add( (0, 0), 1, wx.EXPAND, pad )
+        buttons_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        buttons_sizer.Add(self.erase_button, 0, wx.ALL, btn_pad)
+        buttons_sizer.Add(self.dump_partition, 0, wx.ALL, btn_pad)
+        buttons_sizer.Add(self.close_button, 0, wx.ALL, btn_pad)
         vSizer.Add(warning_sizer, 0, wx.EXPAND, 5)
         vSizer.Add(staticline, 0, wx.EXPAND, 5)
         vSizer.Add(message_sizer, 0, wx.EXPAND, 5)
-        vSizer.Add(hSizer1, 0, wx.EXPAND, 10)
-        vSizer.Add(self.list , 1, wx.ALL|wx.EXPAND, 10)
-        vSizer.Add(buttons_sizer, 0, wx.EXPAND, 5)
+        vSizer.Add(hSizer1, 0, wx.EXPAND, pad)
+        vSizer.Add(self.list , 1, wx.ALL|wx.EXPAND, pad)
+        vSizer.Add(buttons_sizer, 0, wx.ALIGN_CENTER_HORIZONTAL | wx.ALL, dip(self, 5))
 
         self.SetSizer(vSizer)
-        self.Layout()
-        self.Centre(wx.BOTH)
-
-        # Autosize the dialog
         self.list.PostSizeEventToParent()
-        self.SetSizerAndFit(vSizer)
-        self.SetSize(vSizer.MinSize.Width + 80, vSizer.MinSize.Height + 400)
+        attach_window_geometry(
+            self,
+            "partition_manager",
+            default_dip=(840, 660),
+            min_dip=(480, 380),
+            max_ratio=0.90,
+        )
 
         # Connect Events
         self.erase_button.Bind(wx.EVT_BUTTON, self.OnErase)
@@ -184,14 +195,14 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
         info.Align = 0
         info.Width = -1
         info.SetWidth(-1)
-        info.Text = "Partition"
+        info.Text = _("Partition")
         self.list.InsertColumn(0, info)
 
         res = self.device.get_partitions()
         itemDataMap = {}
         if res != -1:
             self.partitionCount = len(res)
-            self.message_label.Label = f"{self.partitionCount} Partitions"
+            self.message_label.Label = _("%s Partitions") % self.partitionCount
             i = 0
             for i, key in enumerate(res):
                 if key:
@@ -203,7 +214,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
                     # hide image
                     self.list.SetItemColumnImage(i, 0, -1)
             self.partitionCount = i
-            self.message_label.Label = f"{str(i)} Partitions"
+            self.message_label.Label = _("%s Partitions") % str(i)
         self.list.SetColumnWidth(0, -2)
         grow_column(self.list, 0, 20)
 
@@ -329,7 +340,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
         if not self.device:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: You must first select a valid device.")
             return
-        dlg = wx.MessageDialog(None, f"You have selected to ERASE partition: {partition}\nAre you sure want to continue?", f"Erase Partition: {partition}",wx.YES_NO | wx.ICON_EXCLAMATION)
+        dlg = wx.MessageDialog(None, _("You have selected to ERASE partition: %s\nAre you sure want to continue?") % partition, _("Erase Partition: %s") % partition, wx.YES_NO | wx.ICON_EXCLAMATION)
         result = dlg.ShowModal()
         if result != wx.ID_YES:
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User canceled erasing  partition: {partition}.")
@@ -368,7 +379,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
 
         if multiple:
             if not self.downloadFolder:
-                with wx.DirDialog(None, "Choose a directory where all the partition dumps should be saved.", style=wx.DD_DEFAULT_STYLE) as folderDialog:
+                with wx.DirDialog(None, _("Choose a directory where all the partition dumps should be saved."), style=wx.DD_DEFAULT_STYLE) as folderDialog:
                     if folderDialog.ShowModal() == wx.ID_CANCEL:
                         print("User Cancelled dumping partitions (option: folder).")
                         self.abort = True
@@ -377,7 +388,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
                     print(f"Selected Download Directory: {self.downloadFolder}")
             pathname =  os.path.join(self.downloadFolder, f"{partition}.img")
         else:
-            with wx.FileDialog(self, "Dump partition", '', f"{partition}.img", wildcard="IMG files (*.img)|*.img", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+            with wx.FileDialog(self, _("Dump partition"), '', f"{partition}.img", wildcard="IMG files (*.img)|*.img", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print(f"User Cancelled dumping partition: {partition}")
                     return     # the user changed their mind
@@ -390,7 +401,7 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
                 res = self.device.delete(path)
         except IOError:
             traceback.print_exc()
-            wx.LogError(f"Cannot save img file '{pathname}'.")
+            wx.LogError(_("Cannot save img file '%s'.") % pathname)
         self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
 
 
@@ -479,11 +490,11 @@ IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.
 
         # build the menu
         menu = wx.Menu()
-        menu.Append(self.popupErase, "Erase Partition")
-        menu.Append(self.popupDump, "Dump Partition")
-        menu.Append(self.popupCheckAllBoxes, "Check All")
-        menu.Append(self.popupUnCheckAllBoxes, "UnCheck All")
-        menu.Append(self.popupCopyClipboard, "Copy to Clipboard")
+        menu.Append(self.popupErase, _("Erase Partition"))
+        menu.Append(self.popupDump, _("Dump Partition"))
+        menu.Append(self.popupCheckAllBoxes, _("Check All"))
+        menu.Append(self.popupUnCheckAllBoxes, _("UnCheck All"))
+        menu.Append(self.popupCopyClipboard, _("Copy to Clipboard"))
 
         # Popup the menu.  If an item is selected then its handler
         # will be called before PopupMenu returns.

@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: PixelFlasher\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2024-05-13 16:17+0000\n"
-"PO-Revision-Date: 2024-05-13 16:17+0000\n"
+"PO-Revision-Date: 2026-12-05 11:30-0500\n"
 "Last-Translator: Littlenine <Himwdsj@gmail.com>\n"
 "Language-Team: Simplified Chinese\n"
 "Language: zh_CN\n"
@@ -15,10 +15,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-
-##############################################################################
 # Common buttons
-##############################################################################
+# 
 msgid "Yes"
 msgstr "是"
 
@@ -59,17 +57,13 @@ msgstr "&语言"
 msgid "&Help"
 msgstr "&帮助"
 
-##############################################################################
 # Menu
-##############################################################################
+# 
 # -------------------------------------
 # File menu items
 # -------------------------------------
 msgid "Settings"
 msgstr "设置"
-
-msgid "Exit"
-msgstr "退出"
 
 msgid "E&xit\tCtrl-Q"
 msgstr "&退出\tCtrl-Q"
@@ -148,8 +142,8 @@ msgstr "下载"
 
 msgid "Sideload"
 msgstr "侧载"
-# ---
 
+# ---
 msgid "Push file(s) to"
 msgstr "推送文件到"
 
@@ -372,9 +366,8 @@ msgstr "Pixel Beta 16 的完整 OTA 镜像"
 msgid "Factory Images for Pixel Beta 16"
 msgstr "Pixel Beta 16 的工厂镜像"
 
-##############################################################################
 # Helper values
-##############################################################################
+# 
 msgid "Open adb shell to the device"
 msgstr "打开设备的 ADB shell"
 
@@ -407,9 +400,6 @@ msgstr "生成 PI 分析报告"
 
 msgid "Switch to the other slot"
 msgstr "切换到另一个分区槽"
-
-msgid "Manage Magisk modules and settings"
-msgstr "管理 Magisk 模块和设置"
 
 msgid "Manage Magisk Backups"
 msgstr "管理 Magisk 备份"
@@ -454,10 +444,8 @@ msgstr "获取 Android 验证启动镜像信息"
 msgid "Create Downgrade Patch"
 msgstr "创建降级补丁"
 
-##############################################################################
 # Toast messages
-##############################################################################
-
+# 
 msgid "Download Successful"
 msgstr "下载成功"
 
@@ -470,8 +458,12 @@ msgstr "无下载内容"
 msgid "ℹ️ No downloads are in progress."
 msgstr "ℹ️ 当前无下载任务进行中。"
 
-msgid "⚠️ WARNING! SHA256 of the selected file does not match segments in the filename.\nPlease double check to make sure the checksum is good."
-msgstr "⚠️ 警告！所选文件的 SHA256 校验值与文件名中的片段不匹配。\n请再次确认校验值是否正确。"
+msgid ""
+"⚠️ WARNING! SHA256 of the selected file does not match segments in the filename.\n"
+"Please double check to make sure the checksum is good."
+msgstr ""
+"⚠️ 警告！所选文件的 SHA256 校验值与文件名中的片段不匹配。\n"
+"请再次确认校验值是否正确。"
 
 msgid "APK Install"
 msgstr "APK 安装"
@@ -497,8 +489,12 @@ msgstr "vbmeta 警告！"
 msgid "WARNING! Banned Kernel"
 msgstr "警告！内核已被禁止"
 
-msgid "⚠️ Kernel string: %s is known to be banned.\nPlay Integrity would possibly fail."
-msgstr "⚠️ 内核字符串：%s 已知被禁止。\n可能导致 Play Integrity 检测失败。"
+msgid ""
+"⚠️ Kernel string: %s is known to be banned.\n"
+"Play Integrity would possibly fail."
+msgstr ""
+"⚠️ 内核字符串：%s 已知被禁止。\n"
+"可能导致 Play Integrity 检测失败。"
 
 msgid "Scan"
 msgstr "扫描"
@@ -512,30 +508,37 @@ msgstr "✅ 请从发现的 %s 个设备中选择你的设备。"
 msgid "Firmware SHA256"
 msgstr "固件 SHA256"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    Slot a verity / verification does not match slot b verity / verification"
-msgstr "\n    ⚠️ 警告！警告！警告！分区槽 a 的校验与分区槽 b 不一致"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    Slot a verity / verification does not match slot b verity / verification"
+msgstr ""
+"\n"
+"    ⚠️ 警告！警告！警告！分区槽 a 的校验与分区槽 b 不一致"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verity state and device's verity state\n"
-msgstr "\n    ⚠️ 警告！警告！警告！当前选中的 vbmeta 校验状态与设备的校验状态不一致\n"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verity state and device's verity state\n"
+msgstr ""
+"\n"
+"    ⚠️ 警告！警告！警告！当前选中的 vbmeta 校验状态与设备的校验状态不一致\n"
 
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verification state and device's verification state\n"
-msgstr "\n    ⚠️ 警告！警告！警告！当前选中的 vbmeta 验证状态与设备的验证状态不一致\n"
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    There is a mismatch of currently selected vbmeta verification state and device's verification state\n"
+msgstr ""
+"\n"
+"    ⚠️ 警告！警告！警告！当前选中的 vbmeta 验证状态与设备的验证状态不一致\n"
 
 msgid "                                     This has a device wipe implications, please double check.\n"
 msgstr "                                     这可能会导致设备被清除，请务必确认。\n"
 
-##############################################################################
 # Message dialogs
-##############################################################################
-
+# 
 msgid "Error"
 msgstr "错误"
 
 msgid "Warning"
 msgstr "警告"
-
-msgid "Information"
-msgstr "信息"
 
 msgid "Success"
 msgstr "成功"
@@ -546,9 +549,6 @@ msgstr "点击“确定”以接受并继续。\n"
 msgid "or Hit CANCEL to abort."
 msgstr "或点击“取消”以中止操作。"
 
-msgid "Select Language"
-msgstr "选择语言"
-
 msgid "Language changed to %s. A restart is required for translations to apply."
 msgstr "语言已更改为 %s。需重启应用以应用翻译。"
 
@@ -557,12 +557,6 @@ msgstr "语言已更改"
 
 msgid "Updates are available"
 msgstr "有可用更新"
-
-msgid "ℹ️ There are updates available for PixelFlasher.\n"
-msgstr "ℹ️ PixelFlasher 有可用更新。\n"
-
-msgid "Click OK to download and install the updates.\n"
-msgstr "点击“确定”下载并安装更新。\n"
 
 msgid "Select binary xml file to decode"
 msgstr "选择要解码的二进制 XML 文件"
@@ -579,8 +573,12 @@ msgstr "  浏览  "
 msgid "Save File"
 msgstr "保存文件"
 
-msgid "ℹ️ There are updates available for your device.\nCheck Google Images menu.\n"
-msgstr "ℹ️ 您的设备有可用更新。\n请查看 Google 镜像菜单。\n"
+msgid ""
+"ℹ️ There are updates available for your device.\n"
+"Check Google Images menu."
+msgstr ""
+"ℹ️ 您的设备有可用更新。\n"
+"请查看 Google 镜像菜单。"
 
 msgid "Select one or multiple APK file(s) to install"
 msgstr "选择一个或多个 APK 文件进行安装"
@@ -612,10 +610,8 @@ msgstr "添加 / 编辑 / 删除自定义菜单项"
 msgid "Select Boot Image"
 msgstr "选择启动镜像"
 
-##############################################################################
 # Main UI
-##############################################################################
-
+# 
 msgid "Downloads Progress"
 msgstr "下载进度"
 
@@ -662,12 +658,12 @@ msgid ""
 "Remove Magisk Modules\n"
 "This button issues the following command:\n"
 "    adb wait-for-device shell magisk --remove-modules\n"
-"This helps for cases where device bootloops due to incompatible magisk modules(YMMV).\n"
+"This helps for cases where device bootloops due to incompatible magisk modules(YMMV)."
 msgstr ""
 "移除 Magisk 模块\n"
 "此按钮将执行以下命令：\n"
 "    adb wait-for-device shell magisk --remove-modules\n"
-"适用于因不兼容的 Magisk 模块导致设备陷入开机循环的情况（效果因人而异）。\n"
+"适用于因不兼容的 Magisk 模块导致设备陷入开机循环的情况（效果因人而异）。"
 
 msgid "Lock"
 msgstr "锁定"
@@ -675,8 +671,12 @@ msgstr "锁定"
 msgid "UnLock"
 msgstr "解锁"
 
-msgid "UnLock Bootloader\nCaution will wipe data\n"
-msgstr "解锁引导加载程序\n警告：这将清除数据\n"
+msgid ""
+"UnLock Bootloader\n"
+"Caution will wipe data"
+msgstr ""
+"解锁引导加载程序\n"
+"警告：这将清除数据"
 
 msgid "UnLock Bootloader"
 msgstr "解锁引导加载程序"
@@ -702,14 +702,26 @@ msgstr "绕过低目标 SDK 限制"
 msgid "ADB Connected Devices"
 msgstr "ADB 已连接设备"
 
-msgid "ADB Connected Devices\nCurrent Active Slot: [A]"
-msgstr "ADB 已连接设备\n当前活动分区槽：[A]"
+msgid ""
+"ADB Connected Devices\n"
+"Current Active Slot: [A]"
+msgstr ""
+"ADB 已连接设备\n"
+"当前活动分区槽：[A]"
 
-msgid "ADB Connected Devices\nCurrent Active Slot: [B]"
-msgstr "ADB 已连接设备\n当前活动分区槽：[B]"
+msgid ""
+"ADB Connected Devices\n"
+"Current Active Slot: [B]"
+msgstr ""
+"ADB 已连接设备\n"
+"当前活动分区槽：[B]"
 
-msgid "Android Platform Tools\nVersion %s"
-msgstr "Android 平台工具\n版本 %s"
+msgid ""
+"Android Platform Tools\n"
+"Version %s"
+msgstr ""
+"Android 平台工具\n"
+"版本 %s"
 
 msgid "Android Platform Tools"
 msgstr "Android 平台工具"
@@ -717,122 +729,186 @@ msgstr "Android 平台工具"
 msgid "vbmeta issue."
 msgstr "vbmeta 问题。"
 
-msgid "Warning!\n%s\n"
-msgstr "警告！\n%s\n"
+msgid ""
+"Warning!\n"
+"%s"
+msgstr ""
+"警告！\n"
+"%s"
 
 msgid "❌ ERROR: You must first select a boot image"
 msgstr "❌ 错误：您必须先选择一个启动镜像"
 
-msgid "❌ ERROR: Downgrade patch file not found\nYou must first create a downgrade patch to enable this option.\n"
-msgstr "❌ 错误：未找到降级补丁文件\n您必须先创建一个降级补丁以启用此选项。\n"
+msgid ""
+"❌ ERROR: Downgrade patch file not found\n"
+"You must first create a downgrade patch to enable this option."
+msgstr ""
+"❌ 错误：未找到降级补丁文件\n"
+"您必须先创建一个降级补丁以启用此选项。"
 
-msgid "❌ ERROR: Wipe All Data is selected\nYou must first select another mode to enable this option.\n"
-msgstr "❌ 错误：当前选择了“清除所有数据”\n您必须先选择其他模式才能启用此选项。\n"
+msgid ""
+"❌ ERROR: Wipe All Data is selected\n"
+"You must first select another mode to enable this option."
+msgstr ""
+"❌ 错误：当前选择了“清除所有数据”\n"
+"您必须先选择其他模式才能启用此选项。"
 
 msgid "No Wipe Downgrade"
 msgstr "无清除降级"
 
-msgid "                 WARNING!!! WARNING!!! WARNING!!!\n\n\n"
-msgstr "                 警告！！！警告！！！警告！！！\n\n\n"
+msgid ""
+"                 WARNING!!! WARNING!!! WARNING!!!\n"
+"\n"
+msgstr ""
+"                 警告！！！警告！！！警告！！！\n"
+"\n"
 
-msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n\n"
-msgstr "这是一个实验性功能，不保证可以正常工作\n\n"
+msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n"
+msgstr "这是一个实验性功能，不保证可以正常工作\n"
 
-msgid "Do NOT enable this option if you are not downgrading!!!\n\n"
-msgstr "如果您不是在进行降级操作，请不要启用此选项！！！\n\n"
+msgid "Do NOT enable this option if you are not downgrading!!!\n"
+msgstr "如果您不是在进行降级操作，请不要启用此选项！！！\n"
 
-msgid "Proceed only if you know what you're doing.\n\n\n"
-msgstr "仅在您清楚自己正在做什么时继续。\n\n\n"
+msgid ""
+"Proceed only if you know what you're doing.\n"
+"\n"
+msgstr ""
+"仅在您清楚自己正在做什么时继续。\n"
+"\n"
 
-msgid "Do you want to continue to select the No Wipe Downgrade option?\n\n"
-msgstr "是否继续选择无清除降级选项？\n\n"
+msgid "Do you want to continue to select the No Wipe Downgrade option?\n"
+msgstr "是否继续选择无清除降级选项？\n"
 
-msgid "       Press OK to continue or CANCEL to abort.\n\n"
-msgstr "       按“确定”继续或“取消”中止。\n\n"
+msgid "       Press OK to continue or CANCEL to abort.\n"
+msgstr "       按“确定”继续或“取消”中止。\n"
 
 msgid "CANCEL"
 msgstr "取消"
 
-msgid "         WARNING!!! WARNING!!! WARNING!!!\n\n\n"
-msgstr "         警告！！！警告！！！警告！！！\n\n\n"
+msgid ""
+"         WARNING!!! WARNING!!! WARNING!!!\n"
+"\n"
+msgstr ""
+"         警告！！！警告！！！警告！！！\n"
+"\n"
 
-msgid "NEVER, EVER LOCK THE BOOTLOADER WITHOUT REVERTING\n\n"
-msgstr "切勿在未恢复官方固件的情况下锁定引导加载程序\n\n"
+msgid "NEVER, EVER LOCK THE BOOTLOADER WITHOUT REVERTING\n"
+msgstr "切勿在未恢复官方固件的情况下锁定引导加载程序\n"
 
-msgid "TO STOCK FIRMWARE OR YOUR PHONE WILL BE BRICKED!!!\n\n\n"
-msgstr "至原厂固件，否则您的设备将变砖！！！\n\n\n"
+msgid ""
+"TO STOCK FIRMWARE OR YOUR PHONE WILL BE BRICKED!!!\n"
+"\n"
+msgstr ""
+"至原厂固件，否则您的设备将变砖！！！\n"
+"\n"
 
-msgid "       THIS WILL WIPE YOUR DEVICE DATA!!!\n\n\n"
-msgstr "       此操作将清除您的设备数据！！！\n\n\n"
+msgid ""
+"       THIS WILL WIPE YOUR DEVICE DATA!!!\n"
+"\n"
+msgstr ""
+"       此操作将清除您的设备数据！！！\n"
+"\n"
 
-msgid "Do you want to continue to Lock the device bootloader?\n\n"
-msgstr "是否继续锁定设备引导加载程序？\n\n"
+msgid "Do you want to continue to Lock the device bootloader?\n"
+msgstr "是否继续锁定设备引导加载程序？\n"
 
-msgid "WARNING!!! THIS WILL ERASE ALL USER DATA FROM THE DEVICE\n\n\n"
-msgstr "警告！！！此操作将清除设备上的所有用户数据\n\n\n"
+msgid ""
+"WARNING!!! THIS WILL ERASE ALL USER DATA FROM THE DEVICE\n"
+"\n"
+msgstr ""
+"警告！！！此操作将清除设备上的所有用户数据\n"
+"\n"
 
-msgid "Make sure you first read either of the guides linked in the help menu.\n\n"
-msgstr "请确保您已阅读帮助菜单中链接的指南之一。\n\n"
+msgid "Make sure you first read either of the guides linked in the help menu.\n"
+msgstr "请确保您已阅读帮助菜单中链接的指南之一。\n"
 
-msgid "Failing to follow the proper steps could potentially brick your phone.\n\n"
-msgstr "未按正确步骤操作可能导致设备变砖。\n\n"
+msgid "Failing to follow the proper steps could potentially brick your phone.\n"
+msgstr "未按正确步骤操作可能导致设备变砖。\n"
 
-msgid "\nNote: Pressing OK button will invoke a script that will utilize\n\n"
-msgstr "\n注意：点击“确定”将调用一个脚本，它将使用\n\n"
+msgid ""
+"\n"
+"Note: Pressing OK button will invoke a script that will utilize\n"
+msgstr ""
+"\n"
+"注意：点击“确定”将调用一个脚本，它将使用\n"
 
-msgid "fastboot commands, if your PC fastboot drivers are not properly setup,\n\n"
-msgstr "fastboot 命令，如果您的电脑未正确安装 fastboot 驱动，\n\n"
+msgid "fastboot commands, if your PC fastboot drivers are not properly setup,\n"
+msgstr "fastboot 命令，如果您的电脑未正确安装 fastboot 驱动，\n"
 
-msgid "fastboot will wait forever, and PixelFlasher will appear hung.\n\n"
-msgstr "fastboot 将一直等待，PixelFlasher 将看起来像是卡住了。\n\n"
+msgid "fastboot will wait forever, and PixelFlasher will appear hung.\n"
+msgstr "fastboot 将一直等待，PixelFlasher 将看起来像是卡住了。\n"
 
-msgid "In such cases, killing the fastboot process will resume to normalcy.\n\n\n"
-msgstr "在此情况下，终止 fastboot 进程即可恢复正常。\n\n\n"
+msgid ""
+"In such cases, killing the fastboot process will resume to normalcy.\n"
+"\n"
+msgstr ""
+"在此情况下，终止 fastboot 进程即可恢复正常。\n"
+"\n"
 
-msgid "      Do you want to continue to Lock the device bootloader?\n\n"
-msgstr "      是否继续锁定设备引导加载程序？\n\n"
+msgid "      Do you want to continue to Lock the device bootloader?\n"
+msgstr "      是否继续锁定设备引导加载程序？\n"
 
-msgid "              Press OK to continue or CANCEL to abort.\n\n"
-msgstr "              按“确定”继续或“取消”中止。\n\n"
+msgid "              Press OK to continue or CANCEL to abort.\n"
+msgstr "              按“确定”继续或“取消”中止。\n"
 
-msgid "      Do you want to continue to Unlock the device bootloader?\n\n"
-msgstr "      是否继续解锁设备引导加载程序？\n\n"
+msgid "      Do you want to continue to Unlock the device bootloader?\n"
+msgstr "      是否继续解锁设备引导加载程序？\n"
 
-msgid "WARNING!!! This is an experimental feature to attempt disabling magisk modules.\n\n\n"
-msgstr "警告！！！这是一个用于尝试禁用 Magisk 模块的实验性功能。\n\n\n"
+msgid ""
+"WARNING!!! This is an experimental feature to attempt disabling magisk modules.\n"
+"\n"
+msgstr ""
+"警告！！！这是一个用于尝试禁用 Magisk 模块的实验性功能。\n"
+"\n"
 
-msgid "You would only need to do this if your device is bootlooping due to\n\n"
-msgstr "仅当您的设备因以下原因陷入开机循环时，您才需要执行此操作：\n\n"
+msgid "You would only need to do this if your device is bootlooping due to\n"
+msgstr "仅当您的设备因以下原因陷入开机循环时，您才需要执行此操作：\n"
 
-msgid "incompatible magisk modules, this is not guaranteed to work in all cases (YMMV).\n\n"
-msgstr "不兼容的 Magisk 模块，无法保证在所有情况下都有效（效果因人而异）。\n\n"
+msgid "incompatible magisk modules, this is not guaranteed to work in all cases (YMMV).\n"
+msgstr "不兼容的 Magisk 模块，无法保证在所有情况下都有效（效果因人而异）。\n"
 
-msgid "\nNote: Pressing OK button will invoke a script that will wait forever to detect the device.\n\n"
-msgstr "\n注意：点击“确定”将运行一个脚本，该脚本会无限等待以检测设备。\n\n"
+msgid ""
+"\n"
+"Note: Pressing OK button will invoke a script that will wait forever to detect the device.\n"
+msgstr ""
+"\n"
+"注意：点击“确定”将运行一个脚本，该脚本会无限等待以检测设备。\n"
 
-msgid "If your device is not detected PixelFlasher will appear hung.\n\n"
-msgstr "如果未检测到设备，PixelFlasher 将看起来像是卡住了。\n\n"
+msgid "If your device is not detected PixelFlasher will appear hung.\n"
+msgstr "如果未检测到设备，PixelFlasher 将看起来像是卡住了。\n"
 
-msgid "In such cases, killing the adb process will resume to normalcy.\n\n\n"
-msgstr "在此情况下，终止 adb 进程即可恢复正常。\n\n\n"
+msgid ""
+"In such cases, killing the adb process will resume to normalcy.\n"
+"\n"
+msgstr ""
+"在此情况下，终止 adb 进程即可恢复正常。\n"
+"\n"
 
-msgid "                        Press OK to continue or CANCEL to abort.\n\n"
-msgstr "                        按“确定”继续或“取消”中止。\n\n"
+msgid "                        Press OK to continue or CANCEL to abort.\n"
+msgstr "                        按“确定”继续或“取消”中止。\n"
 
 msgid "Clear /data/adb/ contents"
 msgstr "清除 /data/adb/ 内容"
 
-msgid "WARNING!!! This will the clear contents of /data/adb\n\n\n"
-msgstr "警告！！！这将清除 /data/adb 的所有内容\n\n\n"
+msgid ""
+"WARNING!!! This will the clear contents of /data/adb\n"
+"\n"
+msgstr ""
+"警告！！！这将清除 /data/adb 的所有内容\n"
+"\n"
 
-msgid "Do you want to continue to clear /data/adb/ contents?\n\n"
-msgstr "是否继续清除 /data/adb/ 内容？\n\n"
+msgid "Do you want to continue to clear /data/adb/ contents?\n"
+msgstr "是否继续清除 /data/adb/ 内容？\n"
 
-msgid "      Press OK to continue or CANCEL to abort.\n\n"
-msgstr "      按“确定”继续或“取消”中止。\n\n"
+msgid "      Press OK to continue or CANCEL to abort.\n"
+msgstr "      按“确定”继续或“取消”中止。\n"
 
-msgid "This will invoke the command adb kill-server.\nAre you sure want to continue?\n"
-msgstr "这将执行命令 adb kill-server。\n您确定要继续吗？\n"
+msgid ""
+"This will invoke the command adb kill-server.\n"
+"Are you sure want to continue?"
+msgstr ""
+"这将执行命令 adb kill-server。\n"
+"您确定要继续吗？"
 
 msgid "ADB Kill Server"
 msgstr "ADB 杀掉服务"
@@ -840,17 +916,29 @@ msgstr "ADB 杀掉服务"
 msgid "Download Latest Android Platform-Tools"
 msgstr "下载最新 Android 平台工具"
 
-msgid "Select Android Platform-Tools Folder\nWhere adb and fastboot are located.\n"
-msgstr "选择 Android 平台工具文件夹\n（adb 和 fastboot 所在位置）\n"
+msgid ""
+"Select Android Platform-Tools Folder\n"
+"Where adb and fastboot are located."
+msgstr ""
+"选择 Android 平台工具文件夹\n"
+"（adb 和 fastboot 所在位置）"
 
-msgid "Double click this label to issue the command:\nadb kill-server"
-msgstr "双击此标签以执行命令：\nadb kill-server"
+msgid ""
+"Double click this label to issue the command:\n"
+"adb kill-server"
+msgstr ""
+"双击此标签以执行命令：\n"
+"adb kill-server"
 
 msgid "Open wireless manager dialog."
 msgstr "打开无线管理器对话框。"
 
-msgid "[root status] [device mode] [device id] [device model] [device firmware]\n\n"
-msgstr "[Root 状态] [设备模式] [设备 ID] [设备型号] [设备固件版本]\n\n"
+msgid ""
+"[root status] [device mode] [device id] [device model] [device firmware]\n"
+"\n"
+msgstr ""
+"[Root 状态] [设备模式] [设备 ID] [设备型号] [设备固件版本]\n"
+"\n"
 
 msgid "✓ Rooted with Magisk.\n"
 msgstr "✓ 已通过 Magisk 获取 Root。\n"
@@ -858,8 +946,12 @@ msgstr "✓ 已通过 Magisk 获取 Root。\n"
 msgid "✗ Probably Not Root (Magisk Tools not found).\n"
 msgstr "✗ 可能未 Root（未找到 Magisk 工具）。\n"
 
-msgid "?  Unable to determine the root status.\n\n"
-msgstr "?  无法确定是否已 Root。\n\n"
+msgid ""
+"?  Unable to determine the root status.\n"
+"\n"
+msgstr ""
+"?  无法确定是否已 Root。\n"
+"\n"
 
 msgid "(adb) device is in adb mode\n"
 msgstr "（adb）设备处于 ADB 模式\n"
@@ -872,9 +964,6 @@ msgstr "（sid）设备处于 Sideload 模式\n"
 
 msgid "(rec) device is in recovery mode\n"
 msgstr "（rec）设备处于恢复模式\n"
-
-msgid "Scan for Devices\nPlease manually select the device after the scan is completed."
-msgstr "扫描设备\n扫描完成后请手动选择设备。"
 
 msgid "Device Image"
 msgstr "设备镜像"
@@ -894,8 +983,12 @@ msgstr "处理固件文件并提取 boot.img"
 msgid "Apply Custom ROM"
 msgstr "应用自定义 ROM"
 
-msgid "Caution: Make sure you read the selected ROM documentation.\nThis might not work for your ROM"
-msgstr "注意：请务必阅读所选 ROM 的说明文档。\n这可能与你的 ROM 不兼容。"
+msgid ""
+"Caution: Make sure you read the selected ROM documentation.\n"
+"This might not work for your ROM"
+msgstr ""
+"注意：请务必阅读所选 ROM 的说明文档。\n"
+"这可能与你的 ROM 不兼容。"
 
 msgid "Select Custom ROM"
 msgstr "选择自定义 ROM"
@@ -909,7 +1002,9 @@ msgstr "选择 boot/init_boot"
 msgid "Show All boot/init_boot"
 msgstr "显示所有 boot/init_boot"
 
-msgid "Show all boot/init_boot even if it is\nnot part of the selected firmware or ROM"
+msgid ""
+"Show all boot/init_boot even if it is\n"
+"not part of the selected firmware or ROM"
 msgstr "显示所有 boot/init_boot，即使它们不是所选固件或 ROM 的一部分"
 
 msgid "Source SHA1  "
@@ -969,9 +1064,6 @@ msgstr "使用 APatch 修补"
 msgid "Patch with APatch Alternate"
 msgstr "使用 APatch 备用方式修补"
 
-msgid "Patch custom boot/init_boot"
-msgstr "修补自定义 boot/init_boot"
-
 msgid "Delete"
 msgstr "删除"
 
@@ -1021,12 +1113,12 @@ msgid ""
 "Dry Run, no flashing will be done.\n"
 "The phone will reboot to fastboot and then\n"
 "back to normal.\n"
-"This is for testing.\n"
+"This is for testing."
 msgstr ""
 "模拟运行，不会进行刷写操作。\n"
 "手机将重启进入 fastboot 模式，然后再\n"
 "恢复正常模式。\n"
-"该操作用于测试。\n"
+"该操作用于测试。"
 
 msgid "Full OTA"
 msgstr "完整 OTA"
@@ -1040,11 +1132,11 @@ msgstr "自定义刷写"
 msgid ""
 "Custom Flash, Advanced option to flash a single file.\n"
 "This will not flash the factory image.\n"
-"It will flash the single selected file.\n"
+"It will flash the single selected file."
 msgstr ""
 "自定义刷写，高级选项用于刷写单个文件。\n"
 "这不会刷写出厂镜像，\n"
-"而是刷写所选择的单个文件。\n"
+"而是刷写所选择的单个文件。"
 
 msgid "Live Boot to selected boot / init_boot"
 msgstr "实时启动到所选 boot/init_boot"
@@ -1064,8 +1156,12 @@ msgstr "刷写选项"
 msgid "Flash to inactive slot"
 msgstr "刷写到未激活分区槽"
 
-msgid "This option when checked will flash to the alternate slot (inactive).\nKeeping the current slot intact.\n"
-msgstr "启用此选项将刷写到备用（未激活）分区槽，\n当前分区槽将保持不变。\n"
+msgid ""
+"This option when checked will flash to the alternate slot (inactive).\n"
+"Keeping the current slot intact."
+msgstr ""
+"启用此选项将刷写到备用（未激活）分区槽，\n"
+"当前分区槽将保持不变。"
 
 msgid "Flash to both slots"
 msgstr "刷写到两个分区槽"
@@ -1107,26 +1203,40 @@ msgid ""
 "This option when enabled will not flash patched boot\n"
 "Instead it will flash unpatched boot.img, but boot to Live Patched boot\n"
 "Handy to test if Magisk will cause a bootloop.\n"
+"\n"
 "Please be aware that this temporary root will not survive a subsequent reboot.\n"
-"If you want to make this permanent, just Flash Boot the patched boot image.\n"
+"If you want to make this permanent, just Flash Boot the patched boot image."
 msgstr ""
 "启用此选项时不会刷写已修补的 boot.img，\n"
 "而是刷写未修补的 boot.img，但启动到临时修补的 boot。\n"
 "适用于测试 Magisk 是否会导致开机循环。\n"
+"\n"
 "请注意，这种临时 Root 在重启后将失效。\n"
-"若需永久生效，请刷写已修补的 boot 镜像。\n"
+"若需永久生效，请刷写已修补的 boot 镜像。"
 
 msgid "No reboot"
 msgstr "不重启"
 
-msgid "Do not reboot after flashing\nThis is useful if you want to perform other actions before reboot.\n"
-msgstr "刷写后不重启\n适用于你想在重启前执行其他操作的情况。\n"
+msgid ""
+"Do not reboot after flashing\n"
+"This is useful if you want to perform other actions before reboot."
+msgstr ""
+"刷写后不重启\n"
+"适用于你想在重启前执行其他操作的情况。"
 
-msgid "This will invoke data wipe operation at the end of custom flashing.\nOne use case would be when disabling verification for the first time.\n"
-msgstr "此操作将在自定义刷写完成后执行数据清除。\n适用于首次禁用验证时的场景。\n"
+msgid ""
+"This will invoke data wipe operation at the end of custom flashing.\n"
+"One use case would be when disabling verification for the first time."
+msgstr ""
+"此操作将在自定义刷写完成后执行数据清除。\n"
+"适用于首次禁用验证时的场景。"
 
-msgid "WARNING!!! This is a highly experimental feature.\nThis will attempt to downgrade the device without needing a data wipe.\n\n"
-msgstr "警告！！！这是一个高度实验性的功能。\n此操作将尝试在不清除数据的情况下降级设备。\n\n"
+msgid ""
+"WARNING!!! This is a highly experimental feature.\n"
+"This will attempt to downgrade the device without needing a data wipe.\n"
+msgstr ""
+"警告！！！这是一个高度实验性的功能。\n"
+"此操作将尝试在不清除数据的情况下降级设备。\n"
 
 msgid "Flash Device"
 msgstr "刷写设备"
@@ -1148,11 +1258,13 @@ msgstr "请耐心等待……"
 
 msgid ""
 "Create encrypted and optionally sanitized support.zip file\n"
-"When sanitized all sensitive data is redacted.\n\n"
+"When sanitized all sensitive data is redacted.\n"
+"\n"
 "This file is absolutely required when asking for help."
 msgstr ""
 "创建加密并可选清除敏感信息的 support.zip 文件。\n"
-"若启用清除功能，所有敏感数据将被隐藏。\n\n"
+"若启用清除功能，所有敏感数据将被隐藏。\n"
+"\n"
 "此文件在请求帮助时是必需的。"
 
 msgid "Debug"
@@ -1212,17 +1324,17 @@ msgstr "- 设备状态及其他相关详情。\n"
 msgid "- Magisk (if available):\n"
 msgstr "- Magisk（如有）：\n"
 
-msgid "	- modules list.\n"
-msgstr "	- 模块列表。\n"
+msgid "\t- modules list.\n"
+msgstr "\t- 模块列表。\n"
 
-msgid "	- denylist.\n"
-msgstr "	- 拒绝列表。\n"
+msgid "\t- denylist.\n"
+msgstr "\t- 拒绝列表。\n"
 
 msgid "- TrickyStore (if available):\n"
 msgstr "- TrickyStore（如有）：\n"
 
-msgid "	- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
-msgstr "	- `/data/adb/tricky_store/keybox.xml`（不包含内容，仅表示证书是否被吊销）\n"
+msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/tricky_store/keybox.xml`（不包含内容，仅表示证书是否被吊销）\n"
 
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork（如有）：\n"
@@ -1263,39 +1375,10 @@ msgstr "如果你想在线发布，请确保先从报告中删除所有敏感信
 msgid "**Are you sure you want to continue?**<br/>\n"
 msgstr "**你确定要继续吗？**<br/>\n"
 
-##############################################################################
 # Advanced Settings
-##############################################################################
-
+# 
 msgid "Advanced Configuration Settings"
 msgstr "高级配置设置"
-
-msgid "WARNING!\n"
-msgstr "警告！\n"
-
-msgid "This is advanced configuration.\n"
-msgstr "这是高级配置。\n"
-
-msgid "Unless you know what you are doing,\n"
-msgstr "除非你知道自己在做什么，\n"
-
-msgid "you should not be enabling it.\n"
-msgstr "否则不应启用此选项。\n"
-
-msgid "YOU AND YOU ALONE ARE RESPONSIBLE FOR ANYTHING THAT HAPPENS TO YOUR DEVICE.\n"
-msgstr "设备出现任何问题，责任完全由你本人承担。\n"
-
-msgid "THIS TOOL IS CODED WITH THE EXPRESS ASSUMPTION THAT YOU ARE FAMILIAR WITH\n"
-msgstr "本工具假设你熟悉\n"
-
-msgid "ADB, MAGISK, ANDROID, AND ROOT.\n"
-msgstr "ADB、Magisk、Android 及 Root 权限。\n"
-
-msgid "IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.\n"
-msgstr "你有责任确保自己知道在做什么。\n"
-
-msgid "Enable Advanced Options"
-msgstr "启用高级选项"
 
 msgid "Expert mode"
 msgstr "专家模式"
@@ -1303,23 +1386,25 @@ msgstr "专家模式"
 msgid "Magisk Package Name"
 msgstr "Magisk 包名"
 
-msgid "If you have hidden Magisk,\nset this to the hidden package name."
-msgstr "如果你隐藏了 Magisk，\n请设置为隐藏的包名。"
-
-msgid "Resets package name to default: %s"
-msgstr "重置包名为默认：%s"
-
 msgid "Linux File Explorer:"
 msgstr "Linux 文件浏览器："
 
-msgid "Set full path to File Explorer.\nDefault: Nautilus"
-msgstr "设置文件浏览器的完整路径。\n默认：Nautilus"
+msgid ""
+"Set full path to File Explorer.\n"
+"Default: Nautilus"
+msgstr ""
+"设置文件浏览器的完整路径。\n"
+"默认：Nautilus"
 
 msgid "Linux Shell:"
 msgstr "Linux 终端："
 
-msgid "Set full path to Linux Shell.\nDefault: gnome-terminal"
-msgstr "设置 Linux 终端的完整路径。\n默认：gnome-terminal"
+msgid ""
+"Set full path to Linux Shell.\n"
+"Default: gnome-terminal"
+msgstr ""
+"设置 Linux 终端的完整路径。\n"
+"默认：gnome-terminal"
 
 msgid "Offer Patch Methods"
 msgstr "提供补丁方式"
@@ -1354,8 +1439,12 @@ msgstr "启用此项可牺牲速度以节省内存。"
 msgid "Extra img extraction"
 msgstr "额外镜像提取"
 
-msgid "When checked and available in payload.bin\nAlso extract vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
-msgstr "勾选后（payload.bin 中存在时），\n还会提取 vendor_boot.img、vendor_kernel_boot.img、dtbo.img、super_empty.img。"
+msgid ""
+"When checked and available in payload.bin\n"
+"Also extract vendor_boot.img, vendor_kernel_boot.img, dtbo.img, super_empty.img"
+msgstr ""
+"勾选后（payload.bin 中存在时），\n"
+"还会提取 vendor_boot.img、vendor_kernel_boot.img、dtbo.img、super_empty.img。"
 
 msgid "Show notifications"
 msgstr "显示通知"
@@ -1366,8 +1455,12 @@ msgstr "勾选后 PixelFlasher 会显示系统吐司通知。"
 msgid "Always create boot.tar"
 msgstr "始终创建 boot.tar"
 
-msgid "When checked, PixelFlasher always creates boot.tar of the patched boot file.\nIf unchecked, only for Samsung firmware boot.tar will be created."
-msgstr "勾选后，PixelFlasher 始终为补丁后的 boot 文件创建 boot.tar。\n未勾选时仅三星固件会创建 boot.tar。"
+msgid ""
+"When checked, PixelFlasher always creates boot.tar of the patched boot file.\n"
+"If unchecked, only for Samsung firmware boot.tar will be created."
+msgstr ""
+"勾选后，PixelFlasher 始终为补丁后的 boot 文件创建 boot.tar。\n"
+"未勾选时仅三星固件会创建 boot.tar。"
 
 msgid "Check for updates"
 msgstr "检查更新"
@@ -1378,8 +1471,12 @@ msgstr "启动时检查可用更新"
 msgid "Check for Minimum Disk (5Gb)"
 msgstr "检查最小磁盘空间（5GB）"
 
-msgid "Enforces minimum disk space of 5 Gb to allow flashing.\nThis avoids storage related issues."
-msgstr "强制要求至少 5GB 可用空间才能刷机。\n避免存储相关问题。"
+msgid ""
+"Enforces minimum disk space of 5 Gb to allow flashing.\n"
+"This avoids storage related issues."
+msgstr ""
+"强制要求至少 5GB 可用空间才能刷机。\n"
+"避免存储相关问题。"
 
 msgid "Check for bootloader unlocked"
 msgstr "检查是否解锁 Bootloader"
@@ -1396,8 +1493,12 @@ msgstr "检查镜像文件名是否包含 sha256 字段以判定是否为 Pixel 
 msgid "Keep temporary support files"
 msgstr "保留临时支持文件"
 
-msgid "It keeps the temporary support files.\nUseful for inspecting what data is included in support.zip."
-msgstr "保留临时支持文件。\n方便检查 support.zip 中包含哪些数据。"
+msgid ""
+"It keeps the temporary support files.\n"
+"Useful for inspecting what data is included in support.zip."
+msgstr ""
+"保留临时支持文件。\n"
+"方便检查 support.zip 中包含哪些数据。"
 
 msgid "Check Magisk modules for updates"
 msgstr "检查 Magisk 模块更新"
@@ -1461,8 +1562,12 @@ msgstr "示例：5.15.131-android14"
 msgid "Use Custom Fontface"
 msgstr "使用自定义字体"
 
-msgid "Use custom font for monospace fonts\nMight require PixelFlasher restart to properly apply to the Console window."
-msgstr "为等宽字体使用自定义字体\n可能需要重启 PixelFlasher 以正确应用到控制台窗口。"
+msgid ""
+"Use custom font for monospace fonts\n"
+"Might require PixelFlasher restart to properly apply to the Console window."
+msgstr ""
+"为等宽字体使用自定义字体\n"
+"可能需要重启 PixelFlasher 以正确应用到控制台窗口。"
 
 msgid "Sample "
 msgstr "示例 "
@@ -1488,8 +1593,12 @@ msgstr "参数 / 选项（示例：--video-bit-rate 2M --max-fps=30 --max-size 1
 msgid "Scrcpy settings"
 msgstr "Scrcpy 设置"
 
-msgid "Module update URL has issues, inform the module author: %s\nDo you want to skip checking updates for this module?"
-msgstr "模块更新 URL 出现问题，请通知模块作者：%s\n你想跳过该模块的更新检查吗？"
+msgid ""
+"Module update URL has issues, inform the module author: %s\n"
+"Do you want to skip checking updates for this module?"
+msgstr ""
+"模块更新 URL 出现问题，请通知模块作者：%s\n"
+"你想跳过该模块的更新检查吗？"
 
 msgid "You have an old or problematic Android platform Tools version %s \n"
 msgstr "你的 Android Platform Tools 版本 %s 已过时或存在问题\n"
@@ -1518,8 +1627,12 @@ msgstr "自定义 ROM：            %s\n"
 msgid "Custom Rom File:        %s\n"
 msgstr "自定义 ROM 文件：        %s\n"
 
-msgid "\nBoot image:             %s / %s \n"
-msgstr "\n启动镜像：              %s / %s \n"
+msgid ""
+"\n"
+"Boot image:             %s / %s \n"
+msgstr ""
+"\n"
+"启动镜像：              %s / %s \n"
 
 msgid "                        From: %s\n"
 msgstr "                        来源：%s\n"
@@ -1530,8 +1643,12 @@ msgstr "                        使用 %s 按 %s 方法补丁：        %s\n"
 msgid "                        Patched with %s on %s\n"
 msgstr "                        使用 %s 按 %s 补丁\n"
 
-msgid "\nFlash Mode:             %s\n"
-msgstr "\n刷写模式：              %s\n"
+msgid ""
+"\n"
+"Flash Mode:             %s\n"
+msgstr ""
+"\n"
+"刷写模式：              %s\n"
 
 msgid "SHA256 of %s%s matches the segment in the filename."
 msgstr "%s%s 的 SHA256 与文件名中的段匹配。"
@@ -1539,8 +1656,12 @@ msgstr "%s%s 的 SHA256 与文件名中的段匹配。"
 msgid "⚠️ Firmware SHA256 Mismatch"
 msgstr "⚠️ 固件 SHA256 不匹配"
 
-msgid "WARNING! SHA256 of %s%s does not match segments in the filename.\nPlease double check to make sure the checksum is good."
-msgstr "警告！%s%s 的 SHA256 与文件名中的段不匹配。\n请仔细核对以确保校验和正确。"
+msgid ""
+"WARNING! SHA256 of %s%s does not match segments in the filename.\n"
+"Please double check to make sure the checksum is good."
+msgstr ""
+"警告！%s%s 的 SHA256 与文件名中的段不匹配。\n"
+"请仔细核对以确保校验和正确。"
 
 msgid "Process action"
 msgstr "处理操作"
@@ -1551,11 +1672,21 @@ msgstr "❌ 无法提取 %s"
 msgid "Possibly extracted firmware."
 msgstr "可能已提取固件。"
 
-msgid "WARNING: It looks like you have extracted the firmware file.\nand selected the image zip from it.\n\n"
-msgstr "警告：看起来你已经解压了固件文件，\n并选择了其中的镜像压缩包。\n\n"
+msgid ""
+"WARNING: It looks like you have extracted the firmware file.\n"
+"and selected the image zip from it.\n"
+"\n"
+msgstr ""
+"警告：看起来你已经解压了固件文件，\n"
+"并选择了其中的镜像压缩包。\n"
+"\n"
 
-msgid "You should not extract the file, please select the downloaded firmware file instead\n\n"
-msgstr "你不应该解压该文件，请直接选择下载的固件文件。\n\n"
+msgid ""
+"You should not extract the file, please select the downloaded firmware file instead\n"
+"\n"
+msgstr ""
+"你不应该解压该文件，请直接选择下载的固件文件。\n"
+"\n"
 
 msgid "If this is not the case, and you want to continue with this selection\n"
 msgstr "如果不是这种情况，并且你想继续使用当前选择\n"
@@ -1584,8 +1715,12 @@ msgstr "⚠️ %s 中无可提取内容"
 msgid "✅ Process %s time: %s seconds"
 msgstr "✅ 处理 %s 用时：%s 秒"
 
-msgid "WARNING: The target boot.img is not a downgrade.\nAre you sure want to continue?"
-msgstr "警告：目标 boot.img 不是降级版本。\n你确定要继续吗？"
+msgid ""
+"WARNING: The target boot.img is not a downgrade.\n"
+"Are you sure want to continue?"
+msgstr ""
+"警告：目标 boot.img 不是降级版本。\n"
+"你确定要继续吗？"
 
 msgid "Confirm"
 msgstr "确认"
@@ -1593,14 +1728,22 @@ msgstr "确认"
 msgid "Display is Locked!"
 msgstr "屏幕已锁定！"
 
-msgid "ERROR: Your phone display is Locked.\n\n"
-msgstr "错误：你的手机屏幕已锁定。\n\n"
+msgid ""
+"ERROR: Your phone display is Locked.\n"
+"\n"
+msgstr ""
+"错误：你的手机屏幕已锁定。\n"
+"\n"
 
 msgid "Make sure you unlock your display\n"
 msgstr "请确保解锁屏幕\n"
 
-msgid "And set the display timeout to at least 1 minute.\n\n"
-msgstr "并将屏幕超时时间设置为至少 1 分钟。\n\n"
+msgid ""
+"And set the display timeout to at least 1 minute.\n"
+"\n"
+msgstr ""
+"并将屏幕超时时间设置为至少 1 分钟。\n"
+"\n"
 
 msgid "After doing so, Click OK to accept and continue.\n"
 msgstr "完成后，点击确定以接受并继续。\n"
@@ -1614,14 +1757,22 @@ msgstr "补丁创建完成，继续"
 msgid "Magisk Manager is not detected."
 msgstr "未检测到 Magisk Manager。"
 
-msgid "WARNING: Magisk Manager [%s] is not found on the phone\n\n"
-msgstr "警告：未在手机上找到 Magisk Manager [%s]\n\n"
+msgid ""
+"WARNING: Magisk Manager [%s] is not found on the phone\n"
+"\n"
+msgstr ""
+"警告：未在手机上找到 Magisk Manager [%s]\n"
+"\n"
 
 msgid "If it is installed and hidden, then you should abort and then unhide it.\n"
 msgstr "如果已安装但被隐藏，请先中止操作并取消隐藏。\n"
 
-msgid "If Magisk is not installed, PixelFlasher can install it for you and use it for patching.\n\n"
-msgstr "如果未安装 Magisk，PixelFlasher 可以帮你安装并用于补丁。\n\n"
+msgid ""
+"If Magisk is not installed, PixelFlasher can install it for you and use it for patching.\n"
+"\n"
+msgstr ""
+"如果未安装 Magisk，PixelFlasher 可以帮你安装并用于补丁。\n"
+"\n"
 
 msgid "WARNING: Do not install Magisk again if it is currently hidden.\n"
 msgstr "警告：如果 Magisk 当前被隐藏，请勿重新安装。\n"
@@ -1629,8 +1780,12 @@ msgstr "警告：如果 Magisk 当前被隐藏，请勿重新安装。\n"
 msgid "Do you want PixelFlasher to download and install Magisk?\n"
 msgstr "你想让 PixelFlasher 下载并安装 Magisk 吗？\n"
 
-msgid "You will be given a choice of Magisk Version to install.\n\n"
-msgstr "你将可以选择安装的 Magisk 版本。\n\n"
+msgid ""
+"You will be given a choice of Magisk Version to install.\n"
+"\n"
+msgstr ""
+"你将可以选择安装的 Magisk 版本。\n"
+"\n"
 
 msgid "Click OK to continue with Magisk installation.\n"
 msgstr "点击确定继续安装 Magisk。\n"
@@ -1638,8 +1793,12 @@ msgstr "点击确定继续安装 Magisk。\n"
 msgid "Kernel KMI Override"
 msgstr "内核 KMI 覆盖"
 
-msgid "Kernel KMI Override: %s\n\n"
-msgstr "内核 KMI 覆盖：%s\n\n"
+msgid ""
+"Kernel KMI Override: %s\n"
+"\n"
+msgstr ""
+"内核 KMI 覆盖：%s\n"
+"\n"
 
 msgid "You have set a custom kernel KMI override.\n"
 msgstr "你已设置自定义内核 KMI 覆盖。\n"
@@ -1659,11 +1818,19 @@ msgstr "APatch 手动补丁"
 msgid "APatch Manual Patching requires CONFIG_KALLSYMS=y in the kernel config.\n"
 msgstr "APatch 手动补丁需要内核配置中启用 CONFIG_KALLSYMS=y。\n"
 
-msgid "APatch Manual Patching only supports kernel versions 3.18 - 6.1\n\n"
-msgstr "APatch 手动补丁仅支持内核版本 3.18 - 6.1\n\n"
+msgid ""
+"APatch Manual Patching only supports kernel versions 3.18 - 6.1\n"
+"\n"
+msgstr ""
+"APatch 手动补丁仅支持内核版本 3.18 - 6.1\n"
+"\n"
 
-msgid "Do you want to continue regardless of not meeting the pre-requisites?\n\n"
-msgstr "你是否仍然希望继续，即使不满足前置条件？\n\n"
+msgid ""
+"Do you want to continue regardless of not meeting the pre-requisites?\n"
+"\n"
+msgstr ""
+"你是否仍然希望继续，即使不满足前置条件？\n"
+"\n"
 
 msgid "Click Yes to continue with APatch Manual Patching\n"
 msgstr "点击“是”继续使用 APatch 手动补丁\n"
@@ -1677,11 +1844,19 @@ msgstr "下载最新 KernelPatch 工具"
 msgid "Latest KernelPatch Tools Pre-release Version: %s\n"
 msgstr "最新 KernelPatch 工具预发布版本：%s\n"
 
-msgid "Latest KernelPatch Tools Release Version: %s\n\n"
-msgstr "最新 KernelPatch 工具正式版本：%s\n\n"
+msgid ""
+"Latest KernelPatch Tools Release Version: %s\n"
+"\n"
+msgstr ""
+"最新 KernelPatch 工具正式版本：%s\n"
+"\n"
 
-msgid "Do you want to download the latest kptools-android and kpimg-android that includes pre-release versions?\n\n"
-msgstr "你想下载包含预发布版本的最新 kptools-android 和 kpimg-android 吗？\n\n"
+msgid ""
+"Do you want to download the latest kptools-android and kpimg-android that includes pre-release versions?\n"
+"\n"
+msgstr ""
+"你想下载包含预发布版本的最新 kptools-android 和 kpimg-android 吗？\n"
+"\n"
 
 msgid "Click Yes to download the latest pre-release versions: %s\n"
 msgstr "点击“是”下载最新预发布版本：%s\n"
@@ -1692,11 +1867,19 @@ msgstr "点击“否”下载最新正式版本：%s\n"
 msgid "%s Boot"
 msgstr "%s 启动"
 
-msgid "ERROR: Your phone model is: %s\n\n"
-msgstr "错误：你的手机型号是：%s\n\n"
+msgid ""
+"ERROR: Your phone model is: %s\n"
+"\n"
+msgstr ""
+"错误：你的手机型号是：%s\n"
+"\n"
 
-msgid "The selected Boot is for: %s\n\n"
-msgstr "所选启动镜像适用于：%s\n\n"
+msgid ""
+"The selected Boot is for: %s\n"
+"\n"
+msgstr ""
+"所选启动镜像适用于：%s\n"
+"\n"
 
 msgid "Unless you know what you are doing, if you continue flashing\n"
 msgstr "除非你知道自己在做什么，否则继续刷写\n"
@@ -1704,8 +1887,12 @@ msgstr "除非你知道自己在做什么，否则继续刷写\n"
 msgid "you risk bricking your device, proceed only if you are absolutely\n"
 msgstr "可能导致设备变砖，只有在完全确定的情况下才继续\n"
 
-msgid "certain that this is what you want, you have been warned.\n\n"
-msgstr "你确定这是你想要的，现已警告。\n\n"
+msgid ""
+"certain that this is what you want, you have been warned.\n"
+"\n"
+msgstr ""
+"你确定这是你想要的，现已警告。\n"
+"\n"
 
 msgid "Flash action"
 msgstr "刷写操作"
@@ -1716,8 +1903,12 @@ msgstr "❌ 未检测到设备。"
 msgid "❌ Bootloader is locked, cannot flash."
 msgstr "❌ Bootloader 锁定，无法刷写。"
 
-msgid "Your bootloader is locked or you haven't granted su permissions to shell process.\nDo you want to proceed regardless?"
-msgstr "你的 Bootloader 被锁定，或未授予 shell 进程 su 权限。\n你确定仍要继续吗？"
+msgid ""
+"Your bootloader is locked or you haven't granted su permissions to shell process.\n"
+"Do you want to proceed regardless?"
+msgstr ""
+"你的 Bootloader 被锁定，或未授予 shell 进程 su 权限。\n"
+"你确定仍要继续吗？"
 
 msgid "❌ Android Platform Tools is not set."
 msgstr "❌ 未设置 Android Platform Tools。"
@@ -1734,14 +1925,22 @@ msgstr "你只能侧载等于或高于当前安装版本的 OTA。\n"
 msgid "Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n"
 msgstr "或者，你可以刷写完整固件镜像（含数据清除）以降级，或补丁当前启动镜像以允许无清除降级。\n"
 
-msgid "See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n\n"
-msgstr "详见菜单项：开发工具 | AVB 准备降级补丁。\n\n"
+msgid ""
+"See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n"
+"\n"
+msgstr ""
+"详见菜单项：开发工具 | AVB 准备降级补丁。\n"
+"\n"
 
 msgid "If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n"
 msgstr "如果你仍想继续，点击“是”接受并继续，点击“否”中止。\n"
 
-msgid "You have selected to WIPE data\nAre you sure want to continue?"
-msgstr "你选择了清除数据\n你确定要继续吗？"
+msgid ""
+"You have selected to WIPE data\n"
+"Are you sure want to continue?"
+msgstr ""
+"你选择了清除数据\n"
+"你确定要继续吗？"
 
 msgid "Wipe Data"
 msgstr "清除数据"
@@ -1749,8 +1948,14 @@ msgstr "清除数据"
 msgid "✅ Wipe Data is accepted."
 msgstr "✅ 已接受清除数据选项。"
 
-msgid "You have selected the flash option: Wipe\nThis will wipe your data\nAre you sure want to continue?"
-msgstr "你选择了刷写选项：清除\n这将清除你的数据\n你确定要继续吗？"
+msgid ""
+"You have selected the flash option: Wipe\n"
+"This will wipe your data\n"
+"Are you sure want to continue?"
+msgstr ""
+"你选择了刷写选项：清除\n"
+"这将清除你的数据\n"
+"你确定要继续吗？"
 
 msgid "Flash option: Wipe"
 msgstr "刷写选项：清除"
@@ -1758,8 +1963,14 @@ msgstr "刷写选项：清除"
 msgid "✅ Wipe is accepted."
 msgstr "✅ 已接受清除选项。"
 
-msgid "You have selected the flash option: Force\nThis will wipe your data\nAre you sure want to continue?"
-msgstr "你选择了刷写选项：强制\n这将清除你的数据\n你确定要继续吗？"
+msgid ""
+"You have selected the flash option: Force\n"
+"This will wipe your data\n"
+"Are you sure want to continue?"
+msgstr ""
+"你选择了刷写选项：强制\n"
+"这将清除你的数据\n"
+"你确定要继续吗？"
 
 msgid "Flash option: Force"
 msgstr "刷写选项：强制"
@@ -1767,17 +1978,18 @@ msgstr "刷写选项：强制"
 msgid "✅ Force flag is accepted."
 msgstr "✅ 已接受强制标志。"
 
-msgid "❌ Not enough disk space."
-msgstr "❌ 磁盘空间不足。"
-
 msgid "❌ Full OTA or factory image must be selected."
 msgstr "❌ 必须选择完整 OTA 或官方固件。"
 
 msgid "Tensor device not on Android 13 or higher"
 msgstr "Tensor 设备未运行 Android 13 或更高版本"
 
-msgid "WARNING: Your phone OS version is lower than Android 13.\n\n"
-msgstr "警告：你的手机系统版本低于 Android 13。\n\n"
+msgid ""
+"WARNING: Your phone OS version is lower than Android 13.\n"
+"\n"
+msgstr ""
+"警告：你的手机系统版本低于 Android 13。\n"
+"\n"
 
 msgid "If you are upgrading to Android 13 or newer,\n"
 msgstr "如果你要升级到 Android 13 或更高版本，\n"
@@ -1797,14 +2009,22 @@ msgstr "这可防止设备回滚至之前存在漏洞的 Bootloader 版本。\n"
 msgid "After flashing an Android 13 build on these devices\n"
 msgstr "在这些设备刷入 Android 13 构建后\n"
 
-msgid "you will not be able to flash and boot older Android 12 builds.\n\n"
-msgstr "你将无法刷入并启动旧版 Android 12 系统。\n\n"
+msgid ""
+"you will not be able to flash and boot older Android 12 builds.\n"
+"\n"
+msgstr ""
+"你将无法刷入并启动旧版 Android 12 系统。\n"
+"\n"
 
 msgid "Selecting the option 'Flash to both slots'\n"
 msgstr "选择“刷写至两个槽位”选项\n"
 
-msgid "Will take care of that.\n\n"
-msgstr "即可解决此问题。\n\n"
+msgid ""
+"Will take care of that.\n"
+"\n"
+msgstr ""
+"即可解决此问题。\n"
+"\n"
 
 msgid "Click OK to continue as is.\n"
 msgstr "点击“确定”继续。\n"
@@ -1836,8 +2056,12 @@ msgstr "❌ 未找到 ROM 文件。"
 msgid "Device / Firmware Mismatch"
 msgstr "设备 / 固件不匹配"
 
-msgid "The selected firmware is for: %s\n\n"
-msgstr "所选固件适用于：%s\n\n"
+msgid ""
+"The selected firmware is for: %s\n"
+"\n"
+msgstr ""
+"所选固件适用于：%s\n"
+"\n"
 
 msgid "✅ Device / Firmware mismatch acknowledged."
 msgstr "✅ 已确认设备与固件不匹配。"
@@ -1869,11 +2093,14 @@ msgstr "⚠️ 重启到 bootloader 后未找到设备。"
 msgid "✅ Flashing elapsed time: %s seconds"
 msgstr "✅ 刷写耗时：%s 秒"
 
-msgid "You have selected  WIPE option.\nAdb debugging will be reset and disabled\nHence patch or vbmeta flashing will be skipped."
-msgstr "你选择了清除数据选项。\nADB 调试将被重置并禁用，\n因此补丁或 vbmeta 刷写将被跳过。"
-
-msgid "%s %s \n"
-msgstr "%s %s \n"
+msgid ""
+"You have selected  WIPE option.\n"
+"Adb debugging will be reset and disabled\n"
+"Hence patch or vbmeta flashing will be skipped."
+msgstr ""
+"你选择了清除数据选项。\n"
+"ADB 调试将被重置并禁用，\n"
+"因此补丁或 vbmeta 刷写将被跳过。"
 
 msgid "Device is not detected."
 msgstr "未检测到设备。"
@@ -1902,11 +2129,12 @@ msgstr "- 按下电源键确认操作。\n"
 msgid "When done, the device should reboot to %s <br/>\n"
 msgstr "操作完成后，设备应重启至 %s <br/>\n"
 
-msgid "Wait for the device to fully boot to %s <br/>\n"
-msgstr "等待设备完全启动至 %s <br/>\n"
-
-msgid "Click on **Done rebooting to %s, continue** button <br/>\n"
-msgstr "点击 **已完成重启至 %s，继续** 按钮 <br/>\n"
+msgid ""
+"Wait for the device to fully boot to %s <br/>\n"
+"\n"
+msgstr ""
+"等待设备完全启动至 %s <br/>\n"
+"\n"
 
 msgid "or hit the **Cancel** button to abort.\n"
 msgstr "或点击 **取消** 按钮中止。\n"
@@ -1929,11 +2157,12 @@ msgstr "- 按侧边键确认操作。\n"
 msgid "When done, the watch should reboot to bootloader mode <br/>\n"
 msgstr "操作完成后，手表应重启至 bootloader 模式 <br/>\n"
 
-msgid "Wait for the watch to indicate that it is in bootloader mode <br/>\n"
-msgstr "等待手表显示已进入 bootloader 模式 <br/>\n"
-
-msgid "Click on **Done rebooting to bootloader, continue** button <br/>\n"
-msgstr "点击 **已完成重启至 bootloader，继续** 按钮 <br/>\n"
+msgid ""
+"Wait for the watch to indicate that it is in bootloader mode <br/>\n"
+"\n"
+msgstr ""
+"等待手表显示已进入 bootloader 模式 <br/>\n"
+"\n"
 
 msgid "- Using touch, scroll and select **Reboot to system now**\n"
 msgstr "- 使用触摸操作，滚动并选择 **立即重启至系统**\n"
@@ -1941,12 +2170,8 @@ msgstr "- 使用触摸操作，滚动并选择 **立即重启至系统**\n"
 msgid "When applied, the watch should reboot to system. <br/>\n"
 msgstr "操作完成后，手表应重启至系统。 <br/>\n"
 
-msgid "Click on **Done rebooting to system, continue** button when the watch OS fully loads.\n"
-msgstr "当手表系统完全加载后，点击 **已完成重启至系统，继续** 按钮。\n"
-
-##############################################################################
 # Pif Manager
-##############################################################################
+# 
 msgid "Active Pif"
 msgstr "激活的 Pif"
 
@@ -1971,11 +2196,29 @@ msgstr "选择文件夹以导入 pif json 文件。"
 msgid "Output"
 msgstr "输出"
 
-msgid "Console Output:\nIt could be the json output of processed prop\nor it could be the Play Integrity Check result.\n\nThis is not what currently is on the device."
-msgstr "控制台输出：\n可能是已处理的属性的 json 输出\n或是 Play Integrity 检查结果。\n\n这不是设备当前的状态。"
+msgid ""
+"Console Output:\n"
+"It could be the json output of processed prop\n"
+"or it could be the Play Integrity Check result.\n"
+"\n"
+"This is not what currently is on the device."
+msgstr ""
+"控制台输出：\n"
+"可能是已处理的属性的 json 输出\n"
+"或是 Play Integrity 检查结果。\n"
+"\n"
+"这不是设备当前的状态。"
 
-msgid "Smart Paste:\nSets First API to the set value if it is missing or forced.\nReprocesses the output window content to adapt to current module requirements.\nPastes to Active pif."
-msgstr "智能粘贴：\n若缺失或强制，设置首个 API 值。\n重新处理输出窗口内容以适应当前模块需求。\n粘贴至激活的 pif。"
+msgid ""
+"Smart Paste:\n"
+"Sets First API to the set value if it is missing or forced.\n"
+"Reprocesses the output window content to adapt to current module requirements.\n"
+"Pastes to Active pif."
+msgstr ""
+"智能粘贴：\n"
+"若缺失或强制，设置首个 API 值。\n"
+"重新处理输出窗口内容以适应当前模块需求。\n"
+"粘贴至激活的 pif。"
 
 msgid "Paste the console window content to Active pif."
 msgstr "将控制台窗口内容粘贴至激活的 pif。"
@@ -1983,11 +2226,23 @@ msgstr "将控制台窗口内容粘贴至激活的 pif。"
 msgid "Paste the Active pif to console window."
 msgstr "将激活的 pif 粘贴至控制台窗口。"
 
-msgid "Reprocess current Active Pif window json.\nUseful if you changed module version which might require additional / different fields."
-msgstr "重新处理当前激活的 Pif 窗口 JSON。\n当更改模块版本可能需要额外或不同字段时很有用。"
+msgid ""
+"Reprocess current Active Pif window json.\n"
+"Useful if you changed module version which might require additional / different fields."
+msgstr ""
+"重新处理当前激活的 Pif 窗口 JSON。\n"
+"当更改模块版本可能需要额外或不同字段时很有用。"
 
-msgid "Reprocess one or many json file(s)\nUseful if you changed module version which might require additional / different fields.\nIf a single file is selected, the new json will output to console output\nHowever if multiple files are selected, the selected file will be updated in place."
-msgstr "重新处理一个或多个 JSON 文件\n当你更改模块版本，可能需要额外或不同字段时非常有用。\n如果选择单个文件，新 JSON 会输出到控制台。\n如果选择多个文件，选中的文件将被原地更新。"
+msgid ""
+"Reprocess one or many json file(s)\n"
+"Useful if you changed module version which might require additional / different fields.\n"
+"If a single file is selected, the new json will output to console output\n"
+"However if multiple files are selected, the selected file will be updated in place."
+msgstr ""
+"重新处理一个或多个 JSON 文件\n"
+"当你更改模块版本，可能需要额外或不同字段时非常有用。\n"
+"如果选择单个文件，新 JSON 会输出到控制台。\n"
+"如果选择多个文件，选中的文件将被原地更新。"
 
 msgid "Process one or many json file(s) to generate the FrameworkPatcher formatted code excerpts.\n"
 msgstr "处理一个或多个 JSON 文件以生成 FrameworkPatcher 格式的代码片段。\n"
@@ -2040,8 +2295,12 @@ msgstr "创建 pif.json / spoof_build_vars"
 msgid "Push print, no validation"
 msgstr "推送打印，无验证"
 
-msgid "Pushes the print as is without performing any validation.\nThis is useful to retain comments."
-msgstr "按原样推送打印，且不进行任何验证。\n这对于保留注释非常有用。"
+msgid ""
+"Pushes the print as is without performing any validation.\n"
+"This is useful to retain comments."
+msgstr ""
+"按原样推送打印，且不进行任何验证。\n"
+"这对于保留注释非常有用。"
 
 msgid "Reload print"
 msgstr "重新加载打印"
@@ -2106,14 +2365,24 @@ msgstr "保存（推送）打印后，自动运行 Play Integrity 检查。"
 msgid "Disable UIAutomator"
 msgstr "禁用 UIAutomator"
 
-msgid "Disables UIAutomator\nThis is useful for devices with buggy UIAutomator.\nNOTE: Create the coords.json file manually to make use of automated testing."
-msgstr "禁用 UIAutomator\n适用于 UIAutomator 有缺陷的设备。\n注意：需手动创建 coords.json 文件以使用自动测试功能。"
+msgid ""
+"Disables UIAutomator\n"
+"This is useful for devices with buggy UIAutomator.\n"
+"NOTE: Create the coords.json file manually to make use of automated testing."
+msgstr ""
+"禁用 UIAutomator\n"
+"适用于 UIAutomator 有缺陷的设备。\n"
+"注意：需手动创建 coords.json 文件以使用自动测试功能。"
 
 msgid "Play Integrity Check"
 msgstr "Play Integrity 检查"
 
-msgid "Play Integrity API Checker\nNote: Need to install app from Play store."
-msgstr "Play Integrity API 检查器\n注意：需从 Play 商店安装应用。"
+msgid ""
+"Play Integrity API Checker\n"
+"Note: Need to install app from Play store."
+msgstr ""
+"Play Integrity API 检查器\n"
+"注意：需从 Play 商店安装应用。"
 
 msgid "Latest"
 msgstr "最新"
@@ -2121,8 +2390,12 @@ msgstr "最新"
 msgid "Custom"
 msgstr "自定义"
 
-msgid "Select 'Latest' to get the latest Pixel beta pif (Includes Developer Preview).\nSelect 'Custom' to set a custom Android version code."
-msgstr "选择“最新”以获取最新的 Pixel 测试版 pif（含开发者预览）。\n选择“自定义”以设置自定义 Android 版本号。"
+msgid ""
+"Select 'Latest' to get the latest Pixel beta pif (Includes Developer Preview).\n"
+"Select 'Custom' to set a custom Android version code."
+msgstr ""
+"选择“最新”以获取最新的 Pixel 测试版 pif（含开发者预览）。\n"
+"选择“自定义”以设置自定义 Android 版本号。"
 
 msgid "Set a valid Android version code."
 msgstr "设置有效的 Android 版本代码。"
@@ -2133,23 +2406,29 @@ msgstr "获取 Pixel 测试版 pif"
 msgid "Get the latest Pixel beta pif."
 msgstr "获取最新的 Pixel 测试版 pif。"
 
-msgid "Get Xiaomi Pif"
-msgstr "获取小米 pif"
-
-msgid "Get Xiaomi.eu pif\nEasy to start but is not recommended as it gets banned quickly.\nRecommended to find your own."
-msgstr "获取 Xiaomi.eu pif\n易于入门，但不推荐使用，因为容易被封禁。\n建议自行寻找。"
-
 msgid "Get TheFreeman193 Random Pif"
 msgstr "获取 TheFreeman193 随机 pif"
 
-msgid "Get a random pif from TheFreeman193 repository.\nNote: The pif might or might not work."
-msgstr "从 TheFreeman193 仓库获取随机 pif。\n注意：该 pif 可能可用也可能不可用。"
+msgid ""
+"Get a random pif from TheFreeman193 repository.\n"
+"Note: The pif might or might not work."
+msgstr ""
+"从 TheFreeman193 仓库获取随机 pif。\n"
+"注意：该 pif 可能可用也可能不可用。"
 
-msgid "No Device is selected.\nPif Manager features are set to limited mode."
-msgstr "未选择设备。\nPif 管理器功能设置为受限模式。"
+msgid ""
+"No Device is selected.\n"
+"Pif Manager features are set to limited mode."
+msgstr ""
+"未选择设备。\n"
+"Pif 管理器功能设置为受限模式。"
 
-msgid "Device is not rooted or SU permissions to adb shell is not granted.\nPif Manager features are set to limited mode."
-msgstr "设备未获得 root 或未授予 adb shell 的 SU 权限。\nPif 管理器功能设置为受限模式。"
+msgid ""
+"Device is not rooted or SU permissions to adb shell is not granted.\n"
+"Pif Manager features are set to limited mode."
+msgstr ""
+"设备未获得 root 或未授予 adb shell 的 SU 权限。\n"
+"Pif 管理器功能设置为受限模式。"
 
 msgid "Update print"
 msgstr "更新打印"
@@ -2160,8 +2439,12 @@ msgstr "更新 pif.json / spoof_build_vars。"
 msgid "Create pif.json / spoof_build_vars."
 msgstr "创建 pif.json / spoof_build_vars。"
 
-msgid "Getting Pixel beta print ...\nPlease be patient this could take some time ..."
-msgstr "正在获取 Pixel 测试版打印信息...\n请耐心等待，可能需要一些时间..."
+msgid ""
+"Getting Pixel beta print ...\n"
+"Please be patient this could take some time ..."
+msgstr ""
+"正在获取 Pixel 测试版打印信息...\n"
+"请耐心等待，可能需要一些时间..."
 
 msgid "Failed to get beta print."
 msgstr "获取测试版打印信息失败。"
@@ -2169,8 +2452,12 @@ msgstr "获取测试版打印信息失败。"
 msgid "Active pif not in sync"
 msgstr "激活的 pif 未同步"
 
-msgid "⚠️ WARNING! Device pif is not in sync with Active Pif contents.\nThe result will not be reflective of the Active pif you're viewing."
-msgstr "⚠️ 警告！设备上的 pif 与激活的 pif 内容不同步。\n结果不会反映你当前查看的激活 pif。"
+msgid ""
+"⚠️ WARNING! Device pif is not in sync with Active Pif contents.\n"
+"The result will not be reflective of the Active pif you're viewing."
+msgstr ""
+"⚠️ 警告！设备上的 pif 与激活的 pif 内容不同步。\n"
+"结果不会反映你当前查看的激活 pif。"
 
 msgid "Choose property files to open"
 msgstr "选择要打开的属性文件"
@@ -2178,8 +2465,12 @@ msgstr "选择要打开的属性文件"
 msgid "Select a Device Image"
 msgstr "选择设备镜像"
 
-msgid "Processing %s ...\nPlease be patient this could take some time ..."
-msgstr "正在处理 %s ...\n请耐心等待，可能需要一些时间..."
+msgid ""
+"Processing %s ...\n"
+"Please be patient this could take some time ..."
+msgstr ""
+"正在处理 %s ...\n"
+"请耐心等待，可能需要一些时间..."
 
 msgid "Image format not supported"
 msgstr "不支持的镜像格式"
@@ -2187,8 +2478,12 @@ msgstr "不支持的镜像格式"
 msgid "Select folder to bulk process props files"
 msgstr "选择文件夹批量处理属性文件"
 
-msgid "The contents is different than what is currently on the device.\nUpdate the print before testing."
-msgstr "内容与设备当前的不一致。\n测试前请更新打印信息。"
+msgid ""
+"The contents is different than what is currently on the device.\n"
+"Update the print before testing."
+msgstr ""
+"内容与设备当前的不一致。\n"
+"测试前请更新打印信息。"
 
 msgid "Active pif is saved in favorites."
 msgstr "激活的 pif 已保存到收藏夹。"
@@ -2211,50 +2506,28 @@ msgstr "将 Pif 保存到收藏夹"
 msgid "Select folder to Import Pifs"
 msgstr "选择文件夹导入 Pif 文件"
 
-##############################################################################
 # Magisk
-##############################################################################
+# 
 msgid "❌ ERROR: You must first select a valid device."
 msgstr "❌ 错误：你必须先选择一个有效设备。"
-
-msgid "Manage Magisk"
-msgstr "管理 Magisk"
 
 msgid "When you press the OK button, the Modules with checkbox selected will be enabled and the rest will be disabled."
 msgstr "点击确定后，勾选的模块将被启用，其余模块将被禁用。"
 
-msgid "Magisk Modules"
-msgstr "Magisk 模块"
-
-msgid "Enable / Disable Magisk modules"
-msgstr "启用 / 禁用 Magisk 模块"
-
 msgid "Install Module"
 msgstr "安装模块"
-
-msgid "Install magisk module."
-msgstr "安装 Magisk 模块。"
 
 msgid "Update Module"
 msgstr "更新模块"
 
-msgid "Update magisk module."
-msgstr "更新 Magisk 模块。"
-
 msgid "Uninstall Module"
 msgstr "卸载模块"
-
-msgid "Uninstall magisk module."
-msgstr "卸载 Magisk 模块。"
 
 msgid "Run Action"
 msgstr "执行操作"
 
 msgid "Run Module action.sh."
 msgstr "运行模块的 action.sh 脚本。"
-
-msgid "Install Pif / TS Module"
-msgstr "安装 Pif / Tricky Store 模块"
 
 msgid "Install Play Integrity Fix related modules."
 msgstr "安装 Play Integrity 修复模块。"
@@ -2292,9 +2565,6 @@ msgstr "禁用 Magisk 拒绝列表"
 msgid "Refresh"
 msgstr "刷新"
 
-msgid "Refresh Magisk modules list."
-msgstr "刷新 Magisk 模块列表。"
-
 msgid "To manage denylist or to manage SU permissions, use PixelFlasher's App Manager feature."
 msgstr "要管理拒绝列表或 SU 权限，请使用 PixelFlasher 的应用管理功能。"
 
@@ -2309,9 +2579,6 @@ msgstr "## 你需要重启设备以使更改生效。"
 
 msgid "osm0sis PlayIntegrityFork"
 msgstr "osm0sis PlayIntegrityFork"
-
-msgid "chiteroman PlayIntegrityFix"
-msgstr "chiteroman PlayIntegrityFix"
 
 msgid "PIF Module"
 msgstr "PIF 模块"
@@ -2349,9 +2616,8 @@ msgstr "应用和 ADB"
 msgid "Disabled"
 msgstr "已禁用"
 
-##############################################################################
 # Rooting App
-##############################################################################
+# 
 msgid "Download and Install Rooting Application"
 msgstr "下载并安装 Root 权限应用"
 
@@ -2373,8 +2639,12 @@ msgstr "下载地址"
 msgid "Package"
 msgstr "包名"
 
-msgid "WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\nFirst unhide Magisk before attempting an install."
-msgstr "警告！如果你已经安装了隐藏的（stub）Magisk，请不要重复安装。\n请先取消隐藏 Magisk 后再尝试安装。"
+msgid ""
+"WARNING! Do not install magisk if you already have a hidden (stub) Magisk installed.\n"
+"First unhide Magisk before attempting an install."
+msgstr ""
+"警告！如果你已经安装了隐藏的（stub）Magisk，请不要重复安装。\n"
+"请先取消隐藏 Magisk 后再尝试安装。"
 
 msgid "Download the rooting app."
 msgstr "下载 Root 应用。"
@@ -2394,8 +2664,12 @@ msgstr "设备不支持"
 msgid "The selected Magisk is not supported for your device\n"
 msgstr "所选 Magisk 不支持你的设备\n"
 
-msgid "Only Pixel 7 (panther) and Pixel 7 Pro (cheetah) and Pixel 7a (lynx) and Pixel Tablet (tangorpro) are currently supported.\n\n"
-msgstr "当前仅支持 Pixel 7（panther）、Pixel 7 Pro（cheetah）、Pixel 7a（lynx）和 Pixel 平板（tangorpro）。\n\n"
+msgid ""
+"Only Pixel 7 (panther) and Pixel 7 Pro (cheetah) and Pixel 7a (lynx) and Pixel Tablet (tangorpro) are currently supported.\n"
+"\n"
+msgstr ""
+"当前仅支持 Pixel 7（panther）、Pixel 7 Pro（cheetah）、Pixel 7a（lynx）和 Pixel 平板（tangorpro）。\n"
+"\n"
 
 msgid "Unless you know what you are doing, if you choose to continue\n"
 msgstr "除非你非常清楚自己在做什么，否则如果继续操作，"
@@ -2403,9 +2677,8 @@ msgstr "除非你非常清楚自己在做什么，否则如果继续操作，"
 msgid "you risk running into serious issues, proceed only if you are absolutely\n"
 msgstr "可能会遇到严重问题，请确保你绝对确定后再继续。\n"
 
-##############################################################################
 # Magisk Backup Manager
-##############################################################################
+# 
 msgid "Check / Uncheck All"
 msgstr "全选 / 取消全选"
 
@@ -2415,14 +2688,25 @@ msgstr "删除选中的备份"
 msgid "Add Backup from Computer"
 msgstr "从电脑添加备份"
 
-msgid "Select a boot.img and create a backup from it.\nWARNING! No verification is done if the selected file is stock boot image or even for the correct device."
-msgstr "选择一个 boot.img 并从中创建备份。\n警告！不会验证所选文件是否为原厂启动镜像或适用于当前设备。"
+msgid ""
+"Select a boot.img and create a backup from it.\n"
+"WARNING! No verification is done if the selected file is stock boot image or even for the correct device."
+msgstr ""
+"选择一个 boot.img 并从中创建备份。\n"
+"警告！不会验证所选文件是否为原厂启动镜像或适用于当前设备。"
 
 msgid "Auto Create Backup"
 msgstr "自动创建备份"
 
-msgid "Checks current boot partition,\nFf it is a Magisk Patched with SHA1\nand the boot.img is available, then it\nAutomatically creates a backup of boot image."
-msgstr "检测当前启动分区，\n如果是带有 SHA1 的 Magisk 修补且 boot.img 可用，\n则自动创建启动镜像备份。"
+msgid ""
+"Checks current boot partition,\n"
+"Ff it is a Magisk Patched with SHA1\n"
+"and the boot.img is available, then it\n"
+"Automatically creates a backup of boot image."
+msgstr ""
+"检测当前启动分区，\n"
+"如果是带有 SHA1 的 Magisk 修补且 boot.img 可用，\n"
+"则自动创建启动镜像备份。"
 
 msgid "Closes this dialog"
 msgstr "关闭此对话框"
@@ -2442,9 +2726,8 @@ msgstr "取消全选"
 msgid "Copy to Clipboard"
 msgstr "复制到剪贴板"
 
-##############################################################################
 # App Manager
-##############################################################################
+# 
 msgid "Set SU Permission"
 msgstr "设置 SU 权限"
 
@@ -2493,11 +2776,12 @@ msgstr "显示系统应用"
 msgid "Show 3rd Party apps"
 msgstr "显示第三方应用"
 
-msgid "Get All Application Names"
-msgstr "获取所有应用名称"
-
-msgid "Extracts App names, and caches them for faster loading in the future.\nNOTE: This could take a while."
-msgstr "提取应用名称并缓存，以便未来更快加载。\n注意：此过程可能需要一些时间。"
+msgid ""
+"Extracts App names, and caches them for faster loading in the future.\n"
+"NOTE: This could take a while."
+msgstr ""
+"提取应用名称并缓存，以便未来更快加载。\n"
+"注意：此过程可能需要一些时间。"
 
 msgid "Disable"
 msgstr "禁用"
@@ -2589,20 +2873,21 @@ msgstr "将软件包从 Magisk 拒绝列表移除"
 msgid "SU Permission ..."
 msgstr "SU 权限 ..."
 
-msgid "Before switching slots, please make sure your device is not subject to ARB concerns.\nAre you sure want to continue?"
-msgstr "切换分区前，请确保设备不受 ARB（反回滚）限制影响。\n你确定要继续吗？"
+msgid ""
+"Before switching slots, please make sure your device is not subject to ARB concerns.\n"
+"Are you sure want to continue?"
+msgstr ""
+"切换分区前，请确保设备不受 ARB（反回滚）限制影响。\n"
+"你确定要继续吗？"
 
-msgid "Switch Slot potential concerns"
-msgstr "切换分区的潜在风险"
-
-msgid "## ⚠️ WARNING: You have selected to flash both slots.<br/>\n"
-msgstr "## ⚠️ 警告：你已选择对两个分区同时刷写。<br/>\n"
-
-msgid "Please make sure your device is not subject to ARB concerns before clicking continue.<br/>\n"
-msgstr "请确保你的设备没有受到反回滚（ARB）限制，再点击继续。<br/>\n"
-
-msgid "You have selected the flash option: Flash to both slots\nPlease make sure your device is not subject to ARB concerns.\nAre you sure want to continue?"
-msgstr "你已选择刷写选项：同时刷写两个分区\n请确保你的设备没有受到反回滚（ARB）限制。\n你确定要继续吗？"
+msgid ""
+"You have selected the flash option: Flash to both slots\n"
+"Please make sure your device is not subject to ARB concerns.\n"
+"Are you sure want to continue?"
+msgstr ""
+"你已选择刷写选项：同时刷写两个分区\n"
+"请确保你的设备没有受到反回滚（ARB）限制。\n"
+"你确定要继续吗？"
 
 msgid "Flash option: Flash to both slots"
 msgstr "刷写选项：同时刷写两个分区"
@@ -2622,506 +2907,2376 @@ msgstr "打开 URL"
 msgid "Open a URL in the default browser"
 msgstr "在默认浏览器中打开 URL"
 
-##############################################################################
 # Additions 2025-07-20
-##############################################################################
+# 
 msgid "Keep Temp Files"
-msgstr ""
+msgstr "保留临时文件"
 
-msgid "Enabling this will keep temporary files used for patching.\nThis is useful for debugging purposes.\nIt is recommended to keep this disabled."
+msgid ""
+"Enabling this will keep temporary files used for patching.\n"
+"This is useful for debugging purposes.\n"
+"It is recommended to keep this disabled."
 msgstr ""
+"启用此项将保留修补过程中使用的临时文件。\n"
+"这在调试时非常有用。\n"
+"建议保持禁用状态。"
 
 msgid "Logcat"
-msgstr ""
+msgstr "Logcat"
 
 msgid "Logcat Viewer"
-msgstr ""
+msgstr "Logcat 查看器"
 
 msgid "Logcat filter: update_engine"
-msgstr ""
+msgstr "Logcat 过滤：update_engine"
 
 msgid "Logcat filtered for update_engine to monitor OTA merging"
-msgstr ""
+msgstr "过滤 update_engine 的 Logcat 以监控 OTA 合并过程"
 
 msgid "Bootloader Versions"
-msgstr ""
+msgstr "Bootloader 版本"
 
 msgid "Get Bootloader Versions"
-msgstr ""
+msgstr "获取 Bootloader 版本"
 
 msgid "Formatting Options"
-msgstr ""
+msgstr "格式化选项"
 
 msgid "Enable formatting (-v)"
-msgstr ""
+msgstr "启用格式化（-v）"
 
 msgid "Enable or disable formatting options for logcat output"
-msgstr ""
+msgstr "启用或禁用 logcat 输出的格式化选项"
 
 msgid "Format Verbs"
-msgstr ""
+msgstr "格式类型"
 
 msgid "Show priority, tag, and PID of the process issuing the message"
-msgstr ""
+msgstr "显示发出消息的进程的优先级、标签和 PID"
 
 msgid "Show all metadata fields and separate messages with blank lines"
-msgstr ""
+msgstr "显示所有元数据字段并以空行分隔消息"
 
 msgid "Show PID only"
-msgstr ""
+msgstr "仅显示 PID"
 
 msgid "Show the raw log message with no other metadata fields"
-msgstr ""
+msgstr "仅显示原始日志消息，不包含其他元数据字段"
 
 msgid "Show the priority and tag only"
-msgstr ""
+msgstr "仅显示优先级和标签"
 
 msgid "Show priority, PID, and TID of the thread issuing the message"
-msgstr ""
+msgstr "显示发出消息的线程的优先级、PID 和 TID"
 
 msgid "Show date, time, priority, tag, PID, and TID (default)"
-msgstr ""
+msgstr "显示日期、时间、优先级、标签、PID 和 TID（默认）"
 
 msgid "Show date, time, priority, tag, and PID of the process"
-msgstr ""
+msgstr "显示进程的日期、时间、优先级、标签和 PID"
 
 msgid "Adverb Modifiers"
-msgstr ""
+msgstr "附加修饰符"
 
 msgid "Show each priority with a different color"
-msgstr ""
+msgstr "以不同颜色显示各个优先级"
 
 msgid "Show event descriptions from event-log-tags database"
-msgstr ""
+msgstr "显示来自 event-log-tags 数据库的事件说明"
 
 msgid "Show time as seconds since 1970-01-01 (Unix epoch)"
-msgstr ""
+msgstr "将时间显示为自 1970-01-01 起的秒数（Unix 时间戳）"
 
 msgid "Show time as CPU seconds since boot"
-msgstr ""
+msgstr "将时间显示为自开机起的 CPU 秒数"
 
 msgid "Ensure that any binary logging content is escaped"
-msgstr ""
+msgstr "确保对所有二进制日志内容进行转义"
 
 msgid "Show UID or Android ID of logged process (if permitted)"
-msgstr ""
+msgstr "显示记录进程的 UID 或 Android ID（如果允许）"
 
 msgid "Show time with microsecond precision"
-msgstr ""
+msgstr "以微秒精度显示时间"
 
 msgid "Filter Options"
-msgstr ""
+msgstr "过滤选项"
 
 msgid "Tag Filter"
-msgstr ""
+msgstr "标签过滤"
 
 msgid "Tag:"
-msgstr ""
+msgstr "标签："
 
 msgid "Enter log component tag (or * for all)"
-msgstr ""
+msgstr "输入日志组件标签（或输入 * 表示全部）"
 
 msgid "Priority Level"
-msgstr ""
+msgstr "优先级"
 
 msgid "Verbose (default for specific tag)"
-msgstr ""
+msgstr "详细 Verbose（指定标签的默认值）"
 
 msgid "Debug (default for *)"
-msgstr ""
+msgstr "调试 Debug（* 的默认值）"
 
 msgid "Warn"
-msgstr ""
+msgstr "警告"
 
 msgid "Fatal"
-msgstr ""
+msgstr "致命"
 
 msgid "Silent (suppress all output)"
-msgstr ""
+msgstr "静默（屏蔽所有输出）"
 
 msgid "Additional Filters"
-msgstr ""
+msgstr "附加过滤器"
 
 msgid "Regex Filter (-e):"
-msgstr ""
+msgstr "正则过滤（-e）："
 
 msgid "Enter ECMAScript regex to filter output"
-msgstr ""
+msgstr "输入 ECMAScript 正则表达式以过滤输出"
 
 msgid "UIDs Filter (comma-separated):"
-msgstr ""
+msgstr "UID 过滤（以逗号分隔）："
 
 msgid "Enter UIDs (numeric, comma-separated)"
-msgstr ""
+msgstr "输入 UID（数字，以逗号分隔）"
 
 msgid "View Logcat"
-msgstr ""
+msgstr "查看 Logcat"
 
 msgid "View logcat output with selected options"
-msgstr ""
+msgstr "使用所选选项查看 logcat 输出"
 
 msgid "Clear Logcat"
-msgstr ""
+msgstr "清除 Logcat"
 
 msgid "Clear logcat buffer"
-msgstr ""
+msgstr "清除 logcat 缓冲区"
 
 msgid "Close this panel"
-msgstr ""
+msgstr "关闭此面板"
 
 msgid "No device connected"
-msgstr ""
+msgstr "未连接设备"
 
 msgid "Logcat buffer cleared"
-msgstr ""
+msgstr "Logcat 缓冲区已清除"
 
-##############################################################################
 # Additions 2025-09-08
-##############################################################################
+# 
 msgid "Select Package for TargetedFix Target"
-msgstr ""
+msgstr "选择 TargetedFix 目标软件包"
 
 msgid "Add Target"
-msgstr ""
+msgstr "添加目标"
 
 msgid "Add selected package as TargetedFix target"
-msgstr ""
+msgstr "将所选软件包添加为 TargetedFix 目标"
 
 msgid "Get Application Names"
-msgstr ""
+msgstr "获取应用名称"
 
 msgid "TF Targets"
-msgstr ""
+msgstr "TF 目标"
 
 msgid "TargetedFix Targets"
-msgstr ""
+msgstr "TargetedFix 目标"
 
 msgid "Add TF Target"
-msgstr ""
+msgstr "添加 TF 目标"
 
 msgid "Add a new TargetedFix target by selecting from package list on device"
-msgstr ""
+msgstr "从设备上的软件包列表中选择并添加新的 TargetedFix 目标"
 
 msgid "Delete TF Target"
-msgstr ""
+msgstr "删除 TF 目标"
 
 msgid "Delete the selected TargetedFix target"
-msgstr ""
+msgstr "删除所选的 TargetedFix 目标"
 
 msgid "Edit TF Targets"
-msgstr ""
+msgstr "编辑 TF 目标"
 
 msgid "Edit TargetedFix targets file"
-msgstr ""
+msgstr "编辑 TargetedFix 目标文件"
 
 msgid "Push TF Json"
-msgstr ""
+msgstr "推送 TF JSON"
 
 msgid "Push Active pif content as JSON to the selected TargetedFix target"
-msgstr ""
+msgstr "将当前活动的 pif 内容以 JSON 格式推送到所选的 TargetedFix 目标"
 
 msgid "Auto run migrate.sh"
-msgstr ""
+msgstr "自动运行 migrate.sh"
 
 msgid "After saving (pushing) print, automatically run migrate.sh"
-msgstr ""
+msgstr "保存（推送）指纹后，自动运行 migrate.sh"
 
-msgid "	- Contents of every app json configuration referenced in target.txt\n"
-msgstr ""
+msgid "\t- Contents of every app json configuration referenced in target.txt\n"
+msgstr "\t- target.txt 中引用的每个应用的 JSON 配置内容\n"
 
-##############################################################################
 # Additions 2025-09-24
-##############################################################################
+# 
 msgid "There will be two versions created.<br/>\n"
-msgstr ""
+msgstr "将创建两个版本。<br/>\n"
 
 msgid "1. Unfiltered version, that would have some sensitive information such as Device ID.\n"
-msgstr ""
+msgstr "1. 未过滤版本，将包含部分敏感信息（例如设备 ID）。\n"
 
 msgid "2. Sanitized version which will filter out sensitive information<br/>\n"
-msgstr ""
+msgstr "2. 脱敏版本，将过滤掉敏感信息。<br/>\n"
 
 msgid "**Note:** If you're using publicly shared keybox, keep the checkbox `Redact Keybox details` unticked so that the keybox information is included in the report.<br/>\n"
-msgstr ""
+msgstr "**注意：** 如果你使用的是公开共享的 keybox，请保持 `隐藏 Keybox 详情` 复选框未勾选，以便在报告中包含 keybox 信息。<br/>\n"
 
 msgid "If you're using a private keybox, please tick the checkbox `Redact Keybox details` to redact keybox details.<br/>\n"
-msgstr ""
+msgstr "如果你使用的是私有 keybox，请勾选 `隐藏 Keybox 详情` 复选框以隐藏 keybox 详细信息。<br/>\n"
 
 msgid "**This report will include the following details:**<br/>\n"
-msgstr ""
+msgstr "**此报告将包含以下详细信息：**<br/>\n"
 
 msgid "- Playstore and GMS versions.\n"
-msgstr ""
+msgstr "- Play 商店和 GMS 版本。\n"
 
 msgid "Redact Keybox details"
-msgstr ""
+msgstr "隐藏 Keybox 详情"
 
-##############################################################################
 # Additions 2025-10-01
-##############################################################################
+# 
 msgid "Patch with SukiSU"
-msgstr ""
+msgstr "使用 SukiSU 修补"
 
 msgid "Patch with SukiSU LKM"
-msgstr ""
+msgstr "使用 SukiSU LKM 修补"
 
-msgid "Select a pre-built kernel flavor"
-msgstr ""
-
-msgid "ShirkNeko flavor kernel"
-msgstr ""
-
-msgid "MiRinFork flavored kernel"
-msgstr ""
-
-msgid "WildKernels"
-msgstr ""
-
-##############################################################################
 # Additions 2025-10-05
-##############################################################################
+# 
 msgid "Convert console content from env (key=value) prop format to json"
 msgstr "将控制台内容从 env（key=value）prop 格式转换为 JSON"
 
 msgid "Convert console content from json to env (key=value) prop format"
 msgstr "将控制台内容从 JSON 转换为 env（key=value）prop 格式"
 
-##############################################################################
-# Additions 2025-10-11
-##############################################################################
-msgid "Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU"
-msgstr ""
-
 msgid "Push TF Prop"
-msgstr ""
+msgstr "推送 TF Prop"
 
-##############################################################################
 # Additions 2025-10-18
-##############################################################################
+# 
 msgid "Select Device"
-msgstr ""
+msgstr "选择设备"
 
 msgid "Select a device:"
-msgstr ""
+msgstr "选择一个设备："
 
 msgid "Unknown"
-msgstr ""
+msgstr "未知"
 
 msgid "PixelFlasher guessed Kernel KMI"
-msgstr ""
+msgstr "PixelFlasher 推测的内核 KMI"
 
 msgid "Your device kernel KMI is unknown probably because you're using\n"
-msgstr ""
+msgstr "你的设备内核 KMI 未知，可能是因为你正在使用\n"
 
-msgid "a custom kernel which has stripped out the Android build tag.\n\n"
+msgid ""
+"a custom kernel which has stripped out the Android build tag.\n"
+"\n"
 msgstr ""
+"已移除 Android 构建标签的第三方内核。\n"
+"\n"
 
-msgid "PixelFlasher has guessed the Kernel KMI to be: %s\n\n"
+msgid ""
+"PixelFlasher has guessed the Kernel KMI to be: %s\n"
+"\n"
 msgstr ""
+"PixelFlasher 推测的内核 KMI 为：%s\n"
+"\n"
 
 msgid "Are you sure you want to proceed with this guessed KMI?\n"
-msgstr ""
+msgstr "你确定要使用此推测的 KMI 继续吗？\n"
 
-##############################################################################
 # Additions 2025-11-03
-##############################################################################
-
-msgid "The selected path contains single quotes (').\n\nPlease rename the folder to remove the single quotes and try again."
+# 
+msgid ""
+"The selected path contains single quotes (').\n"
+"\n"
+"Please rename the folder to remove the single quotes and try again."
 msgstr ""
+"所选路径包含单引号（'）。\n"
+"\n"
+"请重命名文件夹以移除单引号，然后重试。"
 
 msgid "Options"
-msgstr ""
+msgstr "选项"
 
 msgid "Additional Options"
-msgstr ""
+msgstr "附加选项"
 
 msgid "Select Option"
-msgstr ""
+msgstr "选择选项"
 
 msgid "⚠️ WARNING: With Option 3, fingerprint can't be patched."
-msgstr ""
+msgstr "⚠️ 警告：使用选项 3 时无法修补指纹。"
 
 msgid " (Recommended)"
-msgstr ""
+msgstr " （推荐）"
 
 msgid "Latest Release"
-msgstr ""
+msgstr "最新正式版"
 
 msgid "Latest Pre-Release"
-msgstr ""
+msgstr "最新预发布版"
 
 msgid "Latest Release or Pre-Release"
-msgstr ""
+msgstr "最新正式版或预发布版"
 
 msgid "Let me choose the kernel version from a matching list"
-msgstr ""
+msgstr "让我从匹配列表中选择内核版本"
 
 msgid "Show all assets including non-matching ones"
-msgstr ""
+msgstr "显示所有资源文件（包括不匹配的）"
 
 msgid "Flash to active slot"
-msgstr ""
+msgstr "刷写到活动分区槽"
 
 msgid "Flash boot partition"
-msgstr ""
+msgstr "刷写 boot 分区"
 
 msgid "Flash init_boot partition"
-msgstr ""
+msgstr "刷写 init_boot 分区"
 
 msgid "Flash vendor_boot partition"
-msgstr ""
+msgstr "刷写 vendor_boot 分区"
 
 msgid "No Reboot after flash"
-msgstr ""
+msgstr "刷写后不重启"
 
 msgid "## ✅ Live Boot the stock image:\n"
-msgstr ""
+msgstr "## ✅ 实时启动原厂镜像：\n"
 
 msgid "## ✅ Live Boot the patched image:\n"
-msgstr ""
+msgstr "## ✅ 实时启动已修补镜像：\n"
 
 msgid "## ❌ Live Booting is only supported for boot partition.\n"
-msgstr ""
+msgstr "## ❌ 仅 boot 分区支持实时启动。\n"
 
 msgid "## ❌ Valid image is not found that supports live booting.\n"
-msgstr ""
+msgstr "## ❌ 未找到支持实时启动的有效镜像。\n"
 
 msgid "## ℹ️ Select partitions that you wish to flash stock image\n"
-msgstr ""
+msgstr "## ℹ️ 选择你希望刷写原厂镜像的分区\n"
 
 msgid "## ℹ️ Select the options to flash a patch image:\n"
-msgstr ""
+msgstr "## ℹ️ 选择刷写修补镜像的选项：\n"
 
 msgid "## ❌ The selected image is not valid.<br/>\n"
-msgstr ""
+msgstr "## ❌ 所选镜像无效。<br/>\n"
 
 msgid "Edit script before continuing"
-msgstr ""
+msgstr "继续前编辑脚本"
 
-##############################################################################
 # Additions 2025-12-28
-##############################################################################
-
-##############################################################################
+# 
+# 
 # Download Progress Window
-##############################################################################
+# 
 msgid "Downloading: %s"
-msgstr ""
+msgstr "正在下载：%s"
 
-##############################################################################
 # File Editor Window
-##############################################################################
+# 
 msgid "Open Shell"
-msgstr ""
+msgstr "打开终端"
 
 msgid "Save and Continue"
-msgstr ""
+msgstr "保存并继续"
 
 msgid "Cancel and Abort"
-msgstr ""
+msgstr "取消并中止"
 
 msgid "Open Folder in working directory"
-msgstr ""
+msgstr "在工作目录中打开文件夹"
 
 msgid "Open command shell in working directory"
-msgstr ""
+msgstr "在工作目录中打开命令提示符"
 
-msgid "Open Folder in working directory\nNote: PF_FILEMANAGER needs to be set."
+msgid ""
+"Open Folder in working directory\n"
+"Note: PF_FILEMANAGER needs to be set."
 msgstr ""
+"在工作目录中打开文件夹\n"
+"注意：需要设置 PF_FILEMANAGER。"
 
 msgid "Open Terminal shell in working directory"
-msgstr ""
+msgstr "在工作目录中打开终端 Shell"
 
 msgid "Save the file and continue."
-msgstr ""
+msgstr "保存文件并继续。"
 
 msgid "Cancel and Abort."
-msgstr ""
+msgstr "取消并中止。"
 
-##############################################################################
 # Ksu Asset Selector
-##############################################################################
+# 
 msgid "Filter:"
-msgstr ""
+msgstr "过滤："
 
 msgid "Search assets..."
-msgstr ""
+msgstr "搜索资源文件..."
 
 msgid "Asset Name"
-msgstr ""
+msgstr "资源名称"
 
 msgid "Size"
-msgstr ""
+msgstr "大小"
 
 msgid "Suggested: %s"
-msgstr ""
+msgstr "建议：%s"
 
 msgid "Please select an asset."
-msgstr ""
+msgstr "请选择一个资源文件。"
 
 msgid "No Selection"
-msgstr ""
+msgstr "未选择"
 
 msgid "Select KSU Asset"
-msgstr ""
+msgstr "选择 KSU 资源文件"
 
 msgid "Select a KSU asset:"
-msgstr ""
+msgstr "选择一个 KSU 资源文件："
 
 msgid "All releases (including older ones)"
-msgstr ""
+msgstr "所有版本（包括旧版本）"
 
-##############################################################################
 # Additions 2026-03-15
-##############################################################################
-msgid "\n    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
+# 
+msgid ""
+"\n"
+"    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
 msgstr ""
+"\n"
+"    ⚠️ 警告！警告！警告！    已知 Android SDK 版本 36.0.2-14143358 在禁用 vbmeta 验证或 verity 状态时存在缺陷。\n"
 
-msgid "                                     If you need to disable verity or verification, please use a different SDK version.\n\n"
+msgid ""
+"                                     If you need to disable verity or verification, please use a different SDK version.\n"
+"\n"
 msgstr ""
+"                                     如果你需要禁用 verity 或验证，请使用其他 SDK 版本。\n"
+"\n"
 
-##############################################################################
 # Additions 2026-04-08
-##############################################################################
-msgid "This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n\n"
+# 
+msgid ""
+"This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n"
+"\n"
 msgstr ""
+"这可能是因为它已被隐藏、未安装，或者在 PixelFlasher 之外发生了更改\n"
+"\n"
 
 msgid "If things were changed outside of PixelFlasher, then refresh the phone by using the Scan button.\n"
-msgstr ""
+msgstr "如果在 PixelFlasher 之外进行了更改，请使用“扫描”按钮刷新手机状态。\n"
 
-##############################################################################
 # Additions 2026-05-11
-##############################################################################
+# 
 msgid "      ⚠️ WARNING: Bootloader version %s is older than the minimum ARB safe version %s\n"
-msgstr ""
+msgstr "      ⚠️ 警告：Bootloader 版本 %s 低于最低 ARB 安全版本 %s\n"
 
 msgid "WARNING! ARB Affected"
-msgstr ""
+msgstr "警告！受 ARB 影响"
 
 msgid "⚠️ Bootloader version: %s is older than the minimum ARB safe version: %s"
-msgstr ""
+msgstr "⚠️ Bootloader 版本：%s 低于最低 ARB 安全版本：%s"
 
-##############################################################################
 # Additions 2026-05-20
-##############################################################################
+# 
 msgid "WARNING: The selected image's SPL (%s)\n"
-msgstr ""
+msgstr "警告：所选镜像的安全补丁级别 SPL（%s）\n"
 
-msgid "does not match the device's build SPL (%s).\n\n"
+msgid ""
+"does not match the device's build SPL (%s).\n"
+"\n"
 msgstr ""
+"与设备当前系统的 SPL（%s）不匹配。\n"
+"\n"
 
 msgid "The image might not be compatible.\n"
-msgstr ""
+msgstr "该镜像可能不兼容。\n"
 
-msgid "Proceed only if you are absolutely certain.\n\n"
+msgid ""
+"Proceed only if you are absolutely certain.\n"
+"\n"
 msgstr ""
+"仅在你完全确定时才继续。\n"
+"\n"
 
 msgid "Click OK to continue or CANCEL to abort.\n"
-msgstr ""
+msgstr "点击“确定”继续，或点击“取消”中止。\n"
 
 msgid "Flash vendor_kernel_boot partition"
-msgstr ""
+msgstr "刷写 vendor_kernel_boot 分区"
 
 msgid "Install Zygisk Module"
 msgstr "安装 Zygisk 模块"
 
+#. #############################################################################
+#. Additions 2026-12-05
+#. #############################################################################
+#. --- About.py ---
+msgid "<p> You're up to date! </p>"
+msgstr "<p> 已是最新版本！ </p>"
+
+msgid "<p><b>Update</b> <a style=\"color: %(link_hex)s;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">Version v%(version)s</a> is available.</p>"
+msgstr "<p><b>有可用更新</b> <a style=\"color: %(link_hex)s;\" href=\"https://github.com/badabing2005/PixelFlasher/releases/latest\">版本 v%(version)s</a>。</p>"
+
+msgid ""
+"A new PixelFlasher version was detected.\n"
+"Download and apply the update now?\n"
+"The application will restart automatically."
+msgstr ""
+"检测到新版 PixelFlasher。\n"
+"是否立即下载并应用更新？\n"
+"应用程序将自动重启。"
+
+msgid "About PixelFlasher"
+msgstr "关于 PixelFlasher"
+
+msgid "Beware!"
+msgstr "小心！"
+
+msgid "By Badabing"
+msgstr "作者 Badabing"
+
+msgid "Contacting GitHub ..."
+msgstr "正在连接 GitHub ..."
+
+msgid "Download Update && Restart"
+msgstr "下载更新 && 重启"
+
+msgid "Downloading update ..."
+msgstr "正在下载更新 ..."
+
+msgid "Encountered an unexpected error during the update."
+msgstr "更新过程中遇到意外错误。"
+
+msgid "Fork the <a style=\"color: %s;\" href=\"https://github.com/badabing2005/PixelFlasher/fork\">project on GitHub</a> and help improve it for all!"
+msgstr "在 GitHub 上 Fork <a style=\"color: %s;\" href=\"https://github.com/badabing2005/PixelFlasher/fork\">该项目</a>，共同助力项目完善！"
+
+msgid "If you are asked to donate or pay money for this program, check your source."
+msgstr "如果有人要求你为此程序捐款或付费，请核实你的下载来源。"
+
+msgid "Preparing restart ..."
+msgstr "正在准备重启 ..."
+
+msgid "Self-update is not supported for this build."
+msgstr "此构建版本不支持自动更新。"
+
+msgid "Skip This Version"
+msgstr "跳过此版本"
+
+msgid "Staging update ..."
+msgstr "正在准备更新 ..."
+
+msgid "This program is free, will always remain totally free, ad free, even donation free."
+msgstr "本程序免费，且将永远完全免费、无广告，甚至不接受捐赠。"
+
+msgid "Update Error"
+msgstr "更新错误"
+
+msgid "Update PixelFlasher"
+msgstr "更新 PixelFlasher"
+
+msgid "Updating PixelFlasher"
+msgstr "正在更新 PixelFlasher"
+
+msgid "Version %s"
+msgstr "版本 %s"
+
+#. --- Main.py ---
+msgid "&Devices"
+msgstr "&设备"
+
+msgid "- TEESim (if available):\n"
+msgstr "- TEESim（如果可用）：\n"
+
+msgid "- TargetedFix (if available):\n"
+msgstr "- TargetedFix（如果可用）：\n"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "All Betas - Factory"
+msgstr "所有测试版 - 原厂镜像"
+
+msgid "Beta"
+msgstr "测试版"
+
+msgid "Canary - Factory"
+msgstr "Canary - 原厂镜像"
+
+msgid "Cannot save current data in file '%s'."
+msgstr "无法将当前数据保存到文件“%s”。"
+
+msgid "Check Device Keybox"
+msgstr "检查设备 Keybox"
+
+msgid "Click to enable/disable device scanning"
+msgstr "点击启用/禁用设备扫描"
+
+msgid "Connect and scan devices to populate this list"
+msgstr "连接并扫描设备以填充此列表"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "Device %s is now disabled for scanning."
+msgstr "设备 %s 现已禁用扫描。"
+
+msgid "Device %s is now enabled for scanning."
+msgstr "设备 %s 现已启用扫描。"
+
+msgid "Device Analysis Report"
+msgstr "设备分析报告"
+
+msgid "Device Scan"
+msgstr "设备扫描"
+
+msgid "Download / Install rooting app like Magisk or KernelSU* or APatch or SukiSU or Wild_KSU or BakaSU"
+msgstr "下载 / 安装 Root 应用，如 Magisk、KernelSU*、APatch、SukiSU、Wild_KSU 或 BakaSU"
+
+msgid "Factory"
+msgstr "原厂镜像"
+
+msgid ""
+"Failed to restart PixelFlasher automatically. Please restart manually.\n"
+"\n"
+"%s"
+msgstr ""
+"无法自动重启 PixelFlasher。请手动重启。\n"
+"\n"
+"%s"
+
+msgid "Later"
+msgstr "稍后"
+
+msgid "Light"
+msgstr "浅色"
+
+msgid ""
+"MAJOR WARNING: %(indexes)s differ between the current slots.\n"
+"\n"
+"Switching slots may cause serious boot or anti-rollback problems and could permanently brick the device.\n"
+"\n"
+"Continue regardless?"
+msgstr ""
+"严重警告：当前两个槽位之间的 %(indexes)s 不一致。\n"
+"\n"
+"切换槽位可能会导致严重的启动或防回滚问题，甚至可能使设备永久变砖。\n"
+"\n"
+"确定仍要继续吗？"
+
+msgid "MAJOR WARNING: Slot anti-rollback mismatch"
+msgstr "严重警告：槽位防回滚索引不匹配"
+
+msgid ""
+"Magisk Manager Version: %s is detected.\n"
+"This version of Magisk Manager is known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"检测到 Magisk Manager 版本：%s。\n"
+"已知此版本的 Magisk Manager 存在问题。\n"
+"建议：安装稳定版本或已知正常的版本。"
+
+msgid ""
+"Magisk Version: %s is detected.\n"
+"Magisk Manager Version: %s is detected.\n"
+"\n"
+"These versions of Magisk are known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"检测到 Magisk 版本：%s。\n"
+"检测到 Magisk Manager 版本：%s。\n"
+"\n"
+"已知这些版本的 Magisk 存在问题。\n"
+"建议：安装稳定版本或已知正常的版本。"
+
+msgid ""
+"Magisk Version: %s is detected.\n"
+"This version of Magisk is known to have issues.\n"
+"Recommendation: Install stable version or one that is known to be good."
+msgstr ""
+"检测到 Magisk 版本：%s。\n"
+"已知此版本的 Magisk 存在问题。\n"
+"建议：安装稳定版本或已知正常的版本。"
+
+msgid "Manage Devices"
+msgstr "管理设备"
+
+msgid "Manage Modules / Magisk Settings"
+msgstr "管理模块 / Magisk 设置"
+
+msgid "Manage device entries - delete, rename, enable/disable"
+msgstr "管理设备条目 - 删除、重命名、启用/禁用"
+
+msgid "Modules"
+msgstr "模块"
+
+msgid "No devices configured"
+msgstr "未配置设备"
+
+msgid "OTA"
+msgstr "OTA"
+
+msgid "Patch with BakaSU"
+msgstr "使用 BakaSU 修补"
+
+msgid "Patch with BakaSU LKM"
+msgstr "使用 BakaSU LKM 修补"
+
+msgid "Patch with KernelSU Legacy"
+msgstr "使用 KernelSU Legacy 修补"
+
+msgid "Patch with Wild_KSU"
+msgstr "使用 Wild_KSU 修补"
+
+msgid "Patch with Wild_KSU LKM"
+msgstr "使用 Wild_KSU LKM 修补"
+
+msgid ""
+"Please be patient ...\n"
+"\n"
+"During this process:\n"
+" ! Do not touch the device\n"
+" ! Do not unplug your device"
+msgstr ""
+"请耐心等待 ...\n"
+"\n"
+"在此过程中：\n"
+" ! 请勿触碰设备\n"
+" ! 请勿拔出设备数据线"
+
+msgid "Problematic Magisk Manager Version."
+msgstr "存在问题的 Magisk Manager 版本。"
+
+msgid "Problematic Magisk Version."
+msgstr "存在问题的 Magisk 版本。"
+
+msgid "Problematic Magisk Versions."
+msgstr "存在问题的 Magisk 版本。"
+
+msgid "Restart Failed"
+msgstr "重启失败"
+
+msgid "Restart Now"
+msgstr "立即重启"
+
+msgid "Rooted With: %s"
+msgstr "Root 方案：%s"
+
+msgid "Rooted With: %s (%s)"
+msgstr "Root 方案：%s（%s）"
+
+msgid "SHA-256: %s"
+msgstr "SHA-256：%s"
+
+msgid "SHA1  "
+msgstr "SHA1  "
+
+msgid "Scan All"
+msgstr "扫描全部"
+
+msgid "Scan All Devices"
+msgstr "扫描所有设备"
+
+msgid "Scan Enabled Devices"
+msgstr "扫描已启用设备"
+
+msgid ""
+"Scan all Devices\n"
+"Please manually select the device after the scan is completed."
+msgstr ""
+"扫描所有设备\n"
+"扫描完成后请手动选择设备。"
+
+msgid "Scan all connected devices regardless of enable/disable settings"
+msgstr "扫描所有已连接的设备，忽略启用/禁用设置"
+
+msgid ""
+"Scan only enabled Devices\n"
+"Please manually select the device after the scan is completed."
+msgstr ""
+"仅扫描已启用的设备\n"
+"扫描完成后请手动选择设备。"
+
+msgid "Scan only enabled devices (faster)"
+msgstr "仅扫描已启用的设备（更快）"
+
+msgid "Select directory containing keybox files"
+msgstr "选择包含 keybox 文件的目录"
+
+msgid "Select reference marking folder"
+msgstr "选择参考标记文件夹"
+
+msgid "Switch Slot potential concern"
+msgstr "切换槽位潜在风险"
+
+msgid "System (Auto)"
+msgstr "跟随系统（自动）"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "Theme Changed"
+msgstr "主题已更改"
+
+msgid "Theme changed to %s. A restart is required for the theme to apply."
+msgstr "主题已更改为 %s。需要重启以应用新主题。"
+
+msgid "Theme saved as %s, but Windows dark mode requires wxPython 4.3 or newer (currently %s)."
+msgstr "主题已保存为 %s，但 Windows 深色模式需要 wxPython 4.3 或更高版本（当前为 %s）。"
+
+msgid "❌ ERROR: Failed to open URL on device."
+msgstr "❌ 错误：无法在设备上打开 URL。"
+
+msgid "❌ ERROR: URL cannot be empty."
+msgstr "❌ 错误：URL 不能为空。"
+
+#. --- advanced_settings.py ---
+msgid "APatch Next Package Name"
+msgstr "APatch Next 包名"
+
+msgid "APatch Package Name"
+msgstr "APatch 包名"
+
+msgid "Auto-detect connected devices"
+msgstr "自动检测已连接的设备"
+
+msgid ""
+"Automatically monitor for connected, disconnected, or mode-changed ADB/Fastboot devices while idle.\n"
+"Automatically pauses during flashing, patching, and other operations."
+msgstr ""
+"空闲时自动监控 ADB/Fastboot 设备的连接、断开或模式切换。\n"
+"在刷写、修补及其他操作期间自动暂停。"
+
+msgid "BakaSU Package Name"
+msgstr "BakaSU 包名"
+
+msgid "Enable Advanced Options (only enable this if you know what you're doing)"
+msgstr "启用高级选项（仅在你清楚自己在做什么时启用）"
+
+msgid "Example: 90"
+msgstr "例如：90"
+
+msgid "KernelSU Package Name"
+msgstr "KernelSU 包名"
+
+msgid "KernelSU-Next Package Name"
+msgstr "KernelSU-Next 包名"
+
+msgid "Keybox Index"
+msgstr "Keybox 索引"
+
+msgid "Reboot to system timeout (seconds)"
+msgstr "重启到系统超时时间（秒）"
+
+msgid "Reset package name to default: %s"
+msgstr "将包名重置为默认值：%s"
+
+msgid ""
+"Select application appearance theme.\n"
+"Requires PixelFlasher restart to take effect."
+msgstr ""
+"选择应用程序外观主题。\n"
+"需要重启 PixelFlasher 才能生效。"
+
+msgid "Set the package name used to detect this rooting app."
+msgstr "设置用于检测此 Root 应用的包名。"
+
+msgid "Sets the timeout for rebooting to system"
+msgstr "设置重启到系统的超时时间"
+
+msgid "SukiSU Package Name"
+msgstr "SukiSU 包名"
+
+msgid ""
+"This will enable keybox indexing.\n"
+"This is useful if you process multiple keyboxes.\n"
+"Which can be used to analyze keyboxes and compare them to previously processed ones.\n"
+"This can help in identifying duplicate keyboxes"
+msgstr ""
+"此项将启用 keybox 索引。\n"
+"当你处理多个 keybox 时这非常有用，\n"
+"可用于分析 keybox 并与先前处理过的进行比对，\n"
+"从而帮助识别重复的 keybox。"
+
+msgid "Wild_KSU Package Name"
+msgstr "Wild_KSU 包名"
+
+#. --- backup_manager.py ---
+msgid ""
+"%s / %s Backups\n"
+"%s"
+msgstr ""
+"%s / %s 个备份\n"
+"%s"
+
+msgid ""
+"%s Backups\n"
+"%s"
+msgstr ""
+"%s 个备份\n"
+"%s"
+
+msgid "Date"
+msgstr "日期"
+
+msgid "Firmware"
+msgstr "固件"
+
+msgid "SHA1"
+msgstr "SHA1"
+
+#. --- custom_controls.py ---
+msgid "Select a folder"
+msgstr "选择一个文件夹"
+
+#. --- device_selector.py ---
+msgid "Device"
+msgstr "设备"
+
+msgid "Filename"
+msgstr "文件名"
+
+msgid "Last Updated"
+msgstr "最后更新"
+
+msgid "No devices available."
+msgstr "无可用设备。"
+
+msgid "Please select a device."
+msgstr "请选择一个设备。"
+
+#. --- factory_image_selector.py ---
+msgid "Download Error"
+msgstr "下载错误"
+
+msgid "Download in Browser"
+msgstr "在浏览器中下载"
+
+msgid ""
+"Opened in your browser. Use it to download:\n"
+"%s"
+msgstr ""
+"已在浏览器中打开。请使用浏览器下载：\n"
+"%s"
+
+msgid ""
+"Unable to open default browser for:\n"
+"%s"
+msgstr ""
+"无法打开默认浏览器以访问：\n"
+"%s"
+
+#. --- file_editor.py ---
+msgid "File Editor"
+msgstr "文件编辑器"
+
+#. --- ksu_asset_selector.py ---
+msgid "Release"
+msgstr "正式版"
+
+#. --- magisk_modules.py ---
+msgid "Cannot install module file '%s'."
+msgstr "无法安装模块文件“%s”。"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Enable / Disable %s modules"
+msgstr "启用 / 禁用 %s 模块"
+
+msgid "Enable / Disable modules"
+msgstr "启用 / 禁用模块"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Install %s module."
+msgstr "安装 %s 模块。"
+
+msgid "Install Pif / TS / TargetedFix Module"
+msgstr "安装 Pif / TS / TargetedFix 模块"
+
+msgid "Install ZygiskNext, ReZygisk or NeoZygisk module."
+msgstr "安装 ZygiskNext、ReZygisk 或 NeoZygisk 模块。"
+
+msgid "Magisk DB"
+msgstr "Magisk 数据库"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "NeoZygisk"
+msgstr "NeoZygisk"
+
+msgid "ReZygisk"
+msgstr "ReZygisk"
+
+msgid "Refresh %s modules list."
+msgstr "刷新 %s 模块列表。"
+
+msgid "Refresh modules list."
+msgstr "刷新模块列表。"
+
+msgid "Restore %s module."
+msgstr "恢复 %s 模块。"
+
+msgid "Select %s module file to install"
+msgstr "选择要安装的 %s 模块文件"
+
+msgid "Select the Zygisk module you want to install"
+msgstr "选择要安装的 Zygisk 模块"
+
+msgid "Uninstall %s module."
+msgstr "卸载 %s 模块。"
+
+msgid "Update %s module."
+msgstr "更新 %s 模块。"
+
+msgid "Zygisk Module"
+msgstr "Zygisk 模块"
+
+msgid "ZygiskNext"
+msgstr "ZygiskNext"
+
+#. --- manage_devices.py ---
+msgid ""
+"Are you sure you want to %s device\n"
+"%s?"
+msgstr ""
+"你确定要%s设备吗？\n"
+"%s"
+
+msgid ""
+"Are you sure you want to delete the device entry for\n"
+"%s?\n"
+"\n"
+"This will remove the device from the list, but it will be re-added on the next scan if still connected."
+msgstr ""
+"你确定要删除以下设备的条目吗？\n"
+"%s\n"
+"\n"
+"这会将该设备从列表中移除，但如果设备仍然连接，下次扫描时会重新添加。"
+
+msgid "Confirm %s"
+msgstr "确认%s"
+
+msgid "Confirm Delete"
+msgstr "确认删除"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Custom Display Label:"
+msgstr "自定义显示标签："
+
+msgid "Custom Label"
+msgstr "自定义标签"
+
+msgid "Custom label updated successfully."
+msgstr "自定义标签更新成功。"
+
+msgid "Delete Device"
+msgstr "删除设备"
+
+msgid "Device %s successfully."
+msgstr "设备已成功%s。"
+
+msgid "Device Actions"
+msgstr "设备操作"
+
+msgid "Device ID"
+msgstr "设备 ID"
+
+msgid "Device entry deleted successfully."
+msgstr "设备条目删除成功。"
+
+msgid "Devices"
+msgstr "设备"
+
+msgid "Enable / Disable"
+msgstr "启用 / 禁用"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "Enter custom name"
+msgstr "输入自定义名称"
+
+msgid "Failed to delete device entry."
+msgstr "删除设备条目失败。"
+
+msgid "Failed to toggle device state."
+msgstr "切换设备状态失败。"
+
+msgid "Failed to update custom label."
+msgstr "更新自定义标签失败。"
+
+msgid "Last Seen"
+msgstr "最后出现"
+
+msgid "Model"
+msgstr "型号"
+
+msgid "No device selected"
+msgstr "未选择设备"
+
+msgid "Please select a device first."
+msgstr "请先选择一个设备。"
+
+msgid ""
+"Set a custom label for this device to easily identify it in the menu.\n"
+"This does not affect the actual device name or functionality.\n"
+"e.g., OnePlus 5 - Daily Driver"
+msgstr ""
+"为此设备设置自定义标签，以便在菜单中轻松识别。\n"
+"这不会影响实际的设备名称或功能。\n"
+"例如：OnePlus 5 - 主力机"
+
+msgid ""
+"Tip: Set a custom label to easily\n"
+"identify your devices in the menu."
+msgstr ""
+"提示：设置自定义标签，以便在菜单中\n"
+"轻松识别你的设备。"
+
+msgid "Update Label"
+msgstr "更新标签"
+
+msgid "disable"
+msgstr "禁用"
+
+msgid "disabled"
+msgstr "禁用"
+
+msgid "enable"
+msgstr "启用"
+
+msgid "enabled"
+msgstr "启用"
+
+#. --- message_box_ex.py ---
+msgid "Abort"
+msgstr "中止"
+
+msgid "Stop"
+msgstr "停止"
+
+#. --- my_tools.py ---
+msgid "Add Separator"
+msgstr "添加分隔线"
+
+msgid "Add a new tool"
+msgstr "添加新工具"
+
+msgid "Add a separator"
+msgstr "添加分隔线"
+
+msgid "Arguments"
+msgstr "参数"
+
+msgid "Arguments to pass to the command"
+msgstr "传递给命令的参数"
+
+msgid "Close this dialog"
+msgstr "关闭此对话框"
+
+msgid "Command"
+msgstr "命令"
+
+msgid "Command to run"
+msgstr "要运行的命令"
+
+msgid "Directory"
+msgstr "目录"
+
+msgid "Directory to run the command in"
+msgstr "运行命令所在的目录"
+
+msgid "Down"
+msgstr "下移"
+
+msgid "Enable the tool"
+msgstr "启用此工具"
+
+msgid "Method 1"
+msgstr "方法 1"
+
+msgid "Method 2"
+msgstr "方法 2"
+
+msgid "Method 3"
+msgstr "方法 3"
+
+msgid "Method 4"
+msgstr "方法 4"
+
+msgid "Move selected tool down"
+msgstr "下移所选工具"
+
+msgid "Move selected tool up"
+msgstr "上移所选工具"
+
+msgid "My Tools Manager"
+msgstr "我的工具管理器"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove the selected tool"
+msgstr "移除所选工具"
+
+msgid "Run Detached"
+msgstr "独立运行"
+
+msgid "Run the command detached"
+msgstr "以独立方式运行命令"
+
+msgid ""
+"Shell method to use\n"
+"Method 3 is recommended."
+msgstr ""
+"要使用的 Shell 方法\n"
+"推荐使用方法 3。"
+
+msgid "Title"
+msgstr "标题"
+
+msgid "Title of the tool"
+msgstr "工具标题"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Up"
+msgstr "上移"
+
+msgid "Update"
+msgstr "更新"
+
+msgid "Update the selected tool"
+msgstr "更新所选工具"
+
+#. --- package_manager.py ---
+msgid "All items in the list (%s)"
+msgstr "列表中的所有项目（%s）"
+
+msgid "Choose which items and fields to include in the export:"
+msgstr "选择导出中包含的项目和字段："
+
+msgid "Compile for Speed"
+msgstr "以 Speed 模式编译"
+
+msgid "Denylist"
+msgstr "拒绝列表"
+
+msgid "Export"
+msgstr "导出"
+
+msgid "Export Package List Options"
+msgstr "导出软件包列表选项"
+
+msgid "Hide Unchecked"
+msgstr "隐藏未勾选"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "Load Preset"
+msgstr "加载预设"
+
+msgid "Select a preset packages / debloat list"
+msgstr "选择预设软件包 / 精简列表"
+
+msgid "Select packages from a preset / debloat list file"
+msgstr "从预设 / 精简列表文件中选择软件包"
+
+msgid "Selected (checked) items only (%s)"
+msgstr "仅选定（已勾选）的项目（%s）"
+
+msgid "Set SU Permission for: %s %s %s"
+msgstr "设置 SU 权限：%s %s %s"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "UID"
+msgstr "UID"
+
+msgid "User 0"
+msgstr "用户 0"
+
+#. --- partition_manager.py ---
+msgid "%s Partitions"
+msgstr "%s 个分区"
+
+msgid "Cannot save img file '%s'."
+msgstr "无法保存 img 文件“%s”。"
+
+msgid "Choose a directory where all the partition dumps should be saved."
+msgstr "选择用于保存所有分区导出的目录。"
+
+msgid "Dump / Backup"
+msgstr "导出 / 备份"
+
+msgid "Dump Partition"
+msgstr "导出分区"
+
+msgid "Dump partition"
+msgstr "导出分区"
+
+msgid "Dumps / Backups the checked partitions"
+msgstr "导出 / 备份已勾选的分区"
+
+msgid "Erase"
+msgstr "擦除"
+
+msgid "Erase Partition"
+msgstr "擦除分区"
+
+msgid "Erase Partition: %s"
+msgstr "擦除分区：%s"
+
+msgid "Erase checked partitions"
+msgstr "擦除已勾选的分区"
+
+msgid "Partition"
+msgstr "分区"
+
+msgid ""
+"WARNING!\n"
+"This is advanced feature.\n"
+"Unless you know what you are doing,\n"
+"you should not be touching this.\n"
+"\n"
+"YOU AND YOU ALONE ARE RESPONSIBLE FOR ANYTHING THAT HAPPENS TO YOUR DEVICE.\n"
+"THIS TOOL IS CODED WITH THE EXPRESS ASSUMPTION THAT YOU ARE FAMILIAR WITH\n"
+"ADB, MAGISK, ANDROID, ROOT AND PARTITION MANIPULATION.\n"
+"IT IS YOUR RESPONSIBILITY TO ENSURE THAT YOU KNOW WHAT YOU ARE DOING.\n"
+msgstr ""
+"警告！\n"
+"这是高级功能。\n"
+"除非你清楚自己在做什么，\n"
+"否则请勿触碰此功能。\n"
+"\n"
+"你本人须对设备发生的任何后果承担全部责任。\n"
+"本工具假定你熟悉 ADB、MAGISK、ANDROID、ROOT 及分区操作。\n"
+"请自行确保你清楚自己正在执行的操作。\n"
+
+msgid ""
+"You have selected to ERASE partition: %s\n"
+"Are you sure want to continue?"
+msgstr ""
+"你已选择擦除分区：%s\n"
+"确定要继续吗？"
+
+#. --- pf_modules.py ---
+msgid ""
+"\n"
+"    The selected patch is created by [Magisk Zygote64_32](https://github.com/Namelesswonder/magisk-files).<br/>\n"
+"\n"
+"    **PixelFlasher** detected a condition where a wipe is necessary to avoid bootloops.<br/>\n"
+"    You can learn about it [here](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/post-88504869\n"
+"    ) and [here](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/)<br/>\n"
+"\n"
+"    You have not selected the **Wipe Data** option.<br/>\n"
+"\n"
+"    It is strongly recommended that you Cancel and abort flashing, choose the **Wipe Data** option before continuing to flash.<br/>\n"
+"\n"
+"    If you insist to continue, you can press the **Continue** button, otherwise please press the **Cancel** button.<br/>\n"
+"    "
+msgstr ""
+"\n"
+"    所选补丁由 [Magisk Zygote64_32](https://github.com/Namelesswonder/magisk-files) 创建。<br/>\n"
+"\n"
+"    **PixelFlasher** 检测到当前情况需要清除数据以避免开机循环。<br/>\n"
+"    你可以在[此处](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/post-88504869\n"
+"    )和[此处](https://xdaforums.com/t/magisk-magisk-zygote64_32-enabling-32-bit-support-for-apps.4521029/)了解更多信息。<br/>\n"
+"\n"
+"    你尚未选择 **清除数据** 选项。<br/>\n"
+"\n"
+"    强烈建议你点击取消以中止刷写，选择 **清除数据** 选项后再继续刷写。<br/>\n"
+"\n"
+"    如果你坚持继续，可以点击 **继续** 按钮；否则请点击 **取消** 按钮。<br/>\n"
+"    "
+
+msgid ""
+"\n"
+"#                   WARNING! WARNING! WARNING! WARNING!\n"
+"**This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>\n"
+"\n"
+"**PixelFlasher** can create a downgrade patch by utilizing AVBTool to patch SPL value of `boot.img` from the downgrade firmware and match the current SPL value.\n"
+"This would allow a downgrade, however even if downgrade is successful, the phone might not operate optimally or at all.<br/>\n"
+"\n"
+"### How to get the Current SPL value\n"
+"  - **Option 1:** If the device is already rooted, and root access is granted to adb, PixelFlasher can extract it from the device.\n"
+"  - **Option 2:** Extract and select the `boot.img` file of the currently running firmware so that PixelFlasher can read the SPL value.\n"
+"  - **Option 3:** Manually specify the SPL value. (Format: YYYY-MM-DD) Example: 2024-12-05.\n"
+"\n"
+"### How to get the target `boot.img`\n"
+"  - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.\n"
+"\n"
+msgstr ""
+"\n"
+"#                   警告！警告！警告！警告！\n"
+"**这是一个实验性功能，除非你清楚自己在做什么，否则请勿继续。**<br/>\n"
+"\n"
+"**PixelFlasher** 可以通过 AVBTool 修补降级固件中 `boot.img` 的 SPL 值以匹配当前 SPL 值，从而创建降级补丁。\n"
+"这可以实现降级，但即使降级成功，手机也可能无法正常运行甚至完全无法启动。<br/>\n"
+"\n"
+"### 如何获取当前 SPL 值\n"
+"  - **选项 1：** 如果设备已获取 Root 权限，且已授予 adb Root 权限，PixelFlasher 可以直接从设备中提取。\n"
+"  - **选项 2：** 提取并选择当前运行固件的 `boot.img` 文件，以便 PixelFlasher 读取 SPL 值。\n"
+"  - **选项 3：** 手动指定 SPL 值。（格式：YYYY-MM-DD）例如：2024-12-05。\n"
+"\n"
+"### 如何获取目标 `boot.img`\n"
+"  - 目标 `boot.img` 将从 PixelFlasher 当前已处理并选定的固件镜像中自动选取。\n"
+"\n"
+
+msgid ""
+"\n"
+"# Available kernel flavors<br/>\n"
+"  - **KernelSU:** Sourced from `tiann/KernelSU` repository and recommended for use with `KernelSU`.\n"
+"  - **KernelSU-Next:** Sourced from `KernelSU-Next/KernelSU-Next` repository and recommended for use with `KernelSU-Next`.\n"
+"  - **WildKernels:** Sourced from `WildKernels/GKI_KernelSU_SUSFS` repository and recommended for use with `WildKSU` and `BakaSU`.\n"
+"  - **ShirkNeko:** Sourced from `ShirkNeko/GKI_KernelSU_SUSFS` repository and recommended for use with SukiSU.\n"
+"  - **MiRinFork:** Sourced from `MiRinFork/GKI_SukiSU_SUSFS` repository and recommended for use with SukiSU.\n"
+"  - **Manual:** User provides the kernel (Not recommended for beginers).\n"
+"\n"
+"## Select Option\n"
+"  - **Latest Release:** Picks the latest stable release of the selected kernel flavor.\n"
+"  - **Latest Pre-Release:** Picks the latest pre-release of the selected kernel flavor.\n"
+"  - **Latest Release or Pre-Release:** Picks the latest available release, whether stable or pre-release.\n"
+"  - **All releases (including older ones):** Searches through all releases to find the best match.\n"
+"\n"
+"Depending on the selected rooting app option,\n"
+"PixelFlasher will offer available choices and recommend a suitable kernel flavor.<br/>\n"
+"However you're free to choose the kernel of your choice.\n"
+msgstr ""
+"\n"
+"# 可用的内核分支<br/>\n"
+"  - **KernelSU：** 来自 `tiann/KernelSU` 仓库，推荐与 `KernelSU` 配合使用。\n"
+"  - **KernelSU-Next：** 来自 `KernelSU-Next/KernelSU-Next` 仓库，推荐与 `KernelSU-Next` 配合使用。\n"
+"  - **WildKernels：** 来自 `WildKernels/GKI_KernelSU_SUSFS` 仓库，推荐与 `WildKSU` 和 `BakaSU` 配合使用。\n"
+"  - **ShirkNeko：** 来自 `ShirkNeko/GKI_KernelSU_SUSFS` 仓库，推荐与 SukiSU 配合使用。\n"
+"  - **MiRinFork：** 来自 `MiRinFork/GKI_SukiSU_SUSFS` 仓库，推荐与 SukiSU 配合使用。\n"
+"  - **手动：** 由用户自行提供内核（不推荐新手使用）。\n"
+"\n"
+"## 选择选项\n"
+"  - **最新正式版：** 选择所选内核分支的最新稳定正式版。\n"
+"  - **最新预发布版：** 选择所选内核分支的最新预发布版。\n"
+"  - **最新正式版或预发布版：** 选择最新可用的版本，无论正式版还是预发布版。\n"
+"  - **所有版本（包括旧版本）：** 在所有版本中搜索以找到最佳匹配。\n"
+"\n"
+"根据所选的 Root 应用选项，\n"
+"PixelFlasher 会提供可用选项并推荐合适的内核分支。<br/>\n"
+"不过你也可以自由选择自己喜欢的内核。\n"
+
+msgid ""
+"\n"
+"## Select dynamic module mount\n"
+"\n"
+"- **System MagicMount**\n"
+"  `Magic Mount is more stable and compatible (when supported, mostly older versions).`\n"
+"- **OverlayFS**\n"
+"- **Dynamic**\n"
+"  `Recommended for newer versions.`\n"
+"\n"
+msgstr ""
+"\n"
+"## 选择动态模块挂载方式\n"
+"\n"
+"- **系统 MagicMount**\n"
+"  `Magic Mount 更稳定且兼容性更好（在支持的情况下，主要用于旧版本）。`\n"
+"- **OverlayFS**\n"
+"- **动态**\n"
+"  `推荐用于较新版本。`\n"
+"\n"
+
+msgid ""
+"\n"
+"**PixelFlasher** can create a patch by using different extracted images.<br/>\n"
+"\n"
+"This is a summary of what each rooting system typically patches.<br/>\n"
+"\n"
+"- **Magisk** patches the ramdisk in `init_boot` if it exists, otherwise it patches Ramdisk in `boot`.<br/>\n"
+"\n"
+"- **Apatch** patches the kernel in `boot`.<br/>\n"
+"\n"
+"- **KernelSU**, **KernelSU-Next**, **SukiSU**, **Wild_KSU** and **BakaSU** (non LKM options) patches the kernel in `boot`.<br/>\n"
+"\n"
+"- **KernelSU LKM**, **KernelSU-Next LKM**, **SukiSU LKM**, **Wild_KSU LKM** and **BakaSU LKM** patches the ramdisk in the following priority order:\n"
+"  `vendor_boot/ramdisk`, `vendor_boot/init_boot`, `init_boot/ramdisk`, `boot/ramdisk`<br/>\n"
+"  _**Note:** Due to a bug in KSUN which fails to detect root, for the time being PixelFlasher_\n"
+"  _will prioritize init_boot over vendor_boot until the issue is addressed in KSUN._<br/>\n"
+"\n"
+"- **Custom** allows you to select any image to patch.<br/>\n"
+"\n"
+"Depending on the selected rooting option,\n"
+"PixelFlasher will offer available choices and recommend the best image for patching.<br/>\n"
+"Unless you know what you're doing, it is recommended that you choose the default suggested selection.\n"
+msgstr ""
+"\n"
+"**PixelFlasher** 可以使用不同的已提取镜像来创建补丁。<br/>\n"
+"\n"
+"以下是各 Root 方案通常修补目标的摘要。<br/>\n"
+"\n"
+"- **Magisk** 会在存在 `init_boot` 时修补其中的 ramdisk，否则修补 `boot` 中的 ramdisk。<br/>\n"
+"\n"
+"- **Apatch** 修补 `boot` 中的内核。<br/>\n"
+"\n"
+"- **KernelSU**、**KernelSU-Next**、**SukiSU**、**Wild_KSU** 和 **BakaSU**（非 LKM 选项）修补 `boot` 中的内核。<br/>\n"
+"\n"
+"- **KernelSU LKM**、**KernelSU-Next LKM**、**SukiSU LKM**、**Wild_KSU LKM** 和 **BakaSU LKM** 按以下优先级顺序修补 ramdisk：\n"
+"  `vendor_boot/ramdisk`、`vendor_boot/init_boot`、`init_boot/ramdisk`、`boot/ramdisk`<br/>\n"
+"  _**注意：** 由于 KSUN 存在无法检测 Root 的缺陷，在 KSUN 修复此问题之前，PixelFlasher_\n"
+"  _将暂时优先选择 init_boot 而非 vendor_boot。_<br/>\n"
+"\n"
+"- **自定义** 允许你选择任意镜像进行修补。<br/>\n"
+"\n"
+"根据所选的 Root 方案，\n"
+"PixelFlasher 将提供可用选项并推荐最佳修补镜像。<br/>\n"
+"除非你清楚自己在做什么，否则建议采用默认推荐选择。\n"
+
+msgid ""
+"\n"
+"**PixelFlasher** can create a patch by utilizing different methods.<br/>\n"
+"\n"
+"This is a summary of available methods.<br/>\n"
+"\n"
+"1. If already rooted, and root access is granted to adb, PixelFlasher can utilize magisk in /data/adb/magisk (core Magisk) and create a patch without user interaction.<br/>\n"
+"\n"
+"2. If Magisk application is not hidden, PixelFlasher can unpack it and utilize it to create a patch without user interaction.<br/>\n"
+"\n"
+"3. PixelFlasher can programmatically control (using UIAutomator) the user interface of the installed Magisk and click on buttons to create a patch.\n"
+"This method is not supported on all phones, and is prone to problems due to timing issues, screen being locked, or user interacting with the screen while PixelFlasher is creating a patch.\n"
+"This method is usually not recommended.<br/>\n"
+"\n"
+"4. PixelFlasher can transfer the stock file to /sdcard/Download/ (can be customized), Launch Magisk, and prompt the user to select the file and create a patch.\n"
+"PixelFlasher will wait for the user to complete the task and then hit OK to continue.\n"
+"This method involves user interaction hence it is also not recommended, and it is only kept for power users.<br/>\n"
+"\n"
+"5. PixelFlasher can create a patch from a Magisk App (apk) that you select and provide without installing the app.\n"
+"This is handy when you want to create a patch using Magisk that is different than what is currently installed.\n"
+"One common use case would be when you want to create a patch with an older version of Magisk.\n"
+"\n"
+"Depending on the state of your phone (root, Magisk versions, Magisk hidden ...)\n"
+"PixelFlasher will offer available choices and recommend the best method to utilize for patching.\n"
+"Unless you know what you're doing, it is recommended that you take the default suggested selection.\n"
+msgstr ""
+"\n"
+"**PixelFlasher** 可以使用多种方法来创建补丁。<br/>\n"
+"\n"
+"以下是可用方法的摘要。<br/>\n"
+"\n"
+"1. 如果设备已获取 Root 权限且已授予 adb Root 权限，PixelFlasher 可以直接调用 /data/adb/magisk 中的 Magisk（核心 Magisk），无需用户交互即可创建补丁。<br/>\n"
+"\n"
+"2. 如果 Magisk 应用未被隐藏，PixelFlasher 可以解包该应用并利用其创建补丁，无需用户交互。<br/>\n"
+"\n"
+"3. PixelFlasher 可以通过程序控制（使用 UIAutomator）已安装 Magisk 的用户界面并自动点击按钮来创建补丁。\n"
+"并非所有手机都支持此方法，且容易因时机问题、锁屏或在 PixelFlasher 创建补丁期间用户触碰屏幕而出错。\n"
+"通常不推荐使用此方法。<br/>\n"
+"\n"
+"4. PixelFlasher 可以将原厂文件传输到 /sdcard/Download/（可自定义），启动 Magisk，并提示用户手动选择文件创建补丁。\n"
+"PixelFlasher 将等待用户完成操作并点击“确定”后继续。\n"
+"由于需要人工操作，此方法同样不推荐，仅保留给高级用户。<br/>\n"
+"\n"
+"5. PixelFlasher 可以使用你选择并提供的 Magisk 应用（APK）创建补丁，而无需安装该应用。\n"
+"当你想使用与当前已安装版本不同的 Magisk 来创建补丁时（例如使用旧版 Magisk 创建补丁），此方法非常实用。\n"
+"\n"
+"根据手机状态（是否已 Root、Magisk 版本、Magisk 是否隐藏等），\n"
+"PixelFlasher 将提供可用选项并推荐最佳修补方法。\n"
+"除非你清楚自己在做什么，否则建议采用默认推荐选择。\n"
+
+msgid "## Magisk should now be running on your phone\n"
+msgstr "## Magisk 现在应该已在你的手机上运行\n"
+
+msgid ""
+"**%s (%s) is not installed.**<br/>\n"
+"\n"
+msgstr ""
+"**未安装 %s（%s）。**<br/>\n"
+"\n"
+
+msgid "**KB Stats Options**<br/>\n"
+msgstr "**KB 统计选项**<br/>\n"
+
+msgid "- Click on **Install** or **Upgrade** in the section under **Magisk** block (Not App)\n"
+msgstr "- 点击 **Magisk** 栏下方的 **安装** 或 **升级**（注意不是应用栏）\n"
+
+msgid "- Click on **Select and patch a file**\n"
+msgstr "- 点击 **选择并修补一个文件**\n"
+
+msgid "- Select `%s` in `%s` \n"
+msgstr "- 选择 `%s`（位于 `%s`） \n"
+
+msgid "- Then hit **Let's go**\n"
+msgstr "- 然后点击 **开始**\n"
+
+msgid "Add Missing Files ..."
+msgstr "添加缺失文件 ..."
+
+msgid "Advanced Flash Options"
+msgstr "高级刷写选项"
+
+msgid "Anti-rollback warning"
+msgstr "防回滚警告"
+
+msgid "Cancel (Recommended)"
+msgstr "取消（推荐）"
+
+msgid "Check File Exists"
+msgstr "检查文件是否存在"
+
+msgid "Click Yes to continue or Hit No to abort."
+msgstr "点击“是”继续，或点击“否”中止。"
+
+msgid "Click on **Done creating the patch, continue** button <br/>\n"
+msgstr "点击 **补丁创建完成，继续** 按钮 <br/>\n"
+
+msgid "Continue Flashing (I know what I'm doing)"
+msgstr "继续刷写（我清楚自己在做什么）"
+
+msgid "Custom Superkey"
+msgstr "自定义 Superkey"
+
+msgid "Delete temporary files"
+msgstr "删除临时文件"
+
+msgid "Do you want to continue regardless?\n"
+msgstr "你仍要继续吗？\n"
+
+msgid "Do you want to continue to flash with the above options?\n"
+msgstr "是否继续使用上述选项进行刷写？\n"
+
+msgid "Downgrade Patch Creation"
+msgstr "创建降级补丁"
+
+msgid "Dynamic"
+msgstr "动态"
+
+msgid "Enter SPL value"
+msgstr "输入 SPL 值"
+
+msgid "Enter the SPL value (YYYY-MM-DD):"
+msgstr "输入 SPL 值（YYYY-MM-DD）："
+
+msgid "Flash Boot - Confirm Flash"
+msgstr "刷写启动镜像 - 确认刷写"
+
+msgid "Flash stock to other partitions (if available)"
+msgstr "向其他分区刷写原厂镜像（如果可用）"
+
+msgid ""
+"If you have %s already installed but PixelFlasher did not detect it, this is probably because the package name is either spoofed or not correctly set, in which case you should cancel out of this dialog and go to Settings and set the App's package name.<br/>\n"
+"\n"
+msgstr ""
+"如果你已安装 %s 但 PixelFlasher 未能检测到，可能是因为包名已被隐藏伪装或未正确设置。在这种情况下，请取消此对话框，前往“设置”中配置该应用的包名。<br/>\n"
+"\n"
+
+msgid ""
+"If your device is a newer Pixel device, it may not be in the list of supported devices yet.\n"
+"\n"
+msgstr ""
+"如果你的设备是较新款的 Pixel 设备，可能尚未收录到支持设备列表中。\n"
+"\n"
+
+msgid "In case it takes excessively long, it could possibly be due to improper or\n"
+msgstr "如果耗时过长，可能是由于\n"
+
+msgid "Incompatible Magisk"
+msgstr "不兼容的 Magisk"
+
+msgid "Install the selected"
+msgstr "安装所选项"
+
+msgid "KB Stats"
+msgstr "KB 统计"
+
+msgid "List Missing Files"
+msgstr "列出缺失文件"
+
+msgid "List Unique Files"
+msgstr "列出唯一文件"
+
+msgid "List Unmarked Entries ..."
+msgstr "列出未标记条目 ..."
+
+msgid "List Valid Entries"
+msgstr "列出有效条目"
+
+msgid "Live Boot - Confirm Flash"
+msgstr "实时启动 - 确认刷写"
+
+msgid "Low disk space"
+msgstr "磁盘空间不足"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Manual, let me provide my own apk"
+msgstr "手动，让我提供自己的 APK"
+
+msgid "Non-Pixel Device Detected"
+msgstr "检测到非 Pixel 设备"
+
+msgid "Option 1"
+msgstr "选项 1"
+
+msgid "Option 2"
+msgstr "选项 2"
+
+msgid "Option 3"
+msgstr "选项 3"
+
+msgid "Other Magisk"
+msgstr "其他 Magisk"
+
+msgid "Otherwise select one of the available release variants below or provide an APK manually.<br/>\n"
+msgstr "否则请在下方选择一个可用的发布变体，或手动提供 APK。<br/>\n"
+
+msgid "Patch com.android.build.boot.fingerprint"
+msgstr "修补 com.android.build.boot.fingerprint"
+
+msgid "Patch com.android.build.boot.security_patch"
+msgstr "修补 com.android.build.boot.security_patch"
+
+msgid "Patching decision"
+msgstr "修补决策"
+
+msgid "Patching is only supported on Pixel devices.\n"
+msgstr "仅 Pixel 设备支持修补。\n"
+
+msgid "Please enter a Superkey"
+msgstr "请输入 Superkey"
+
+msgid "Please follow these steps in Magisk.\n"
+msgstr "请在 Magisk 中按照以下步骤操作。\n"
+
+msgid "Please make sure the %s file you are trying to patch,\n"
+msgstr "请确保你正尝试修补的 %s 文件，\n"
+
+msgid "Press OK to continue or CANCEL to abort.\n"
+msgstr "按“确定”继续，或按“取消”中止。\n"
+
+msgid "Process KB Index"
+msgstr "处理 KB 索引"
+
+msgid "Remove Missing Entries from kb_index"
+msgstr "从 kb_index 中移除缺失条目"
+
+msgid "Save Patched Magisk File"
+msgstr "保存已修补的 Magisk 文件"
+
+msgid "Security patch mismatch"
+msgstr "安全补丁不匹配"
+
+msgid "Select %s Application"
+msgstr "选择 %s 应用"
+
+msgid "Select Magisk Application"
+msgstr "选择 Magisk 应用"
+
+msgid "Select dynamic module mount system"
+msgstr "选择动态模块挂载系统"
+
+msgid "Select the kernel flavor"
+msgstr "选择内核分支"
+
+msgid "Select the kernel image to use."
+msgstr "选择要使用的内核镜像。"
+
+msgid "Slot mismatch warning"
+msgstr "槽位不匹配警告"
+
+msgid ""
+"The SUPERKEY has higher privileges than root access.\n"
+"Weak or compromised keys can result in unauthorized control of your device.\n"
+"It is critical to use robust keys and safeguard them from exposure to maintain the security of your device.\n"
+"\n"
+"The length of superkey should be at least 8 characters and include both numbers and letters."
+msgstr ""
+"SUPERKEY 拥有比 Root 权限更高的权限。\n"
+"弱密钥或泄露的密钥可能导致他人未经授权控制你的设备。\n"
+"请务必使用强密钥并妥善保管，避免泄露，以维护设备安全。\n"
+"\n"
+"Superkey 长度至少应为 8 个字符，且同时包含数字和字母。"
+
+msgid ""
+"The current version of APatch can create a patch without a custom superkey. (Default)\n"
+"If you choose to use a custom superkey, you will be prompted to enter one.\n"
+"\n"
+"Do you want to use a custom superkey?"
+msgstr ""
+"当前版本的 APatch 无需自定义 Superkey 即可创建补丁。（默认）\n"
+"如果选择使用自定义 Superkey，系统将提示你输入一个。\n"
+"\n"
+"是否要使用自定义 Superkey？"
+
+msgid ""
+"The following partitions differ between slots: %(partitions)s.\n"
+"\n"
+"Flashing these partitions to both slots may cause boot or compatibility problems.\n"
+"Continue regardless?"
+msgstr ""
+"以下分区在两个槽位之间存在差异：%(partitions)s。\n"
+"\n"
+"将这些分区刷写到两个槽位可能会导致启动或兼容性问题。\n"
+"确定仍要继续吗？"
+
+msgid ""
+"The selected %s is from: %s\n"
+"\n"
+msgstr ""
+"所选 %s 来自：%s\n"
+"\n"
+
+msgid ""
+"The selected factory image contains %(image_size).2f GB of image data and may need %(required_space).2f GB of temporary space, including 5%% headroom.\n"
+"Only 80%% of available disk space is counted to account for user quotas.\n"
+"\n"
+"Insufficient space may cause the flash to fail and leave the device partially updated.\n"
+"\n"
+"Continue anyway?"
+msgstr ""
+"所选原厂镜像包含 %(image_size).2f GB 的镜像数据，可能需要 %(required_space).2f GB 的临时空间（包含 5%% 的余量）。\n"
+"考虑到用户配额，仅计入可用磁盘空间的 80%%。\n"
+"\n"
+"空间不足可能导致刷写失败，使设备处于部分更新状态。\n"
+"\n"
+"确定仍要继续吗？"
+
+msgid ""
+"The selected factory or OTA image has anti-rollback implications.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Flashing may permanently prevent returning to firmware with lower rollback indexes."
+msgstr ""
+"所选原厂镜像或 OTA 镜像涉及防回滚机制。\n"
+"\n"
+"%(details)s\n"
+"\n"
+"刷写后可能会永久无法回退到防回滚索引更低的固件。"
+
+msgid ""
+"The selected image security patch date does not match the target slot partition.\n"
+"\n"
+"%(details)s\n"
+"\n"
+"Continue flashing anyway?"
+msgstr ""
+"所选镜像的安全补丁日期与目标槽位分区不匹配。\n"
+"\n"
+"%(details)s\n"
+"\n"
+"确定仍要继续刷写吗？"
+
+msgid "Use Magisk Application"
+msgstr "使用 Magisk 应用"
+
+msgid "Use Rooted Magisk"
+msgstr "使用已 Root 的 Magisk"
+
+msgid "Use UIAutomator"
+msgstr "使用 UIAutomator"
+
+msgid "Use boot.img"
+msgstr "使用 boot.img"
+
+msgid "Use init_boot.img"
+msgstr "使用 init_boot.img"
+
+msgid "Use vendor_boot"
+msgstr "使用 vendor_boot"
+
+msgid "WARNING! Incompatible Magisk"
+msgstr "警告！不兼容的 Magisk"
+
+msgid ""
+"WARNING! Please wait for the OTA merging to complete.\n"
+"Check the logcat window for the completion message.\n"
+"You can close the logcat window when done."
+msgstr ""
+"警告！请等待 OTA 合并完成。\n"
+"请在 logcat 窗口中查看完成消息。\n"
+"完成后即可关闭 logcat 窗口。"
+
+msgid ""
+"WARNING: Your phone model is: %s\n"
+"\n"
+msgstr ""
+"警告：你的手机型号是：%s\n"
+"\n"
+
+msgid "When done creating the patch in Magisk <br/>\n"
+msgstr "在 Magisk 中创建补丁完成后 <br/>\n"
+
+msgid "Wipe is required."
+msgstr "需要清除数据。"
+
+msgid ""
+"You can also choose to edit the script before continuing,\n"
+"in case you want to customize it.(Only choose this if you know what you are doing)\n"
+"\n"
+msgstr ""
+"你也可以选择在继续前编辑脚本，\n"
+"以便自定义内容。（仅在你清楚自己在做什么时选择此项）\n"
+"\n"
+
+msgid "_If it is not, you  can try starting in manually._\n"
+msgstr "_如果没有运行，你可以尝试手动启动。_\n"
+
+msgid "_PixelFlasher will automatically detect your device and continue once it reaches %s mode, "
+msgstr "_PixelFlasher 将自动检测你的设备，并在其进入 %s 模式后继续， "
+
+msgid "_PixelFlasher will automatically detect your watch and continue once it reaches bootloader mode, "
+msgstr "_PixelFlasher 将自动检测你的手表，并在其进入 bootloader 模式后继续， "
+
+msgid "_PixelFlasher will automatically detect your watch once it boots to system, "
+msgstr "_PixelFlasher 将在手表启动至系统后自动检测， "
+
+msgid "adb command, this could possibly take a long time and PixelFlasher\n"
+msgstr "adb 命令，这可能需要较长时间，且 PixelFlasher\n"
+
+msgid "boot / init_boot / vendor_boot image to create patch from."
+msgstr "用于创建补丁的 boot / init_boot / vendor_boot 镜像。"
+
+msgid "boot / init_boot image to create patch from."
+msgstr "用于创建补丁的 boot / init_boot 镜像。"
+
+msgid "fastboot commands, this could possibly take a long time and PixelFlasher\n"
+msgstr "fastboot 命令，这可能需要较长时间，且 PixelFlasher\n"
+
+msgid "faulty fastboot drivers.\n"
+msgstr "fastboot 驱动不当或存在故障。\n"
+
+msgid ""
+"is for the selected device: %s\n"
+"\n"
+msgstr ""
+"适用于当前所选设备：%s\n"
+"\n"
+
+msgid "or click on **Done rebooting to system, continue** button when the watch OS fully loads._\n"
+msgstr "或者在手表系统完全加载后点击 **已完成重启至系统，继续** 按钮。_\n"
+
+msgid "or you can click on **Done rebooting to %s, continue** button_ <br/>\n"
+msgstr "或者你可以点击 **已完成重启至 %s，继续** 按钮_ <br/>\n"
+
+msgid "or you can click on **Done rebooting to bootloader, continue** button_ <br/>\n"
+msgstr "或者你可以点击 **已完成重启至 bootloader，继续** 按钮_ <br/>\n"
+
+msgid ""
+"will appear frozen. PLEASE BE PATIENT and don't interrupt the process.\n"
+"\n"
+msgstr ""
+"将看似无响应。请耐心等待，切勿中断此过程。\n"
+"\n"
+
+msgid "will appear frozen. PLEASE BE PATIENT. \n"
+msgstr "将看似无响应。请耐心等待。 \n"
+
+msgid ""
+"⚠️ Magisk versions older than 30.6 may not work correctly on this firmware.\n"
+"Are you sure want to continue?"
+msgstr ""
+"⚠️ 低于 30.6 的 Magisk 版本可能无法在此固件上正常工作。\n"
+"确定要继续吗？"
+
+msgid "⚠️ Magisk versions older than 30.6 may not work correctly on this firmware.."
+msgstr "⚠️ 低于 30.6 的 Magisk 版本可能无法在此固件上正常工作。"
+
+msgid "⚠️ Wait for OTA Merging completion."
+msgstr "⚠️ 等待 OTA 合并完成。"
+
+msgid "✅ Firmware SHA256 Match"
+msgstr "✅ 固件 SHA256 匹配"
+
+msgid "❌ Encountered an error while running the flash boot script."
+msgstr "❌ 运行刷写启动镜像脚本时出错。"
+
+#. --- pif_manager.py ---
+msgid ""
+"\n"
+"\n"
+"Extracted data:\n"
+msgstr ""
+"\n"
+"\n"
+"提取的数据：\n"
+
+msgid "All Betas"
+msgstr "所有测试版"
+
+msgid ""
+"Are you sure you want to delete the target '%s'?\n"
+"This will remove the target and its associated %s file from the device."
+msgstr ""
+"你确定要删除目标“%s”吗？\n"
+"这将从设备上移除该目标及其关联的 %s 文件。"
+
+msgid "Beta Device"
+msgstr "测试版设备"
+
+msgid "Canaries"
+msgstr "Canary 版本"
+
+msgid "Canary Device"
+msgstr "Canary 设备"
+
+msgid "Canary Emulator"
+msgstr "Canary 模拟器"
+
+msgid "Canary Miner Catalog"
+msgstr "Canary 提取器目录"
+
+msgid "Canary Miner Selection"
+msgstr "Canary 提取器选择"
+
+msgid "Canary selection cancelled."
+msgstr "已取消 Canary 选择。"
+
+msgid "Catalog"
+msgstr "目录"
+
+msgid "Confirm Deletion"
+msgstr "确认删除"
+
+msgid "Error processing factory image"
+msgstr "处理原厂镜像时出错"
+
+msgid ""
+"Extracting fingerprint and security patch from factory image using PixelPlucker...\n"
+"Please wait..."
+msgstr ""
+"正在使用 PixelPlucker 从原厂镜像提取指纹和安全补丁...\n"
+"请稍候..."
+
+msgid ""
+"Extracting fingerprint and security patch from system/vendor/product partitions using PixelPlucker...\n"
+"Please wait..."
+msgstr ""
+"正在使用 PixelPlucker 从 system/vendor/product 分区提取指纹和安全补丁...\n"
+"请稍候..."
+
+msgid "Factory Images"
+msgstr "原厂镜像"
+
+msgid "Failed to add target '%s' to device."
+msgstr "无法将目标“%s”添加到设备。"
+
+msgid "Failed to extract fingerprint and security patch from factory image"
+msgstr "从原厂镜像提取指纹和安全补丁失败"
+
+msgid "Failed to extract fingerprint and security patch from partitions"
+msgstr "从分区提取指纹和安全补丁失败"
+
+msgid "Failed to parse fingerprint from factory image"
+msgstr "从原厂镜像解析指纹失败"
+
+msgid "Failed to parse fingerprint from partitions"
+msgstr "从分区解析指纹失败"
+
+msgid "Forces First API value(s) to %s"
+msgstr "强制将 First API 值设为 %s"
+
+msgid "Get the Canary miner"
+msgstr "获取 Canary 提取器"
+
+msgid "Get the latest Vagelis1608 Canary pif."
+msgstr "获取最新的 Vagelis1608 Canary pif。"
+
+msgid "Main Channel"
+msgstr "主渠道"
+
+msgid "Option 1: Pluck Fingerprint and Security Patch from vbmeta_system (Fastest)"
+msgstr "选项 1：从 vbmeta_system 提取指纹和安全补丁（最快）"
+
+msgid "Option 2: Pluck Fingerprint and Security Patch from system/vendor/product (Normal speed)"
+msgstr "选项 2：从 system/vendor/product 提取指纹和安全补丁（正常速度）"
+
+msgid "Option 3: Extract build.prop from system/vendor/product and process those (Slowest)"
+msgstr "选项 3：从 system/vendor/product 提取 build.prop 并进行处理（最慢）"
+
+msgid "Pixel Factory Image Detected"
+msgstr "检测到 Pixel 原厂镜像"
+
+msgid "PixelPlucker binary not found"
+msgstr "未找到 PixelPlucker 可执行文件"
+
+msgid "Please make a selection"
+msgstr "请做出选择"
+
+msgid "Run %s Action"
+msgstr "运行 %s 操作"
+
+msgid "Run Module Action"
+msgstr "运行模块操作"
+
+msgid "Select a Canary or Beta factory image:"
+msgstr "选择一个 Canary 或测试版原厂镜像："
+
+msgid "Select a factory image to use:"
+msgstr "选择要使用的原厂镜像："
+
+msgid "Spoof Vending Fingerprint"
+msgstr "伪造 Vending 指纹"
+
+msgid "Spoof Vending SDK"
+msgstr "伪造 Vending SDK"
+
+msgid "Stable Channel (Recommended)"
+msgstr "稳定渠道（推荐）"
+
+msgid "Target '%s' already exists in the list."
+msgstr "目标“%s”已存在于列表中。"
+
+msgid "Target Exists"
+msgstr "目标已存在"
+
+msgid "Telegram Factory Images"
+msgstr "Telegram 原厂镜像"
+
+msgid "Unknown Build"
+msgstr "未知构建版本"
+
+msgid "You selected a Pixel Factory image. How would you like to process it?"
+msgstr "你选择了 Pixel 原厂镜像。你希望如何处理？"
+
+#. --- runtime.py ---
+msgid ""
+"\n"
+"# Available Beta sources<br/>\n"
+"- **Automatic:** PixelFlasher automatically chooses the most recent option.\n"
+"- **OTA:** Sourced from Pixel beta OTA images.\n"
+"- **Factory:** Sourced from Pixel beta factory images.\n"
+"- **GSI:** Sourced from Pixel GSI images.\n"
+"- **Flash Tool:** Sourced from Android Flash Tool (Flashstation API) beta factory images.\n"
+msgstr ""
+"\n"
+"# 可用的测试版来源<br/>\n"
+"- **自动：** PixelFlasher 自动选择最新的来源。\n"
+"- **OTA：** 来自 Pixel 测试版 OTA 镜像。\n"
+"- **原厂镜像：** 来自 Pixel 测试版原厂镜像。\n"
+"- **GSI：** 来自 Pixel GSI 镜像。\n"
+"- **Flash Tool：** 来自 Android Flash Tool（Flashstation API）测试版原厂镜像。\n"
+
+msgid "Asset Not Found"
+msgstr "未找到资源文件"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Factory Image"
+msgstr "原厂镜像"
+
+msgid "Flash Tool"
+msgstr "Flash Tool"
+
+msgid "GSI Image"
+msgstr "GSI 镜像"
+
+msgid "Low memory mode recommended"
+msgstr "建议使用低内存模式"
+
+msgid ""
+"Multiple KernelSU assets found for %s-%s.x\n"
+"Requested version: %s"
+msgstr ""
+"找到多个适用于 %s-%s.x 的 KernelSU 资源文件\n"
+"请求的版本：%s"
+
+msgid "No Releases Found"
+msgstr "未找到发布版本"
+
+msgid ""
+"No pre-releases found for %s/%s.\n"
+"\n"
+"Would you like to search in all releases (including older ones)?"
+msgstr ""
+"未在 %s/%s 中找到预发布版本。\n"
+"\n"
+"是否要在所有版本（包括旧版本）中搜索？"
+
+msgid ""
+"No releases found for %s/%s.\n"
+"\n"
+"Would you like to search in all releases (including older ones)?"
+msgstr ""
+"未在 %s/%s 中找到发布版本。\n"
+"\n"
+"是否要在所有版本（包括旧版本）中搜索？"
+
+msgid "OTA Image"
+msgstr "OTA 镜像"
+
+msgid "SPL Mismatch Warning"
+msgstr "SPL 不匹配警告"
+
+msgid "Select %s Device"
+msgstr "选择 %s 设备"
+
+msgid "Select Beta print source"
+msgstr "选择测试版指纹来源"
+
+msgid "Select Factory Device"
+msgstr "选择原厂镜像设备"
+
+msgid "Select Flash Tool Beta Device"
+msgstr "选择 Flash Tool 测试版设备"
+
+msgid "Select KernelSU Asset"
+msgstr "选择 KernelSU 资源文件"
+
+msgid "Select OTA Device"
+msgstr "选择 OTA 设备"
+
+msgid "Select a %s device:"
+msgstr "选择一个 %s 设备："
+
+msgid "Select a %s file"
+msgstr "选择一个 %s 文件"
+
+msgid "Select a Factory device:"
+msgstr "选择一个原厂镜像设备："
+
+msgid "Select a Flash Tool Beta device:"
+msgstr "选择一个 Flash Tool 测试版设备："
+
+msgid "Select a file from %s to fetch"
+msgstr "选择要从 %s 获取的文件"
+
+msgid "Select an OTA device:"
+msgstr "选择一个 OTA 设备："
+
+msgid "The archive is too large for the fast in-memory ZIP scan. Enable the 'System has low memory' option and try again. This slower mode uses disk instead of memory for nested archives."
+msgstr "压缩包体积过大，无法使用快速内存 ZIP 扫描。请启用“系统内存不足”选项后重试。该较慢模式将使用磁盘而非内存来处理嵌套压缩包。"
+
+msgid ""
+"The asset '%s' was not found in the latest release of %s/%s.\n"
+"\n"
+"Would you like to search in older releases?"
+msgstr ""
+"资源文件“%s”在 %s/%s 的最新版本中未找到。\n"
+"\n"
+"是否要在旧版本中搜索？"
+
+#. --- self_update.py ---
+msgid "Checksum verification failed for the downloaded update."
+msgstr "已下载更新的校验和验证失败。"
+
+msgid "Could not compare current version against release version (%s)."
+msgstr "无法将当前版本与发布版本（%s）进行比较。"
+
+msgid "Could not fetch release information from GitHub."
+msgstr "无法从 GitHub 获取发布信息。"
+
+msgid "Could not parse the checksum file for %s."
+msgstr "无法解析 %s 的校验和文件。"
+
+msgid "Could not start the update helper process."
+msgstr "无法启动更新辅助进程。"
+
+msgid "Could not write the update file to the application folder (permission denied?)."
+msgstr "无法将更新文件写入应用程序目录（权限不足？）。"
+
+msgid "Could not write the update helper script to the temp directory."
+msgstr "无法将更新辅助脚本写入临时目录。"
+
+msgid "Downloading %s ..."
+msgstr "正在下载 %s ..."
+
+msgid "Downloading %s ... %d MB"
+msgstr "正在下载 %s ... %d MB"
+
+msgid "Downloading %s ... %d%% (%d MB of %d MB)"
+msgstr "正在下载 %s ... %d%%（%d MB / %d MB）"
+
+msgid "Downloading checksum ..."
+msgstr "正在下载校验和 ..."
+
+msgid "Failed to download %s."
+msgstr "下载 %s 失败。"
+
+msgid "Network error while downloading the update."
+msgstr "下载更新时发生网络错误。"
+
+msgid "The asset %s was not found in release v%s."
+msgstr "资源文件 %s 在版本 v%s 中未找到。"
+
+msgid "The latest release (v%s) does not contain an update for this build."
+msgstr "最新版本（v%s）不包含适用于此构建的更新。"
+
+msgid "The staged update file is incomplete."
+msgstr "已暂存的更新文件不完整。"
+
+msgid "The update download failed or was interrupted."
+msgstr "更新下载失败或已中断。"
+
+msgid "The update download is incomplete."
+msgstr "更新下载不完整。"
+
+msgid "Update cancelled."
+msgstr "已取消更新。"
+
+msgid "Verifying checksum ..."
+msgstr "正在验证校验和 ..."
+
+#. --- ui_scaling.py ---
+msgid "Help"
+msgstr "帮助"
+
+msgid "Save"
+msgstr "保存"
+
+#. --- wifi.py ---
+msgid "ADB Wireless"
+msgstr "无线 ADB"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Connect to device"
+msgstr "连接到设备"
+
+msgid "Disconnect"
+msgstr "断开连接"
+
+msgid "Disconnect device"
+msgstr "断开设备连接"
+
+msgid "IP/Hostname"
+msgstr "IP/主机名"
+
+msgid "Note"
+msgstr "注意"
+
+msgid "Pair"
+msgstr "配对"
+
+msgid "Pairing Code"
+msgstr "配对码"
+
+msgid "Pairs with device (only needed once per device)"
+msgstr "与设备配对（每台设备仅需执行一次）"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Port (Default:5555)"
+msgstr "端口（默认：5555）"

@@ -35,16 +35,16 @@
 
 import wx
 from i18n import _
+from ui_scaling import dip, dip_size, attach_window_geometry, make_button, make_divider
 
 # ============================================================================
-#                               Class FilePickerComboBox
+#                               Class DownloadProgressWindow
 # ============================================================================
 class DownloadProgressWindow(wx.Frame):
     def __init__(self, parent):
-        wx.Frame.__init__(self, parent, title="Downloads Progress", style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_FLOAT_ON_PARENT)
+        wx.Frame.__init__(self, parent, title=_("Downloads Progress"), style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_FLOAT_ON_PARENT)
 
         self.parent = parent
-        self.SetSize((800, 500))
 
         self.panel = wx.Panel(self)
         self.main_sizer = wx.BoxSizer(wx.VERTICAL)
@@ -55,14 +55,19 @@ class DownloadProgressWindow(wx.Frame):
         self.download_sizer = wx.BoxSizer(wx.VERTICAL)
         self.scrolled_window.SetSizer(self.download_sizer)
 
-        self.main_sizer.Add(self.scrolled_window, 1, wx.EXPAND | wx.ALL, 10)
+        self.main_sizer.Add(self.scrolled_window, 1, wx.EXPAND | wx.ALL, dip(self, 10))
         self.panel.SetSizer(self.main_sizer)
 
         # Dictionary to store download items (URL -> (gauge, cancel_button, sizer))
         self.downloads = {}
 
-        # Center the window on parent
-        self.CenterOnParent()
+        attach_window_geometry(
+            self,
+            "download_progress",
+            default_dip=(760, 440),
+            min_dip=(440, 260),
+            max_ratio=0.88,
+        )
 
     def add_download(self, url, filename):
         if url in self.downloads:
@@ -78,8 +83,8 @@ class DownloadProgressWindow(wx.Frame):
 
         # Progress bar and cancel button
         gauge_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        gauge = wx.Gauge(item_panel, range=100, size=(-1, 20), style=wx.GA_HORIZONTAL | wx.GA_SMOOTH)
-        cancel_button = wx.Button(item_panel, label=_("Cancel"), size=(70, -1))
+        gauge = wx.Gauge(item_panel, range=100, size=dip_size(item_panel, -1, 20), style=wx.GA_HORIZONTAL | wx.GA_SMOOTH)
+        cancel_button = make_button(item_panel, label=_("Cancel"))
 
         gauge_sizer.Add(gauge, 1, wx.EXPAND | wx.RIGHT, 5)
         gauge_sizer.Add(cancel_button, 0)
@@ -87,7 +92,7 @@ class DownloadProgressWindow(wx.Frame):
         item_sizer.Add(label_sizer, 0, wx.EXPAND | wx.BOTTOM, 5)
         item_sizer.Add(gauge_sizer, 0, wx.EXPAND)
 
-        separator = wx.StaticLine(item_panel)
+        separator = make_divider(item_panel, wx.LI_HORIZONTAL)
         item_sizer.Add(separator, 0, wx.EXPAND | wx.TOP | wx.BOTTOM, 10)
 
         item_panel.SetSizer(item_sizer)

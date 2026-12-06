@@ -46,6 +46,19 @@ from runtime import *
 from constants import *
 from message_box_ex import MessageBoxEx
 from i18n import _
+import theme
+from ui_scaling import (
+    dip,
+    dip_size,
+    create_scaled_image_list,
+    attach_window_geometry,
+    save_window_size_dip,
+    get_title_font,
+    get_list_header_font,
+    VerticalScrolledPanel,
+    make_button,
+    make_divider,
+)
 
 
 # ============================================================================
@@ -78,12 +91,7 @@ class ListCtrl(wx.ListCtrl, listmix.ListCtrlAutoWidthMixin):
 # ============================================================================
 class MagiskModules(wx.Dialog):
     def __init__(self, *args, parent=None, config=None, **kwargs):
-        if config:
-            size = (config.magisk_width, config.magisk_height)
-        else:
-            size=(MAGISK_WIDTH, MAGISK_HEIGHT)
-
-        wx.Dialog.__init__(self, parent, *args, **kwargs, style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER, size=size)
+        wx.Dialog.__init__(self, parent, *args, **kwargs, style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER)
 
         self.device = get_phone(True)
         if not self.device:
@@ -93,11 +101,12 @@ class MagiskModules(wx.Dialog):
             return
 
         self.config = config
-        self.SetTitle(_("Manage Magisk"))
+        self.SetTitle(_("Manage Modules / Magisk Settings"))
         self.pif_json_path = PIF_JSON_PATH
 
         # Instance variable to store current selected module
         self.module = None
+        self.root_app_name = "Magisk"
         self.pi_app = 'gr.nikolasspyr.integritycheck'
         self.coords = Coords()
 
@@ -105,113 +114,114 @@ class MagiskModules(wx.Dialog):
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
         self.message_label.Wrap(-1)
         self.message_label.Label = _("When you press the OK button, the Modules with checkbox selected will be enabled and the rest will be disabled.")
-        if sys.platform == "win32":
-            self.message_label.SetFont(wx.Font(12, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, False, "Arial"))
-        self.message_label.SetForegroundColour(wx.Colour(255, 0, 0))
+        self.message_label.SetFont(get_title_font(self, scale=1.15, bold=True))
+        self.message_label.SetForegroundColour(theme.get_error_colour())
 
         # Module label
-        self.modules_label = wx.StaticText(parent=self, id=wx.ID_ANY, label=_("Magisk Modules"))
-        self.modules_label.SetToolTip(_("Enable / Disable Magisk modules"))
-        font = wx.Font(12, wx.FONTFAMILY_MODERN, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-        self.modules_label.SetFont(font)
+        self.modules_label = wx.StaticText(parent=self, id=wx.ID_ANY, label=_("Modules"))
+        self.modules_label.SetToolTip(_("Enable / Disable modules"))
+        self.modules_label.SetFont(get_title_font(self, scale=1.1, bold=False))
 
         # Modules list control
-        if self.CharHeight > 20:
-            self.il = wx.ImageList(24, 24)
-            self.idx1 = self.il.Add(images.download_24.GetBitmap())
-        else:
-            self.il = wx.ImageList(16, 16)
-            self.idx1 = self.il.Add(images.download_16.GetBitmap())
-        self.list  = ListCtrl(self, -1, size=wx.Size(-1, self.CharHeight * 18), style = wx.LC_REPORT | wx.LC_SINGLE_SEL )
+        self.il, [self.idx1] = create_scaled_image_list(self, [images.download_24], dip_icon_size=16)
+        self.list = ListCtrl(self, -1, size=wx.Size(-1, max(dip(self, 140), self.GetCharHeight() * 10)), style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
 
         # Change Log
-        self.html = HtmlWindow(self, wx.ID_ANY, size=(-1, 320))
-        if darkdetect.isDark():
-            black_html = "<!DOCTYPE html>\n<html><body style=\"background-color:#1e1e1e;\"></body></html>"
-            self.html.SetPage(black_html)
+        self.html = HtmlWindow(self, wx.ID_ANY, size=dip_size(self, -1, 180))
+        theme.set_themed_html(self.html, "")
         if "gtk2" in wx.PlatformInfo or "gtk3" in wx.PlatformInfo:
             self.html.SetStandardFonts()
 
         # Ok button
-        self.ok_button = wx.Button(self, wx.ID_ANY, _("OK"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.ok_button = make_button(self, wx.ID_ANY, _("OK"), wx.DefaultPosition, wx.DefaultSize, 0, variant="primary")
+
+        # Vertically-scrollable sidebar that never clips buttons under its scrollbar
+        self.buttons_panel = VerticalScrolledPanel(self)
+        bp = self.buttons_panel
 
         # Install module button
-        self.install_module_button = wx.Button(self, wx.ID_ANY, _("Install Module"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.install_module_button.SetToolTip(_("Install magisk module."))
+        self.install_module_button = make_button(bp, wx.ID_ANY, _("Install Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.install_module_button.SetToolTip(_("Install %s module.") % self.root_app_name)
 
         # update module button
-        self.update_module_button = wx.Button(self, wx.ID_ANY, _("Update Module"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.update_module_button.SetToolTip(_("Update magisk module."))
+        self.update_module_button = make_button(bp, wx.ID_ANY, _("Update Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.update_module_button.SetToolTip(_("Update %s module.") % self.root_app_name)
         self.update_module_button.Enable(False)
 
         # UnInstall module button
-        self.uninstall_module_button = wx.Button(self, wx.ID_ANY, _("Uninstall Module"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.uninstall_module_button.SetToolTip(_("Uninstall magisk module."))
+        self.uninstall_module_button = make_button(bp, wx.ID_ANY, _("Uninstall Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.uninstall_module_button.SetToolTip(_("Uninstall %s module.") % self.root_app_name)
         self.uninstall_module_button.Enable(False)
 
         # Run Module Action button
-        self.run_action_button = wx.Button(self, wx.ID_ANY, _("Run Action"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.run_action_button = make_button(bp, wx.ID_ANY, _("Run Action"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.run_action_button.SetToolTip(_("Run Module action.sh."))
         self.run_action_button.Enable(False)
 
         # Play Integrity Fix Install button
-        self.pif_install_button = wx.Button(self, wx.ID_ANY, _("Install Pif / TS / TargetedFix Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.pif_install_button = make_button(bp, wx.ID_ANY, _("Install Pif / TS / TargetedFix Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.pif_install_button.SetToolTip(_("Install Play Integrity Fix related modules."))
 
         # Zygisk Install button
-        self.zygisk_install_button = wx.Button(self, wx.ID_ANY, _("Install Zygisk Module"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.zygisk_install_button = make_button(bp, wx.ID_ANY, _("Install Zygisk Module"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.zygisk_install_button.SetToolTip(_("Install ZygiskNext, ReZygisk or NeoZygisk module."))
 
         # Systemless hosts button
-        self.systemless_hosts_button = wx.Button(self, wx.ID_ANY, _("Systemless Hosts"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.systemless_hosts_button = make_button(bp, wx.ID_ANY, _("Systemless Hosts"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.systemless_hosts_button.SetToolTip(_("Add Systemless Hosts Module."))
 
+        # Magisk DB bounding box group (child buttons parented to the StaticBox)
+        self.magisk_db_box = wx.StaticBox(bp, wx.ID_ANY, _("Magisk DB"))
+        magisk_db_sizer = wx.StaticBoxSizer(self.magisk_db_box, wx.VERTICAL)
+
         # Enable zygisk button
-        self.enable_zygisk_button = wx.Button(self, wx.ID_ANY, _("Enable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.enable_zygisk_button = make_button(self.magisk_db_box, wx.ID_ANY, _("Enable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.enable_zygisk_button.SetToolTip(_("Enable Magisk zygisk (requires reboot)"))
 
         # Disable zygisk button
-        self.disable_zygisk_button = wx.Button(self, wx.ID_ANY, _("Disable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.disable_zygisk_button = make_button(self.magisk_db_box, wx.ID_ANY, _("Disable Zygisk"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.disable_zygisk_button.SetToolTip(_("Disable Magisk zygisk (requires reboot)"))
 
         # Enable denlylist button
-        self.enable_denylist_button = wx.Button(self, wx.ID_ANY, _("Enable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.enable_denylist_button = make_button(self.magisk_db_box, wx.ID_ANY, _("Enable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.enable_denylist_button.SetToolTip(_("Enable Magisk denylist"))
 
         # Disable denylist button
-        self.disable_denylist_button = wx.Button(self, wx.ID_ANY, _("Disable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.disable_denylist_button = make_button(self.magisk_db_box, wx.ID_ANY, _("Disable Denylist"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.disable_denylist_button.SetToolTip(_("Disable Magisk denylist"))
 
         # Superuser Access button
-        self.superuser_access_button = wx.Button(self, wx.ID_ANY, _("Superuser Access"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.superuser_access_button = make_button(self.magisk_db_box, wx.ID_ANY, _("Superuser Access"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.superuser_access_button.SetToolTip(_("Superuser Access (requires reboot)"))
 
         # Refresh
-        self.refresh_button = wx.Button(self, wx.ID_ANY, _("Refresh"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.refresh_button.SetToolTip(_("Refresh Magisk modules list."))
+        self.refresh_button = make_button(bp, wx.ID_ANY, _("Refresh"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.refresh_button.SetToolTip(_("Refresh modules list."))
 
         # static line
-        self.staticline1 = wx.StaticLine(parent=self, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LI_HORIZONTAL)
+        self.staticline1 = make_divider(bp, wx.LI_HORIZONTAL)
 
         # Cancel button
-        self.cancel_button = wx.Button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.cancel_button = make_button(self, wx.ID_ANY, _("Cancel"), wx.DefaultPosition, wx.DefaultSize, 0)
 
-        # Make the buttons the same size
-        button_width = self.pif_install_button.GetSize()[0] + 10
-        self.install_module_button.SetMinSize((button_width, -1))
-        self.update_module_button.SetMinSize((button_width, -1))
-        self.uninstall_module_button.SetMinSize((button_width, -1))
-        self.run_action_button.SetMinSize((button_width, -1))
-        self.pif_install_button.SetMinSize((button_width, -1))
-        self.zygisk_install_button.SetMinSize((button_width, -1))
-        self.systemless_hosts_button.SetMinSize((button_width, -1))
-        self.enable_zygisk_button.SetMinSize((button_width, -1))
-        self.disable_zygisk_button.SetMinSize((button_width, -1))
-        self.enable_denylist_button.SetMinSize((button_width, -1))
-        self.disable_denylist_button.SetMinSize((button_width, -1))
-        self.superuser_access_button.SetMinSize((button_width, -1))
-        self.refresh_button.SetMinSize((button_width, -1))
+        # Sidebar buttons list (stretched uniformly by v_buttons_sizer inside VerticalScrolledPanel)
+        top_sidebar_buttons = [
+            self.install_module_button,
+            self.update_module_button,
+            self.uninstall_module_button,
+            self.run_action_button,
+            self.pif_install_button,
+            self.zygisk_install_button,
+            self.systemless_hosts_button,
+        ]
+        self.magisk_db_buttons = [
+            self.enable_zygisk_button,
+            self.disable_zygisk_button,
+            self.enable_denylist_button,
+            self.disable_denylist_button,
+            self.superuser_access_button,
+        ]
 
         # Label for managing denylist and SU Permissions
         management_label = wx.StaticText(parent=self, id=wx.ID_ANY, label=_("To manage denylist or to manage SU permissions, use PixelFlasher's App Manager feature."))
@@ -228,53 +238,79 @@ class MagiskModules(wx.Dialog):
         self.add_magisk_details()
 
         # Sizers
+        pad = dip(self, 10)
+        pad_sm = dip(self, 5)
         message_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        message_sizer.Add(self.message_label, 0, wx.ALL, 20)
-        message_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        message_sizer.Add((0, 0), 1, wx.EXPAND, pad_sm)
+        message_sizer.Add(self.message_label, 0, wx.ALL, pad)
+        message_sizer.Add((0, 0), 1, wx.EXPAND, pad_sm)
 
         h_buttons_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        h_buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
-        h_buttons_sizer.Add(self.ok_button, 0, wx.ALL, 20)
-        h_buttons_sizer.Add(self.cancel_button, 0, wx.ALL, 20)
-        h_buttons_sizer.Add((0, 0), 1, wx.EXPAND, 5)
+        h_buttons_sizer.Add((0, 0), 1, wx.EXPAND, pad_sm)
+        h_buttons_sizer.Add(self.ok_button, 0, wx.ALL, pad)
+        h_buttons_sizer.Add(self.cancel_button, 0, wx.ALL, pad)
+        h_buttons_sizer.Add((0, 0), 1, wx.EXPAND, pad_sm)
 
+        pad_xs = dip(bp, 2)
         v_buttons_sizer = wx.BoxSizer(wx.VERTICAL)
-        v_buttons_sizer.Add(self.install_module_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.update_module_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.uninstall_module_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.run_action_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.pif_install_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.zygisk_install_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.systemless_hosts_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.enable_zygisk_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.disable_zygisk_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.enable_denylist_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.disable_denylist_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.superuser_access_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.refresh_button, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.Add(self.staticline1, 0, wx.TOP | wx.RIGHT, 5)
-        v_buttons_sizer.AddStretchSpacer()
+        for btn in top_sidebar_buttons:
+            btn.SetMinSize(wx.DefaultSize)
+            v_buttons_sizer.Add(btn, 0, wx.EXPAND | wx.TOP, pad_xs)
+        for idx, btn in enumerate(self.magisk_db_buttons):
+            btn.SetMinSize(wx.DefaultSize)
+            flags = wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT
+            if idx == len(self.magisk_db_buttons) - 1:
+                flags |= wx.BOTTOM
+            magisk_db_sizer.Add(btn, 0, flags, pad_xs)
+        v_buttons_sizer.Add(magisk_db_sizer, 0, wx.EXPAND | wx.TOP, pad_sm)
+        self.refresh_button.SetMinSize(wx.DefaultSize)
+        v_buttons_sizer.Add(self.refresh_button, 0, wx.EXPAND | wx.TOP, pad_sm)
+        v_buttons_sizer.Add(self.staticline1, 0, wx.EXPAND | wx.TOP, pad_sm)
+
+        bp_outer = wx.BoxSizer(wx.VERTICAL)
+        bp_outer.Add(v_buttons_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, pad_sm)
+        bp.SetSizer(bp_outer)
+        vscroll_w = wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, bp)
+        if vscroll_w <= 0:
+            vscroll_w = dip(bp, 18)
+        bp.SetMinSize(wx.Size(bp_outer.CalcMin().width + vscroll_w + dip(bp, 4), -1))
 
         modules_sizer = wx.BoxSizer(wx.VERTICAL)
-        modules_sizer.Add(self.list, 1, wx.EXPAND | wx.ALL, 10)
-        modules_sizer.Add(self.html, 0, wx.EXPAND | wx.ALL, 10)
+        modules_sizer.Add(self.list, 2, wx.EXPAND | wx.ALL, pad)
+        modules_sizer.Add(self.html, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, pad)
 
         outside_modules_sizer = wx.BoxSizer(wx.HORIZONTAL)
         outside_modules_sizer.Add(modules_sizer, 1, wx.EXPAND | wx.ALL, 0)
-        outside_modules_sizer.Add(v_buttons_sizer, 0, wx.EXPAND | wx.ALL, 0)
+        outside_modules_sizer.Add(bp, 0, wx.EXPAND | wx.ALL, 0)
 
         vSizer = wx.BoxSizer(wx.VERTICAL)
-        vSizer.Add(message_sizer, 0, wx.EXPAND, 5)
-        vSizer.Add(self.modules_label, 0, wx.LEFT, 10)
+        vSizer.Add(message_sizer, 0, wx.EXPAND, pad_sm)
+        vSizer.Add(self.modules_label, 0, wx.LEFT, pad)
         vSizer.Add(outside_modules_sizer, 1, wx.EXPAND, 0)
-        vSizer.Add(management_label, 0, wx.LEFT, 10)
-        vSizer.Add(h_buttons_sizer, 0, wx.EXPAND, 5)
+        vSizer.Add(management_label, 0, wx.LEFT | wx.RIGHT, pad)
+        vSizer.Add(h_buttons_sizer, 0, wx.EXPAND, pad_sm)
 
         self.SetSizer(vSizer)
-        self.SetMinSize((400, 300))
+        saved_w = config.magisk_width if config else None
+        saved_h = config.magisk_height if config else None
+        is_dip = getattr(config, 'geometry_in_dip', True) if config else True
+
+        def _sync_magisk_size(cfg, geom):
+            if "w" in geom and "h" in geom:
+                cfg.magisk_width, cfg.magisk_height = geom["w"], geom["h"]
+
+        attach_window_geometry(
+            self,
+            "magisk_modules",
+            default_dip=(MAGISK_WIDTH, MAGISK_HEIGHT),
+            min_dip=(560, 420),
+            max_ratio=0.92,
+            legacy_width=saved_w,
+            legacy_height=saved_h,
+            legacy_is_dip=is_dip,
+            on_save=_sync_magisk_size,
+        )
         self.Layout()
-        self.Centre(wx.BOTH)
 
         # Connect Events
         self.ok_button.Bind(wx.EVT_BUTTON, self.onOk)
@@ -304,7 +340,7 @@ class MagiskModules(wx.Dialog):
         # a = self.list.GetViewRect()
         # self.SetSize(vSizer.MinSize.Width + 120, vSizer.MinSize.Height + 140)
 
-        print("\nOpening Magisk Modules Manager ...")
+        print("\nOpening Modules Manager ...")
 
     # -----------------------------------------------
     #              Function PopulateList
@@ -313,34 +349,43 @@ class MagiskModules(wx.Dialog):
         assert self.device is not None
         if not refresh and hasattr(self.device, 'wait_for_module_updates'):
             self.device.wait_for_module_updates()
-        if "apatch" in self.device.su_version.lower():
+
+        su_lower = (self.device.su_version or '').lower()
+        if "apatch" in su_lower:
             modules = self.device.get_apatch_detailed_modules(refresh)
-            self.enable_zygisk_button.Enable(False)
-            self.disable_zygisk_button.Enable(False)
             self.systemless_hosts_button.Enable(False)
-            self.enable_denylist_button.Enable(False)
-            self.disable_denylist_button.Enable(False)
-            self.superuser_access_button.Enable(False)
-        elif "kernelsu" in self.device.su_version.lower():
+        elif is_ksu_su_version(su_lower):
             modules = self.device.get_ksu_detailed_modules(refresh)
-            self.enable_zygisk_button.Enable(False)
-            self.disable_zygisk_button.Enable(False)
             self.systemless_hosts_button.Enable(False)
-            self.enable_denylist_button.Enable(False)
-            self.disable_denylist_button.Enable(False)
-            self.superuser_access_button.Enable(False)
         else:
             modules = self.device.get_magisk_detailed_modules(refresh)
+            self.systemless_hosts_button.Enable(bool(self.device.rooted))
 
-        self.pif_install_button.Enable(True)
+        # Enable Magisk DB buttons iff /data/adb/magisk.db exists (even when rooted with another solution)
+        has_magisk_db = False
+        if self.device.rooted:
+            res_db, unused = self.device.check_file('/data/adb/magisk.db', with_su=True, verbose=False)
+            has_magisk_db = (res_db == 1)
+        for btn in self.magisk_db_buttons:
+            btn.Enable(has_magisk_db)
 
-        self.list.InsertColumn(0, 'ID', width = -1)
-        self.list.InsertColumn(1, 'Name', width = -1)
-        self.list.InsertColumn(2, 'Version', wx.LIST_FORMAT_LEFT, -1)
-        self.list.InsertColumn(3, 'VersionCode', wx.LIST_FORMAT_LEFT, -1)
-        self.list.InsertColumn(4, 'Description', wx.LIST_FORMAT_LEFT,  -1)
+        self.pif_install_button.Enable(bool(self.device.rooted))
+        if not self.device.rooted:
+            self.install_module_button.Enable(False)
+            self.update_module_button.Enable(False)
+            self.uninstall_module_button.Enable(False)
+            self.run_action_button.Enable(False)
+            self.zygisk_install_button.Enable(False)
+            self.systemless_hosts_button.Enable(False)
+            self.refresh_button.Enable(False)
+
+        self.list.InsertColumn(0, _('ID'), width = -1)
+        self.list.InsertColumn(1, _('Name'), width = -1)
+        self.list.InsertColumn(2, _('Version'), wx.LIST_FORMAT_LEFT, -1)
+        self.list.InsertColumn(3, _('VersionCode'), wx.LIST_FORMAT_LEFT, -1)
+        self.list.InsertColumn(4, _('Description'), wx.LIST_FORMAT_LEFT,  -1)
         if sys.platform == "win32":
-            self.list.SetHeaderAttr(wx.ItemAttr(wx.Colour('BLUE'),wx.Colour('DARK GREY'), wx.Font(wx.FontInfo(10).Bold())))
+            theme.apply_list_header_style(self.list, get_list_header_font(self, bold=True), accent_text=True)
 
         self.list.EnableCheckBoxes()
         if modules:
@@ -373,22 +418,6 @@ class MagiskModules(wx.Dialog):
                 if module.id == "hosts" and module.name == "Systemless Hosts":
                     self.systemless_hosts_button.Enable(False)
 
-                # disable button if self.device is not rooted.
-                if not self.device.rooted:
-                    self.install_module_button.Enable(False)
-                    self.update_module_button.Enable(False)
-                    self.uninstall_module_button.Enable(False)
-                    self.run_action_button.Enable(False)
-                    self.pif_install_button.Enable(False)
-                    self.zygisk_install_button.Enable(False)
-                    self.enable_zygisk_button.Enable(False)
-                    self.disable_zygisk_button.Enable(False)
-                    self.systemless_hosts_button.Enable(False)
-                    self.enable_denylist_button.Enable(False)
-                    self.disable_denylist_button.Enable(False)
-                    self.superuser_access_button.Enable(False)
-                    self.refresh_button.Enable(False)
-
                 self.list.SetItemColumnImage(i, 0, -1)
                 with contextlib.suppress(Exception):
                     if module.updateAvailable:
@@ -402,7 +431,7 @@ class MagiskModules(wx.Dialog):
                 if module.state == 'enabled':
                     self.list.CheckItem(index, check=True)
                 elif module.state == 'remove':
-                    self.list.SetItemTextColour(index, wx.LIGHT_GREY)
+                    self.list.SetItemTextColour(index, theme.get_muted_colour())
 
                 i += 1
 
@@ -425,11 +454,24 @@ class MagiskModules(wx.Dialog):
         if not device:
             return
 
-        data = f"Magisk Manager Version:  {device.magisk_app_version}\n"
+        root_app_name, manager_version, root_version = device.get_active_rooting_app_info()
+        self.root_app_name = root_app_name
+        lbl_manager = f"{root_app_name} Manager Version:"
+        lbl_version = f"{root_app_name} Version:"
+        pad_w = max(len(lbl_manager), len(lbl_version)) + 2
+        data = f"{lbl_manager:<{pad_w}}{manager_version}\n"
         if device.rooted:
-            data += f"Magisk Version:          {device.magisk_version}\n"
-        data += "\nMagisk Modules"
+            data += f"{lbl_version:<{pad_w}}{root_version}\n"
+        data += f"\n{root_app_name} Modules"
         self.modules_label.SetLabel(data)
+        self.modules_label.SetToolTip(_("Enable / Disable %s modules") % root_app_name)
+        self.install_module_button.SetToolTip(_("Install %s module.") % root_app_name)
+        self.update_module_button.SetToolTip(_("Update %s module.") % root_app_name)
+        if self.uninstall_module_button.GetLabel() == _('Restore Module'):
+            self.uninstall_module_button.SetToolTip(_("Restore %s module.") % root_app_name)
+        else:
+            self.uninstall_module_button.SetToolTip(_("Uninstall %s module.") % root_app_name)
+        self.refresh_button.SetToolTip(_("Refresh %s modules list.") % root_app_name)
 
     # -----------------------------------------------
     #                  __del__
@@ -446,13 +488,16 @@ class MagiskModules(wx.Dialog):
         if row == -1:
             self.uninstall_module_button.Enable(False)
             self.uninstall_module_button.SetLabel(_('Uninstall Module'))
+            self.uninstall_module_button.SetToolTip(_("Uninstall %s module.") % self.root_app_name)
             self.run_action_button.Enable(False)
         else:
             self.uninstall_module_button.Enable(True)
-            if self.list.GetItemTextColour(row) == wx.LIGHT_GREY:
+            if self.list.GetItemTextColour(row) == theme.get_muted_colour():
                 self.uninstall_module_button.SetLabel(_('Restore Module'))
+                self.uninstall_module_button.SetToolTip(_("Restore %s module.") % self.root_app_name)
             else:
                 self.uninstall_module_button.SetLabel(_('Uninstall Module'))
+                self.uninstall_module_button.SetToolTip(_("Uninstall %s module.") % self.root_app_name)
         event.Skip()
 
     # -----------------------------------------------
@@ -469,14 +514,15 @@ class MagiskModules(wx.Dialog):
         # puml(f":Select Magisk Module {self.list.GetItemText(self.currentItem)};\n")
 
         # Get the module object for the selected item
-        if "apatch" in (self.device.su_version if self.device else '').lower():
+        su_ver = self.device.su_version if self.device else ''
+        if "apatch" in su_ver.lower():
             modules = device.get_apatch_detailed_modules(refresh=False)
-        elif "kernelsu" in (self.device.su_version if self.device else '').lower():
+        elif is_ksu_su_version(su_ver):
             modules = device.get_ksu_detailed_modules(refresh=False)
         else:
             modules = device.get_magisk_detailed_modules(refresh=False)
         self.module = modules[self.currentItem]
-        self.html.SetPage('')
+        theme.set_themed_html(self.html, "")
         if self.module.updateAvailable:
             self.update_module_button.Enable(True)
         if self.module.updateDetails and self.module.updateDetails.changelog:
@@ -485,7 +531,7 @@ class MagiskModules(wx.Dialog):
         else:
             self.update_module_button.Enable(False)
         # if module has has_action then enable run action button
-        if self.module.hasAction == 'True' or "apatch" in (self.device.su_version if self.device else '').lower() or "kernelsu" in (self.device.su_version if self.device else '').lower():
+        if self.module.hasAction == 'True' or "apatch" in su_ver.lower() or is_ksu_su_version(su_ver):
             self.run_action_button.Enable(True)
         else:
             self.run_action_button.Enable(False)
@@ -495,10 +541,9 @@ class MagiskModules(wx.Dialog):
     #                  outputMessage
     # -----------------------------------------------
     def outputMessage(self, md_message):
-        self.html.SetPage('')
         # convert markdown to html
         html_message = markdown.markdown(md_message)
-        self.html.SetPage(html_message)
+        theme.set_themed_html(self.html, html_message)
 
     # -----------------------------------------------
     #                  onCancel
@@ -853,7 +898,7 @@ class MagiskModules(wx.Dialog):
             name = self.list.GetItem(self.currentItem, 1).Text
             if "apatch" in (self.device.su_version if self.device else '').lower():
                 modules = device.get_apatch_detailed_modules()
-            elif "kernelsu" in (self.device.su_version if self.device else '').lower():
+            elif is_ksu_su_version(self.device.su_version if self.device else ''):
                 modules = device.get_ksu_detailed_modules()
             else:
                 modules = device.get_magisk_detailed_modules()
@@ -917,7 +962,7 @@ class MagiskModules(wx.Dialog):
         if not device.rooted:
             return
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Install Module.")
-        with wx.FileDialog(self, "_(select Module file to install)", '', '', wildcard="Magisk Modules (*.*.zip)|*.zip", style=wx.FD_OPEN) as fileDialog:
+        with wx.FileDialog(self, _("Select %s module file to install") % self.root_app_name, '', '', wildcard=f"{self.root_app_name} Modules (*.zip)|*.zip", style=wx.FD_OPEN) as fileDialog:
             if fileDialog.ShowModal() == wx.ID_CANCEL:
                 print("User cancelled module install.")
                 return
@@ -931,7 +976,7 @@ class MagiskModules(wx.Dialog):
                     self.outputMessage(_("## You need to reboot your device to complete the installation."))
                 self.refresh_modules()
             except IOError:
-                wx.LogError(f"Cannot install module file '{pathname}'.")
+                wx.LogError(_("Cannot install module file '%s'.") % pathname)
                 traceback.print_exc()
             finally:
                 self._on_spin('stop')
@@ -974,7 +1019,7 @@ class MagiskModules(wx.Dialog):
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Ok.")
         if "apatch" in (self.device.su_version if self.device else '').lower():
             modules = device.get_apatch_detailed_modules()
-        elif "kernelsu" in (self.device.su_version if self.device else '').lower():
+        elif is_ksu_su_version(self.device.su_version if self.device else ''):
             modules = device.get_ksu_detailed_modules()
         else:
             modules = device.get_magisk_detailed_modules()
@@ -1023,15 +1068,26 @@ class MagiskModules(wx.Dialog):
         # self.Freeze()
         self.list.ClearAll()
         self.PopulateList(True)
+        self.add_magisk_details()
         # self.Thaw
+
+    # -----------------------------------------------
+    #                  Layout
+    # -----------------------------------------------
+    def Layout(self):
+        res = super().Layout()
+        if hasattr(self, 'buttons_panel') and self.buttons_panel:
+            self.buttons_panel.update_virtual_size()
+        return res
 
     # -----------------------------------------------
     #                  OnResize
     # -----------------------------------------------
     def OnResize(self, event):
         self.resizing = True
-        self.Parent.config.magisk_width = self.Rect.Width
-        self.Parent.config.magisk_height = self.Rect.Height
+        dip_wh = save_window_size_dip(self)
+        if dip_wh is not None and self.Parent is not None and hasattr(self.Parent, 'config'):
+            self.Parent.config.magisk_width, self.Parent.config.magisk_height = dip_wh
 
         self.Layout()
         event.Skip(True)

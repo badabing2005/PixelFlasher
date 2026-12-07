@@ -191,6 +191,11 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
     - `/data/adb/tricky_store/target.txt`
     - `/data/adb/tricky_store/security_patch.txt`
     - `/data/adb/tricky_store/tee_status`
+  - TEESimulator (if available):
+    - `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)
+    - `/data/adb/teesim/config.json`
+    - `/data/adb/teesim/overrides.json`
+    - `/data/adb/teesim/harvested.json`
   - PlayIntegrity Fork (if available):
     - `/data/adb/modules/playintegrityfix/custom.pif.json`
     - `/data/adb/modules/playintegrityfix/custom.pif.prop`
@@ -315,7 +320,7 @@ _See note below if building on MacOS._
   - On Linux / MacOS: `. venv/bin/activate`
 - Run `pip3 install -r requirements.txt`
 
-**A note on Linux:** As described on the [downloads section of `wxPython`](https://www.wxpython.org/pages/downloads/), wheels for Linux are not published on PyPI, and `extras.wxpython.org` is slow and unreliable, so `pip` often times out against it (and a fallback would build wxPython from source, which takes a very long time). 
+**A note on Linux:** As described on the [downloads section of `wxPython`](https://www.wxpython.org/pages/downloads/), wheels for Linux are not published on PyPI, and `extras.wxpython.org` is slow and unreliable, so `pip` often times out against it (and a fallback would build wxPython from source, which takes a very long time).
 
 The project CI uses a fast mirror of that server (clone of [badabing2005/wxpython-wheels](https://github.com/badabing2005/wxpython-wheels)) — create a local `wheels/` directory in the repository root, download the wheel for your Python version and Ubuntu release into it, and it will be picked up automatically by `pip` (the `--find-links wheels` line in `requirements.txt`):
 

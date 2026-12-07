@@ -16,7 +16,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 # Common buttons
-# 
+#
 msgid "Yes"
 msgstr "是"
 
@@ -58,7 +58,7 @@ msgid "&Help"
 msgstr "&協助"
 
 # Menu
-# 
+#
 # -------------------------------------
 # File menu items
 # -------------------------------------
@@ -367,7 +367,7 @@ msgid "Factory Images for Pixel Beta 16"
 msgstr "Pixel Beta 16 的工廠映像"
 
 # Helper values
-# 
+#
 msgid "Open adb shell to the device"
 msgstr "開啟 adb shell 到裝置"
 
@@ -444,7 +444,7 @@ msgid "Create Downgrade Patch"
 msgstr "建立降級補丁"
 
 # Toast messages
-# 
+#
 msgid "Download Successful"
 msgstr "下載成功"
 
@@ -532,7 +532,7 @@ msgid "                                     This has a device wipe implications,
 msgstr "                                     這可能會影響裝置清除，請仔細檢查。\n"
 
 # Message dialogs
-# 
+#
 msgid "Error"
 msgstr "錯誤"
 
@@ -610,7 +610,7 @@ msgid "Select Boot Image"
 msgstr "選擇啟動映像"
 
 # Main UI
-# 
+#
 msgid "Downloads Progress"
 msgstr "下載進度"
 
@@ -1332,6 +1332,9 @@ msgstr "- TrickyStore（如果可用）：\n"
 msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
 msgstr "\t- `/data/adb/tricky_store/keybox.xml`（不是內容，只是證書是否被撤銷）\n"
 
+msgid "\t- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/teesim/keybox.xml`（不是內容，只是證書是否被撤銷）\n"
+
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork（如果可用）：\n"
 
@@ -1372,7 +1375,7 @@ msgid "**Are you sure you want to continue?**<br/>\n"
 msgstr "**您確定要繼續嗎？**<br/>\n"
 
 # Advanced Settings
-# 
+#
 msgid "Advanced Configuration Settings"
 msgstr "進階配置設定"
 
@@ -1591,7 +1594,7 @@ msgid "Scrcpy settings"
 msgstr "Scrcpy 設定"
 
 # Message dialogs and toasts (modules.py)
-# 
+#
 msgid ""
 "Module update URL has issues, inform the module author: %s\n"
 "Do you want to skip checking updates for this module?"
@@ -2166,7 +2169,7 @@ msgid "When applied, the watch should reboot to system. <br/>\n"
 msgstr "套用後，手錶應該重新啟動到系統。 <br/>\n"
 
 # Pif Manager
-# 
+#
 msgid "Active Pif"
 msgstr "啟用的 Pif"
 
@@ -2502,7 +2505,7 @@ msgid "Select folder to Import Pifs"
 msgstr "選擇資料夾以匯入 Pifs"
 
 # Magisk
-# 
+#
 msgid "❌ ERROR: You must first select a valid device."
 msgstr "❌ 錯誤：您必須先選擇一個有效的裝置。"
 
@@ -2612,7 +2615,7 @@ msgid "Disabled"
 msgstr "停用"
 
 # Rooting App
-# 
+#
 msgid "Download and Install Rooting Application"
 msgstr "下載並安裝 Rooting 應用程式"
 
@@ -2673,7 +2676,7 @@ msgid "you risk running into serious issues, proceed only if you are absolutely\
 msgstr "您可能會遇到嚴重問題，僅在您完全了解情況下才繼續。"
 
 # Magisk Backup Manager
-# 
+#
 msgid "Check / Uncheck All"
 msgstr "全選 / 取消全選"
 
@@ -2722,7 +2725,7 @@ msgid "Copy to Clipboard"
 msgstr "複製到剪貼簿"
 
 # App Manager
-# 
+#
 msgid "Set SU Permission"
 msgstr "設定 SU 權限"
 
@@ -2903,7 +2906,7 @@ msgid "Open a URL in the default browser"
 msgstr "在預設瀏覽器中打開 URL"
 
 # Additions 2025-07-20
-# 
+#
 msgid "Keep Temp Files"
 msgstr "保留暫存檔案"
 
@@ -3063,7 +3066,7 @@ msgid "Logcat buffer cleared"
 msgstr "logcat 緩衝區已清除"
 
 # Additions 2025-09-08
-# 
+#
 msgid "Select Package for TargetedFix Target"
 msgstr "為針對性修正目標選擇套件"
 
@@ -3116,7 +3119,7 @@ msgid "\t- Contents of every app json configuration referenced in target.txt\n"
 msgstr "\t- 每個在 target.txt 中引用的應用程式 json 配置的內容\n"
 
 # Additions 2025-09-24
-# 
+#
 msgid "There will be two versions created.<br/>\n"
 msgstr "將會建立兩個版本。<br/>\n"
 
@@ -3142,7 +3145,7 @@ msgid "Redact Keybox details"
 msgstr "隱藏 Keybox 詳細資訊"
 
 # Additions 2025-10-01
-# 
+#
 msgid "Patch with SukiSU"
 msgstr "使用 SukiSU 打補丁"
 
@@ -3150,7 +3153,7 @@ msgid "Patch with SukiSU LKM"
 msgstr "使用 SukiSU LKM 打補丁"
 
 # Additions 2025-10-05
-# 
+#
 msgid "Convert console content from env (key=value) prop format to json"
 msgstr "轉換控制台內容從 env（key=value）prop 格式到 json"
 
@@ -3161,7 +3164,7 @@ msgid "Push TF Prop"
 msgstr "推送針對性修正 Prop"
 
 # Additions 2025-10-18
-# 
+#
 msgid "Select Device"
 msgstr "選擇裝置"
 
@@ -3195,7 +3198,7 @@ msgid "Are you sure you want to proceed with this guessed KMI?\n"
 msgstr "您確定要繼續使用這個推測出的 KMI 嗎？\n"
 
 # Additions 2025-11-03
-# 
+#
 msgid ""
 "The selected path contains single quotes (').\n"
 "\n"
@@ -3275,15 +3278,15 @@ msgid "Edit script before continuing"
 msgstr "繼續前先編輯腳本"
 
 # Additions 2025-12-28
-# 
-# 
+#
+#
 # Download Progress Window
-# 
+#
 msgid "Downloading: %s"
 msgstr "下載中：%s"
 
 # File Editor Window
-# 
+#
 msgid "Open Shell"
 msgstr "開啟 Shell"
 
@@ -3316,7 +3319,7 @@ msgid "Cancel and Abort."
 msgstr "取消並中止。"
 
 # Ksu Asset Selector
-# 
+#
 msgid "Filter:"
 msgstr "篩選："
 
@@ -3348,7 +3351,7 @@ msgid "All releases (including older ones)"
 msgstr "所有版本（包含舊版本）"
 
 # Additions 2026-03-15
-# 
+#
 msgid ""
 "\n"
 "    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
@@ -3364,7 +3367,7 @@ msgstr ""
 "\n"
 
 # Additions 2026-04-08
-# 
+#
 msgid ""
 "This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n"
 "\n"
@@ -3376,7 +3379,7 @@ msgid "If things were changed outside of PixelFlasher, then refresh the phone by
 msgstr "如果在 PixelFlasher 外部進行了變更，請使用「掃描」按鈕重新整理手機狀態。\n"
 
 # Additions 2026-05-11
-# 
+#
 msgid "      ⚠️ WARNING: Bootloader version %s is older than the minimum ARB safe version %s\n"
 msgstr "      ⚠️ 警告：Bootloader 版本 %s 舊於最低 ARB 安全版本 %s\n"
 
@@ -3387,7 +3390,7 @@ msgid "⚠️ Bootloader version: %s is older than the minimum ARB safe version:
 msgstr "⚠️ Bootloader 版本：%s 舊於最低 ARB 安全版本：%s"
 
 # Additions 2026-05-20
-# 
+#
 msgid "WARNING: The selected image's SPL (%s)\n"
 msgstr "警告：所選映像檔的 SPL (%s)\n"
 

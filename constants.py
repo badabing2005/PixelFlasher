@@ -35,7 +35,7 @@
 
 APPNAME = 'PixelFlasher'
 CONFIG_FILE_NAME = 'PixelFlasher.json'
-VERSION = '12.0.0.0'
+VERSION = '12.0.1.0'
 SDKVERSION = '33.0.3'
 MAIN_WIDTH = 1100
 MAIN_HEIGHT = 820
@@ -52,6 +52,10 @@ OSM0SIS_PIF_UPDATE_URL = 'https://raw.githubusercontent.com/osm0sis/PlayIntegrit
 TRICKYSTORE_UPDATE_URL = 'https://raw.githubusercontent.com/5ec1cff/TrickyStore/main/update.json' # non-existent, just a placeholder
 TARGETEDFIX_UPDATE_URL = 'https://raw.githubusercontent.com/VisionR1/TargetedFix/main/update.json'
 PIF_JSON_PATH = '/data/adb/pif.json'
+TRICKY_STORE_KEYBOX_PATH = '/data/adb/tricky_store/keybox.xml'
+TEESIM_KEYBOX_PATH = '/data/adb/teesim/keybox.xml'
+TRICKY_STORE_MODULE_IDS = ('tricky_store', 'trickystore', 'teesimulator-rs', 'teesimulator_rs')
+TEESIM_MODULE_IDS = ('teesim', 'teesimulator')
 XIAOMI_URL = "https://sourceforge.net/projects/xiaomi-eu-multilang-miui-roms/rss?path=/xiaomi.eu/Xiaomi.eu-app"
 FREEMANURL = "https://codeload.github.com/TheFreeman193/PIFS/zip/refs/heads/main"
 SCRCPYURL = "https://github.com/Genymobile/scrcpy/releases/latest"

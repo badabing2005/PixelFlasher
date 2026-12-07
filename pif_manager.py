@@ -717,12 +717,13 @@ class PifManager(wx.Dialog):
         if not device.rooted:
             self.console_stc.SetText(_("Device is not rooted or SU permissions to adb shell is not granted.\nPif Manager features are set to limited mode."))
             return
-        modules = device.get_magisk_detailed_modules(refresh)
+        modules = device.get_active_root_modules(refresh=refresh)
 
         self.create_pif_button.Enable(False)
         self.push_pif_button.Enable(False)
         self.reload_pif_button.Enable(False)
         self.push_kb_button.Enable(False)
+        self.push_kb_button.SetToolTip(_("Push a valid keybox.xml to device."))
         self.cleanup_dg_button.Enable(False)
         self.push_kb_button.Show(False)
         self.edit_ts_target_button.Enable(False)
@@ -829,6 +830,22 @@ class PifManager(wx.Dialog):
                     module_label = f"{module.name} {module.version} {module.versionCode}"
                     if module.id != "tricky_store":
                         self.pif_selection_combo.Append(module_label)
+
+        keybox_targets = device.get_active_keybox_targets(refresh=False, modules=modules)
+        self.keybox_targets = keybox_targets
+        if keybox_targets:
+            self.push_kb_button.Enable(True)
+            self.push_kb_button.Show(True)
+            target_desc = ", ".join(f"{t['name']} ({t['path']})" for t in keybox_targets)
+            self.push_kb_button.SetToolTip(f"{_('Push a valid keybox.xml to device.')}\n{target_desc}")
+            if any(t['id'] in TRICKY_STORE_MODULE_IDS for t in keybox_targets):
+                self.edit_ts_target_button.Enable(True)
+                self.edit_ts_target_button.Show(True)
+                self.edit_security_patch_button.Enable(True)
+                self.edit_security_patch_button.Show(True)
+            if not found_pif_module:
+                self.pi_checker_button.Enable(True)
+                self.Layout()
 
         if found_pif_module:
             # Update combo box size based on content
@@ -3689,6 +3706,46 @@ class PifManager(wx.Dialog):
     # -----------------------------------------------
     def onPushKeybox(self, event):
         try:
+            device = get_phone()
+            if not device or not device.rooted or device.true_mode != 'adb':
+                print("Cannot push keybox.xml: a rooted device in ADB mode is required.")
+                return -1
+
+            targets = device.get_active_keybox_targets(refresh=True)
+            if not targets:
+                print(
+                    f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: No active Tricky Store or TEESimulator module found on the device."
+                )
+                print("Aborting ...\n")
+                return -1
+
+            if len(targets) == 1:
+                selected_targets = targets
+            else:
+                radio_labels = [f"{t['name']} ({t['path']})" for t in targets]
+                radio_labels.append(_("All active modules"))
+                dlg = MessageBoxEx(
+                    self,
+                    title=_("Select Keybox Destination"),
+                    message=_("Multiple active keybox modules were detected on the device.\nWhere would you like to push keybox.xml?"),
+                    button_texts=[_("OK"), _("Cancel")],
+                    radio_labels=radio_labels,
+                    default_button=1,
+                    vertical_radios=True,
+                    size=(560, 320),
+                )
+                result = dlg.ShowModal()
+                return_value = dlg.return_value
+                dlg.Destroy()
+                if result != 1:
+                    print("User cancelled keybox push.")
+                    return
+                selected_idx = return_value.get('radio', 0) if isinstance(return_value, dict) else 0
+                if 0 <= selected_idx < len(targets):
+                    selected_targets = [targets[selected_idx]]
+                else:
+                    selected_targets = targets
+
             with wx.FileDialog(self, _("Select keybox to push"), '', '', wildcard="Keybox files (*.xml)|*.xml", style=wx.FD_OPEN) as fileDialog:
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     print("User cancelled keybox push.")
@@ -3696,16 +3753,15 @@ class PifManager(wx.Dialog):
                 selected_file = fileDialog.GetPath()
 
             self._on_spin('start')
-            device = get_phone()
-            if device:
-                # push the file
-                res = device.push_file(selected_file, "/data/adb/tricky_store/keybox.xml", True)
+            for target in selected_targets:
+                remote_path = target['path']
+                print(f"Pushing {selected_file} to {remote_path} ({target['name']}) ...")
+                res = device.push_file(selected_file, remote_path, True)
                 if res != 0:
-                    print(f"Return Code: {res.returncode}")
-                    print(f"Stdout: {res.stdout}")
-                    print(f"Stderr: {res.stderr}")
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to push keybox to {remote_path}.")
                     print("Aborting ...\n")
                     return -1
+                print(f"✅ Successfully pushed keybox to {remote_path} ({target['name']}).")
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error in function onPushKeybox.")
             traceback.print_exc()

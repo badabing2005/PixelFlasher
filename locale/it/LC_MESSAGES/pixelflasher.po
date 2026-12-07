@@ -16,7 +16,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 # Common buttons
-# 
+#
 msgid "Yes"
 msgstr "Sì"
 
@@ -58,7 +58,7 @@ msgid "&Help"
 msgstr "&Aiuto"
 
 # Menu
-# 
+#
 # -------------------------------------
 # File menu items
 # -------------------------------------
@@ -367,7 +367,7 @@ msgid "Factory Images for Pixel Beta 16"
 msgstr "Factory Image per Pixel Beta 16"
 
 # Helper values
-# 
+#
 msgid "Open adb shell to the device"
 msgstr "Apri shell adb sul dispositivo"
 
@@ -445,7 +445,7 @@ msgid "Create Downgrade Patch"
 msgstr "Crea Patch Downgrade"
 
 # Toast messages
-# 
+#
 msgid "Download Successful"
 msgstr "Download Riuscito"
 
@@ -533,7 +533,7 @@ msgid "                                     This has a device wipe implications,
 msgstr "                                     Questo implica la cancellazione dei dati del dispositivo, si prega di ricontrollare.\n"
 
 # Message dialogs
-# 
+#
 msgid "Error"
 msgstr "Errore"
 
@@ -611,7 +611,7 @@ msgid "Select Boot Image"
 msgstr "Seleziona Immagine Boot"
 
 # Main UI
-# 
+#
 msgid "Downloads Progress"
 msgstr "Avanzamento Download"
 
@@ -1338,6 +1338,9 @@ msgstr "- TrickyStore (se disponibile):\n"
 msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
 msgstr "\t- `/data/adb/tricky_store/keybox.xml` (Non il contenuto, solo se i certificati sono revocati o meno)\n"
 
+msgid "\t- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/teesim/keybox.xml` (Non il contenuto, solo se i certificati sono revocati o meno)\n"
+
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork (se disponibile):\n"
 
@@ -1378,7 +1381,7 @@ msgid "**Are you sure you want to continue?**<br/>\n"
 msgstr "**Sei sicuro di voler continuare?**<br/>\n"
 
 # Advanced Settings
-# 
+#
 msgid "Advanced Configuration Settings"
 msgstr "Impostazioni Configurazione Avanzata"
 
@@ -1597,7 +1600,7 @@ msgid "Scrcpy settings"
 msgstr "Impostazioni Scrcpy"
 
 # Message dialogs and toasts (modules.py)
-# 
+#
 msgid ""
 "Module update URL has issues, inform the module author: %s\n"
 "Do you want to skip checking updates for this module?"
@@ -2176,7 +2179,7 @@ msgid "When applied, the watch should reboot to system. <br/>\n"
 msgstr "Quando applicato, l'orologio dovrebbe riavviarsi al sistema. <br/>\n"
 
 # Pif Manager
-# 
+#
 msgid "Active Pif"
 msgstr "Pif Attivo"
 
@@ -2512,7 +2515,7 @@ msgid "Select folder to Import Pifs"
 msgstr "Seleziona cartella per Importare Pif"
 
 # Magisk
-# 
+#
 msgid "❌ ERROR: You must first select a valid device."
 msgstr "❌ ERRORE: Devi prima selezionare un dispositivo valido."
 
@@ -2622,7 +2625,7 @@ msgid "Disabled"
 msgstr "Disabilitato"
 
 # Rooting App
-# 
+#
 msgid "Download and Install Rooting Application"
 msgstr "Scarica e Installa Applicazione Rooting"
 
@@ -2683,7 +2686,7 @@ msgid "you risk running into serious issues, proceed only if you are absolutely\
 msgstr "rischi di incorrere in seri problemi, procedi solo se sei assolutamente\n"
 
 # Magisk Backup Manager
-# 
+#
 msgid "Check / Uncheck All"
 msgstr "Seleziona / Deseleziona Tutto"
 
@@ -2733,7 +2736,7 @@ msgid "Copy to Clipboard"
 msgstr "Copia negli Appunti"
 
 # App Manager
-# 
+#
 msgid "Set SU Permission"
 msgstr "Imposta Permesso SU"
 
@@ -2914,7 +2917,7 @@ msgid "Open a URL in the default browser"
 msgstr "Apri un URL nel browser predefinito"
 
 # Additions 2025-07-20
-# 
+#
 msgid "Keep Temp Files"
 msgstr "Mantieni File Temp"
 
@@ -3072,7 +3075,7 @@ msgid "Logcat buffer cleared"
 msgstr "Buffer logcat pulito"
 
 # Additions 2025-09-08
-# 
+#
 msgid "Select Package for TargetedFix Target"
 msgstr "Seleziona Pacchetto per Target TargetedFix"
 
@@ -3125,7 +3128,7 @@ msgid "\t- Contents of every app json configuration referenced in target.txt\n"
 msgstr "\t- Contenuto di ogni configurazione json app referenziata in target.txt\n"
 
 # Additions 2025-09-24
-# 
+#
 msgid "There will be two versions created.<br/>\n"
 msgstr "Verranno create due versioni.<br/>\n"
 
@@ -3151,7 +3154,7 @@ msgid "Redact Keybox details"
 msgstr "Oscura dettagli Keybox"
 
 # Additions 2025-10-01
-# 
+#
 msgid "Patch with SukiSU"
 msgstr "Patch con SukiSU"
 
@@ -3159,7 +3162,7 @@ msgid "Patch with SukiSU LKM"
 msgstr "Patch con SukiSU LKM"
 
 # Additions 2025-10-05
-# 
+#
 msgid "Convert console content from env (key=value) prop format to json"
 msgstr "Converti contenuto console da formato prop env (chiave=valore) a json"
 
@@ -3170,7 +3173,7 @@ msgid "Push TF Prop"
 msgstr "Invia TF Prop"
 
 # Additions 2025-10-18
-# 
+#
 msgid "Select Device"
 msgstr "Seleziona Dispositivo"
 
@@ -3204,7 +3207,7 @@ msgid "Are you sure you want to proceed with this guessed KMI?\n"
 msgstr "Sei sicuro di voler procedere con questo KMI ipotizzato?\n"
 
 # Additions 2025-11-03
-# 
+#
 msgid ""
 "The selected path contains single quotes (').\n"
 "\n"
@@ -3284,15 +3287,15 @@ msgid "Edit script before continuing"
 msgstr "Modifica script prima di continuare"
 
 # Additions 2025-12-28
-# 
-# 
+#
+#
 # Download Progress Window
-# 
+#
 msgid "Downloading: %s"
 msgstr "Dowmload in corso: %s"
 
 # File Editor Window
-# 
+#
 msgid "Open Shell"
 msgstr "Apri Shell"
 
@@ -3325,7 +3328,7 @@ msgid "Cancel and Abort."
 msgstr "Annulla e Ferma."
 
 # Ksu Asset Selector
-# 
+#
 msgid "Filter:"
 msgstr "Filtra:"
 
@@ -3357,7 +3360,7 @@ msgid "All releases (including older ones)"
 msgstr "Tutte le release (incluse quelle più vecchie)"
 
 # Additions 2026-03-15
-# 
+#
 msgid ""
 "\n"
 "    ⚠️ WARNING! WARNING! WARNING!    Android SDK version 36.0.2-14143358 is known to be buggy with disabled vbmeta verification or verity states.\n"
@@ -3373,7 +3376,7 @@ msgstr ""
 "\n"
 
 # Additions 2026-04-08
-# 
+#
 msgid ""
 "This could be either because it is hidden, not installed or things changed outside of PixelFlasher\n"
 "\n"
@@ -3385,7 +3388,7 @@ msgid "If things were changed outside of PixelFlasher, then refresh the phone by
 msgstr "Se le cose sono state cambiate al di fuori di PixelFlasher, allora aggiorna il telefono usando il pulsante Scansione.\n"
 
 # Additions 2026-05-11
-# 
+#
 msgid "      ⚠️ WARNING: Bootloader version %s is older than the minimum ARB safe version %s\n"
 msgstr "      ⚠️ ATTENZIONE: La versione del bootloader %s è più vecchia della versione minima ARB sicura %s\n"
 
@@ -3396,7 +3399,7 @@ msgid "⚠️ Bootloader version: %s is older than the minimum ARB safe version:
 msgstr "⚠️ La versione del bootloader: %s è più vecchia della versione minima ARB sicura: %s"
 
 # Additions 2026-05-20
-# 
+#
 msgid "WARNING: The selected image's SPL (%s)\n"
 msgstr "ATTENZIONE: SPL dell'immagine selezionata (%s)\n"
 

@@ -13163,23 +13163,10 @@ def get_bootloader_versions():
             abl_b_data = f.read()
 
         # Get the device codename(s)
-        android_device = get_android_devices()
-        device_codenames = None
-        if android_device:
-            device_codenames = f"{android_device[device.hardware]['bootloader_codename']}-"
-
-        # Convert single string codename to a list with one element if it's not already a list
-        if device_codenames is not None and not isinstance(device_codenames, list):
-            device_codenames = [device_codenames]
-
-        if device_codenames is None:
-            device_codenames = [
-                b"cloudripper-", b"slider-", b"bluejay-", b"ripcurrent-",
-                b"akita-", b"ripcurrentpro-"
-            ]
-        else:
-            # Convert string codenames to bytes for compatibility with binary data search
-            device_codenames = [codename.encode('utf-8') if isinstance(codename, str) else codename for codename in device_codenames]
+        device_codenames = [
+            prefix.encode('utf-8')
+            for prefix in device._get_bootloader_version_prefixes()
+        ]
 
         # Process abl_a
         abl_a_version = None

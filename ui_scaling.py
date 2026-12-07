@@ -1364,6 +1364,14 @@ class ModernTextCtrl(ModernSurfaceFrame):
     def SetValue(self, value: str) -> None:
         self._text.SetValue(value or "")
 
+    @property
+    def Value(self) -> str:
+        return self.GetValue()
+
+    @Value.setter
+    def Value(self, value: str) -> None:
+        self.SetValue(value)
+
     def ChangeValue(self, value: str) -> None:
         self._text.ChangeValue(value or "")
 
@@ -1373,8 +1381,19 @@ class ModernTextCtrl(ModernSurfaceFrame):
     def IsEmpty(self) -> bool:
         return self._text.IsEmpty()
 
+    def GetHint(self) -> str:
+        return self._text.GetHint()
+
     def SetHint(self, hint: str) -> bool:
         return self._text.SetHint(hint)
+
+    @property
+    def Hint(self) -> str:
+        return self.GetHint()
+
+    @Hint.setter
+    def Hint(self, hint: str) -> None:
+        self.SetHint(hint)
 
     def SetToolTip(self, tip) -> None:
         super().SetToolTip(tip)
@@ -1591,11 +1610,33 @@ class ModernSearchCtrl(ModernSurfaceFrame):
         self._show_cancel = bool(show)
         self._update_clear_visibility()
 
+    def GetDescriptiveText(self) -> str:
+        return self._text.GetHint()
+
     def SetDescriptiveText(self, text: str) -> None:
         self._text.SetHint(text or "")
 
+    @property
+    def DescriptiveText(self) -> str:
+        return self.GetDescriptiveText()
+
+    @DescriptiveText.setter
+    def DescriptiveText(self, text: str) -> None:
+        self.SetDescriptiveText(text)
+
+    def GetHint(self) -> str:
+        return self._text.GetHint()
+
     def SetHint(self, hint: str) -> bool:
         return self._text.SetHint(hint or "")
+
+    @property
+    def Hint(self) -> str:
+        return self.GetHint()
+
+    @Hint.setter
+    def Hint(self, hint: str) -> None:
+        self.SetHint(hint)
 
     def GetValue(self) -> str:
         return self._text.GetValue()
@@ -1603,6 +1644,14 @@ class ModernSearchCtrl(ModernSurfaceFrame):
     def SetValue(self, value: str) -> None:
         self._text.SetValue(value or "")
         self._update_clear_visibility()
+
+    @property
+    def Value(self) -> str:
+        return self.GetValue()
+
+    @Value.setter
+    def Value(self, value: str) -> None:
+        self.SetValue(value)
 
     def ChangeValue(self, value: str) -> None:
         self._text.ChangeValue(value or "")

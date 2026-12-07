@@ -1132,6 +1132,76 @@ class Device():
         return t
 
     # ----------------------------------------------------------------------------
+    #                 method _get_bootloader_version_prefixes
+    # ----------------------------------------------------------------------------
+    def _get_bootloader_version_prefixes(self) -> list[str]:
+        """Return candidate '<codename>-' prefixes for extracting bootloader versions from abl partitions."""
+        prefixes: list[str] = []
+
+        def _add_prefix(codename: str):
+            cleaned = str(codename or '').strip().rstrip('-')
+            if cleaned:
+                prefix = f'{cleaned}-'
+                if prefix not in prefixes:
+                    prefixes.append(prefix)
+
+        android_devices = get_android_devices() or {}
+        try:
+            hardware = self.hardware
+        except AttributeError:
+            hardware = self._get_cached_prop('ro.hardware') or self._get_cached_prop('ro.product.device') or ''
+        device_info = android_devices.get(hardware) if hardware else None
+        if isinstance(device_info, dict) and device_info.get('bootloader_codename'):
+            _add_prefix(device_info['bootloader_codename'])
+
+        ro_bootloader = (
+            self._get_cached_prop('ro.bootloader')
+            or self._get_cached_prop('version-bootloader')
+            or ''
+        ).strip()
+        if ro_bootloader and ro_bootloader.lower() != 'unknown' and '-' in ro_bootloader:
+            match = re.match(r'^([A-Za-z][A-Za-z0-9_.-]*?)-(?=\d)', ro_bootloader)
+            if match:
+                _add_prefix(match.group(1))
+            else:
+                first_part = ro_bootloader.split('-', 1)[0].strip()
+                if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*', first_part):
+                    _add_prefix(first_part)
+
+        if not prefixes:
+            for info in android_devices.values():
+                if isinstance(info, dict) and info.get('bootloader_codename'):
+                    _add_prefix(info['bootloader_codename'])
+
+        if not prefixes:
+            for codename in (
+                'spacecraft', 'stallion', 'deepspace', 'tegu', 'ripcurrentpro',
+                'akita', 'ripcurrent', 'felix', 'tangorpro', 'lynx',
+                'cloudripper', 'bluejay', 'slider',
+            ):
+                _add_prefix(codename)
+
+        prefixes.sort(key=len, reverse=True)
+        return prefixes
+
+    # ----------------------------------------------------------------------------
+    #           method _extract_bootloader_version_from_line
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def _extract_bootloader_version_from_line(line: str, prefixes: list[str]) -> tuple[str, bool]:
+        """Extract a bootloader version token from a strings output line.
+
+        Returns (extracted_value, is_version_like), where is_version_like is True
+        when a prefix is immediately followed by a digit (e.g. 'deepspace-17.5-16990092').
+        """
+        stripped = line.strip()
+        for prefix in prefixes:
+            match = re.search(rf'{re.escape(prefix)}\d\S*', stripped)
+            if match:
+                return match.group(0), True
+        return stripped, False
+
+    # ----------------------------------------------------------------------------
     #                               method get_bootloader_metadata
     # ----------------------------------------------------------------------------
     def get_bootloader_metadata(self, quiet=False):
@@ -1205,12 +1275,17 @@ class Device():
                         f"printf '%s\\n' {shlex.quote(f'__PF_AR__|{partition}')}",
                         f'"$PLUCK" list-bootloader-image-ar {shlex.quote(partition_path)} 2>&1',
                     ))
+                version_prefixes = self._get_bootloader_version_prefixes()
+                version_pattern = '|'.join(
+                    re.sub(r'([.^$*+?()[\]{}|\\])', r'\\\1', prefix)
+                    for prefix in version_prefixes
+                )
                 for partition in ('abl_a', 'abl_b', 'abl'):
                     if partition in partitions:
                         partition_path = f'{self.bootdevice_string}{partition}'
                         script_lines.extend((
                             f"printf '%s\\n' {shlex.quote(f'__PF_VERSION__|{partition}')}",
-                            f"strings {shlex.quote(partition_path)} | grep -E 'cloudripper-|slider-|bluejay-|ripcurrent-|akita-|ripcurrentpro-'",
+                            f"strings {shlex.quote(partition_path)} | grep -E {shlex.quote(version_pattern)}",
                         ))
                 script_lines.append('exit 0')
                 script_text = '\n'.join(script_lines) + '\n'
@@ -1228,6 +1303,7 @@ class Device():
 
                 current_section = None
                 current_partition = None
+                exact_version_partitions = set()
                 for line in (result.stdout or '').splitlines():
                     if line.startswith('__PF_AVB__|'):
                         current_section = 'avb'
@@ -1255,7 +1331,12 @@ class Device():
                             key, value = line.split('=', 1)
                             metadata.bootloader_image_ar[current_partition][key] = value
                         elif current_section == 'version' and stripped:
-                            metadata.bootloader_versions.setdefault(current_partition, stripped)
+                            candidate, is_version_like = self._extract_bootloader_version_from_line(stripped, version_prefixes)
+                            if is_version_like and current_partition not in exact_version_partitions:
+                                metadata.bootloader_versions[current_partition] = candidate
+                                exact_version_partitions.add(current_partition)
+                            elif current_partition not in metadata.bootloader_versions:
+                                metadata.bootloader_versions[current_partition] = candidate
                         elif current_section == 'verify' and stripped:
                             if stripped == 'target verified' or 'digest mismatch' in stripped.lower() or current_partition not in metadata.avb_verifications:
                                 metadata.avb_verifications[current_partition] = stripped
@@ -5225,16 +5306,89 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                     method get_active_root_modules
     # ----------------------------------------------------------------------------
-    def get_active_root_modules(self):
-        """Return the active root solution's cached detailed modules list (without HTTP calls)."""
+    def get_active_root_modules(self, refresh=False):
+        """Return the active root solution's detailed modules list (without HTTP calls)."""
         if self.true_mode != 'adb' or not self.rooted:
             return []
         su_lower = (self.su_version or '').lower()
         if 'apatch' in su_lower:
-            return self.get_apatch_detailed_modules(refresh=False, check_updates=False) or []
+            modules = self.get_apatch_detailed_modules(refresh=refresh, check_updates=False)
+            if not modules:
+                modules = self.get_magisk_detailed_modules(refresh=refresh, check_updates=False)
+            return modules or []
         if is_ksu_su_version(su_lower):
-            return self.get_ksu_detailed_modules(refresh=False, check_updates=False) or []
-        return self.get_magisk_detailed_modules(refresh=False, check_updates=False) or []
+            modules = self.get_ksu_detailed_modules(refresh=refresh, check_updates=False)
+            if not modules:
+                modules = self.get_magisk_detailed_modules(refresh=refresh, check_updates=False)
+            return modules or []
+        return self.get_magisk_detailed_modules(refresh=refresh, check_updates=False) or []
+
+    # ----------------------------------------------------------------------------
+    #                     method get_active_keybox_targets
+    # ----------------------------------------------------------------------------
+    def get_active_keybox_targets(self, refresh=False, modules=None, fallback_to_existing=False):
+        """Return active keybox module targets on the device.
+
+        Each entry is a dict:
+            {'id': str, 'name': str, 'path': str, 'module': Magisk | None, 'active': bool}
+
+        Inspects enabled root modules to determine whether Tricky Store / TEESimulator-RS
+        (/data/adb/tricky_store/keybox.xml) and/or TEESimulator (/data/adb/teesim/keybox.xml)
+        is active. If fallback_to_existing is True and no keybox module is active, falls back
+        to checking whether either keybox.xml file exists on the device.
+        """
+        if self.true_mode != 'adb' or not self.rooted:
+            return []
+
+        if modules is None:
+            modules = self.get_active_root_modules(refresh=refresh)
+
+        targets = []
+        seen_paths = set()
+        for module in (modules or []):
+            if getattr(module, 'state', '') != 'enabled':
+                continue
+            mod_id = (getattr(module, 'id', '') or '').strip().lower()
+            mod_dirname = (getattr(module, 'dirname', '') or '').strip().lower()
+            mod_name = (getattr(module, 'name', '') or '').strip()
+
+            keybox_path = None
+            default_name = ''
+            effective_id = mod_id or mod_dirname
+            if mod_id in TEESIM_MODULE_IDS or mod_dirname in TEESIM_MODULE_IDS:
+                keybox_path = TEESIM_KEYBOX_PATH
+                default_name = 'TEESimulator'
+            elif mod_id in TRICKY_STORE_MODULE_IDS or mod_dirname in TRICKY_STORE_MODULE_IDS:
+                keybox_path = TRICKY_STORE_KEYBOX_PATH
+                default_name = 'Tricky Store'
+
+            if keybox_path and keybox_path not in seen_paths:
+                seen_paths.add(keybox_path)
+                targets.append({
+                    'id': effective_id,
+                    'name': mod_name or default_name,
+                    'path': keybox_path,
+                    'module': module,
+                    'active': True,
+                })
+
+        if not targets and fallback_to_existing:
+            fallback_candidates = (
+                ('teesim', 'TEESimulator', TEESIM_KEYBOX_PATH),
+                ('tricky_store', 'Tricky Store', TRICKY_STORE_KEYBOX_PATH),
+            )
+            for mod_id, default_name, keybox_path in fallback_candidates:
+                res, _ = self.check_file(keybox_path, True, False)
+                if res == 1:
+                    targets.append({
+                        'id': mod_id,
+                        'name': default_name,
+                        'path': keybox_path,
+                        'module': None,
+                        'active': False,
+                    })
+
+        return targets
 
     # ----------------------------------------------------------------------------
     #                     method start_module_updates_async

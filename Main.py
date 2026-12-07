@@ -3084,6 +3084,7 @@ class PixelFlasher(wx.Frame):
         message += "	- `/data/adb/tricky_store/security_patch.txt`\n"
         message += "	- `/data/adb/tricky_store/tee_status`\n"
         message += _("- TEESim (if available):\n")
+        message += _("	- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n")
         message += "	- `/data/adb/teesim/config.json`\n"
         message += "	- `/data/adb/teesim/overrides.json`\n"
         message += "	- `/data/adb/teesim/harvested.json`\n"
@@ -3316,6 +3317,24 @@ class PixelFlasher(wx.Frame):
                 res = device.file_content(f"{pif_module_path}/custom.pif.json", True, False)
                 if res != -1:
                     print(f"--------------------\n{res}\n--------------------")
+
+                # TEESIM - keybox.xml
+                print("\n==============================================================================")
+                print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking TEESimulator keybox status ...")
+                print("==============================================================================")
+                keybox_xml = '/data/adb/teesim/keybox.xml'
+                res, unused = device.check_file(keybox_xml, True, False)
+                if res == 1:
+                    keybox_file = os.path.join(tmp_dir_full, "keybox.xml")
+                    debug(f"Pulling {keybox_xml} from the phone to: {keybox_file} ...")
+                    res = device.pull_file(keybox_xml, f"\"{keybox_file}\"", with_su=True)
+                    if res != 0:
+                        print(f"Error: Failed to pull {keybox_xml} from the phone.")
+                    else:
+                        set_verbose(not redact_keybox)
+                        res = check_kb(keybox_file)
+                        print(f"Result: {res}")
+                        set_verbose(current_debug)
 
                 # TEESIM - config.json
                 print("\n==============================================================================")
@@ -6475,18 +6494,42 @@ class PixelFlasher(wx.Frame):
     def _on_check_device_keybox(self, event):
         try:
             device = get_phone()
-            if not device or not device.rooted or device.mode != 'adb':
+            if not device or not device.rooted or device.true_mode != 'adb':
                 print("Cannot check device keybox: a rooted device in ADB mode is required.")
                 return
 
-            keybox_path = os.path.join(get_config_path(), 'tmp', 'keybox.xml')
-            os.makedirs(os.path.dirname(keybox_path), exist_ok=True)
-            print(f"Pulling /data/adb/tricky_store/keybox.xml from the device to {keybox_path} ...")
-            if device.pull_file('/data/adb/tricky_store/keybox.xml', keybox_path, with_su=True) != 0:
-                print("Failed to pull /data/adb/tricky_store/keybox.xml from the device.")
+            targets = device.get_active_keybox_targets(refresh=True, fallback_to_existing=True)
+            if not targets:
+                print(
+                    f"No active Tricky Store or TEESimulator module found and no keybox.xml found at "
+                    f"{TRICKY_STORE_KEYBOX_PATH} or {TEESIM_KEYBOX_PATH}."
+                )
                 return
 
-            self._on_check_keybox(None, [keybox_path])
+            active_targets = [t for t in targets if t.get('active')]
+            if not active_targets:
+                print("ℹ️ No active Tricky Store or TEESimulator module detected; checking existing keybox file(s) on device.")
+            elif len(active_targets) > 1:
+                names = ", ".join(t['name'] for t in active_targets)
+                print(f"⚠️ Multiple active keybox modules detected: {names}")
+
+            tmp_dir = os.path.join(get_config_path(), 'tmp')
+            os.makedirs(tmp_dir, exist_ok=True)
+
+            for target in targets:
+                remote_path = target['path']
+                mod_id = target['id'] or 'device'
+                mod_name = target['name']
+                local_filename = 'keybox.xml' if len(targets) == 1 else f"{mod_id}_keybox.xml"
+                keybox_path = os.path.join(tmp_dir, local_filename)
+
+                print(f"Active module: {mod_name}" if target.get('active') else f"Found keybox for: {mod_name}")
+                print(f"Pulling {remote_path} from the device to {keybox_path} ...")
+                if device.pull_file(remote_path, keybox_path, with_su=True) != 0:
+                    print(f"Failed to pull {remote_path} from the device.")
+                    continue
+
+                self._on_check_keybox(None, [keybox_path])
         except Exception as e:
             print(f"Error checking device keybox: {e}")
             traceback.print_exc()

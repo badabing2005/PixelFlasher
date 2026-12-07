@@ -6142,7 +6142,7 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             return model_list, product_list
 
         # Show a dialog to list the dates and their sources
-        # recommed to select the first one (newest)
+        # recommend to select the first one (newest)
         # let the user have the option to select another source if they want
 
         # setup the dialog options

@@ -119,7 +119,7 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
     - Systemless Hosts
   - Enable / disable Zygisk.
   - Enable / disable Magisk denylist.
-  - Add / remove application to Magisk denylist (through PixelFlasher's App Manger).
+  - Add / remove application to Magisk denylist (through PixelFlasher's App Manager).
   - Grant / deny / SU permissions to an app, with control of (through PixelFlasher's App Manager):
     - Enable / disable notifications
     - Enable / disable logging
@@ -178,7 +178,7 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
   - Automatically detect TargetedFix module and manage.
     - Add TF Target
     - Delete TF Target
-    - Edit TF Tagets
+    - Edit TF Targets
     - Push TF Prop
 - PI (Play Integrity) Analysis Report to troubleshoot PI related issues.
   - Device state and other device related details

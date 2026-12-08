@@ -1620,6 +1620,15 @@ msgstr "Sei sicuro di voler continuare?"
 msgid "Bad Android Platform Tools"
 msgstr "Android Platform Tools Errati"
 
+msgid "Could not determine if Android Platform Tools version %s is supported.\n"
+msgstr "Impossibile determinare se la versione di Android Platform Tools %s è supportata.\n"
+
+msgid "Using an unsupported or old version can cause flashing issues.\n"
+msgstr "L'utilizzo di una versione non supportata o vecchia può causare problemi di flashing.\n"
+
+msgid "Unrecognized Android Platform Tools Version"
+msgstr "Versione di Android Platform Tools non riconosciuta"
+
 msgid "Android SDK Version:    %s\n"
 msgstr "Versione SDK Android:    %s\n"
 

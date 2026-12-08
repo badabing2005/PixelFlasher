@@ -453,29 +453,21 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
         try:
             self.phones_menu = wx.Menu()
             self.watches_menu = wx.Menu()
-            device = get_phone()
-            device_hardware = None
-            device_firmware_date = None
-            download_available = False
-            phone_icon = images.phone_green_24.GetBitmap()
-            watch_icon = images.watch_green_24.GetBitmap()
-            device_icon = images.star_green_24.GetBitmap()
-            if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
-                self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_24, 20))
-
-            if device:
-                device_hardware = device.hardware
-                device_firmware_date = device.firmware_date
+            self.phone_menu_item = None
+            self.watches_menu_item = None
+            self.device_entries = {}
+            self._highlighted_device_id = None
 
             for device_id, device_data in self.data.items():
                 device_label = device_data['label']
                 device_type = device_data['type']
                 device_menu = wx.Menu()
-                device_download_flag = False
+                download_types_info = []
 
                 # Handle OTA and Factory downloads
                 for download_type in ['ota', 'factory']:
                     download_menu = wx.Menu()
+                    entry_items = []
 
                     for download_entry in reversed(device_data[download_type]):
                         version = download_entry['version']
@@ -486,20 +478,7 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
                         if download_menu_item is None:
                             print(f"Failed to create menu item with id {menu_id}, label {menu_label}, and sha256 {sha256}")
                         else:
-                            download_date = download_entry['date']
-                            # Set the background color and the icon for the current device. (background color is not working)
-                            if device_id == device_hardware and device_firmware_date and download_date and int(download_date) > int(device_firmware_date):
-                                if not theme.is_dark_mode():
-                                    download_menu_item.SetBackgroundColour((100, 155, 139, 255))
-                                download_menu_item.SetBitmap(images.download_24.GetBitmap())
-                                device_download_flag = True
-                                download_available = True
-                                device_icon = images.download_24.GetBitmap()
-                                if device_type == "phone":
-                                    phone_icon = images.download_24.GetBitmap()
-                                elif device_type == "watch":
-                                    watch_icon = images.download_24.GetBitmap()
-
+                            entry_items.append((download_menu_item, download_entry.get('date')))
                             url = download_entry['url']
                             self.bind_download_event(download_menu_item, url)
 
@@ -509,8 +488,11 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
                     elif download_type == "factory":
                         download_type_menu_item.SetBitmap(images.factory_24.GetBitmap())
 
-                    if device_download_flag:
-                        download_type_menu_item.SetBitmap(images.download_24.GetBitmap())
+                    download_types_info.append({
+                        'type': download_type,
+                        'menu_item': download_type_menu_item,
+                        'entries': entry_items,
+                    })
 
                 # Handle Beta downloads if they exist
                 if 'beta' in device_data:
@@ -561,25 +543,21 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
                     all_betas_menu_item = device_menu.AppendSubMenu(all_betas_menu, _("All Betas - Factory"))
                     all_betas_menu_item.SetBitmap(images.all_betas_24.GetBitmap())
 
+                device_menu_item = None
                 if device_type == 'phone':
                     device_menu_item = self.phones_menu.AppendSubMenu(device_menu, f"{device_id} ({device_label})")
-                    # Set the background color and the icon for the current device. (background color is not working)
-                    if device_id == device_hardware:
-                        device_menu_item.SetBitmap(device_icon)
-                        if not theme.is_dark_mode():
-                            device_menu_item.SetBackgroundColour((100, 155, 139, 255))
                 elif device_type == 'watch':
                     device_menu_item = self.watches_menu.AppendSubMenu(device_menu, f"{device_id} ({device_label})")
-                    # Set the background color and the icon for the current device. (background color is not working)
-                    if device_id == device_hardware:
-                        device_menu_item.SetBitmap(device_icon)
-                        if not theme.is_dark_mode():
-                            device_menu_item.SetBackgroundColour((100, 155, 139, 255))
 
-            phone_menu_item = self.AppendSubMenu(self.phones_menu, _("Phones"))
-            phone_menu_item.SetBitmap(phone_icon)
-            watches_menu_item = self.AppendSubMenu(self.watches_menu, _("Watches"))
-            watches_menu_item.SetBitmap(watch_icon)
+                if device_menu_item is not None:
+                    self.device_entries[device_id] = {
+                        'type': device_type,
+                        'menu_item': device_menu_item,
+                        'download_types': download_types_info,
+                    }
+
+            self.phone_menu_item = self.AppendSubMenu(self.phones_menu, _("Phones"))
+            self.watches_menu_item = self.AppendSubMenu(self.watches_menu, _("Watches"))
             self.AppendSeparator()
             refresh_images_menu_item = self.Append(wx.ID_ANY, _("Refresh images list"))
             self.Bind(wx.EVT_MENU, self.on_refresh_google_images, refresh_images_menu_item)
@@ -587,14 +565,100 @@ class GoogleImagesMenu(GoogleImagesBaseMenu):
             show_progress_menu_item = self.Append(wx.ID_ANY, _("Show Progress Window"))
             self.Bind(wx.EVT_MENU, self.on_show_progress_window, show_progress_menu_item)
 
-            if download_available:
-                self.parent.toast(_("Updates are available"), _("ℹ️ There are updates available for your device.\nCheck Google Images menu."))
-                if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
-                    self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_red_24, 20))
+            self.update_for_device(notify=True)
 
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while building Google Images Menu.")
             traceback.print_exc()
+
+    def update_for_device(self, notify=True):
+        """Update menu icons, Device Image link button, and toast alert for the currently selected device."""
+        try:
+            empty_bitmap = wx.NullBitmap
+            phone_icon = images.phone_green_24.GetBitmap()
+            watch_icon = images.watch_green_24.GetBitmap()
+            download_available = False
+            dark_mode = theme.is_dark_mode()
+
+            # Reset Device Image link button to default
+            if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
+                self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_24, 20))
+                self.parent.firmware_button.Refresh()
+
+            # Reset previously highlighted device's menu items
+            if self._highlighted_device_id and self._highlighted_device_id in self.device_entries:
+                prev_entry = self.device_entries[self._highlighted_device_id]
+                prev_item = prev_entry['menu_item']
+                prev_item.SetBitmap(empty_bitmap)
+                if not dark_mode and hasattr(prev_item, 'SetBackgroundColour'):
+                    prev_item.SetBackgroundColour(wx.NullColour)
+                for dt_info in prev_entry['download_types']:
+                    if dt_info['type'] == 'ota':
+                        dt_info['menu_item'].SetBitmap(images.cloud_24.GetBitmap())
+                    elif dt_info['type'] == 'factory':
+                        dt_info['menu_item'].SetBitmap(images.factory_24.GetBitmap())
+                    for dl_item, _dl_date in dt_info['entries']:
+                        dl_item.SetBitmap(empty_bitmap)
+                        if not dark_mode and hasattr(dl_item, 'SetBackgroundColour'):
+                            dl_item.SetBackgroundColour(wx.NullColour)
+            self._highlighted_device_id = None
+
+            device = get_phone()
+            device_hardware = device.hardware if device else None
+            device_firmware_date = device.firmware_date if device else None
+
+            if device_hardware and device_hardware in self.device_entries:
+                entry = self.device_entries[device_hardware]
+                self._highlighted_device_id = device_hardware
+                device_type = entry['type']
+                device_icon = images.star_green_24.GetBitmap()
+
+                for dt_info in entry['download_types']:
+                    type_download_flag = False
+                    for dl_item, download_date in dt_info['entries']:
+                        is_newer = False
+                        if device_firmware_date and download_date:
+                            try:
+                                is_newer = int(download_date) > int(device_firmware_date)
+                            except (TypeError, ValueError):
+                                is_newer = False
+                        if is_newer:
+                            if not dark_mode and hasattr(dl_item, 'SetBackgroundColour'):
+                                dl_item.SetBackgroundColour((100, 155, 139, 255))
+                            dl_item.SetBitmap(images.download_24.GetBitmap())
+                            type_download_flag = True
+                            download_available = True
+                            device_icon = images.download_24.GetBitmap()
+                            if device_type == "phone":
+                                phone_icon = images.download_24.GetBitmap()
+                            elif device_type == "watch":
+                                watch_icon = images.download_24.GetBitmap()
+
+                    if type_download_flag:
+                        dt_info['menu_item'].SetBitmap(images.download_24.GetBitmap())
+
+                device_menu_item = entry['menu_item']
+                device_menu_item.SetBitmap(device_icon)
+                if not dark_mode and hasattr(device_menu_item, 'SetBackgroundColour'):
+                    device_menu_item.SetBackgroundColour((100, 155, 139, 255))
+
+            if self.phone_menu_item is not None:
+                self.phone_menu_item.SetBitmap(phone_icon)
+            if self.watches_menu_item is not None:
+                self.watches_menu_item.SetBitmap(watch_icon)
+
+            if download_available:
+                if notify:
+                    self.parent.toast(_("Updates are available"), _("ℹ️ There are updates available for your device.\nCheck Google Images menu."))
+                if hasattr(self.parent, 'firmware_button') and self.parent.firmware_button:
+                    self.parent.firmware_button.SetBitmap(make_bitmap_bundle(images.open_link_red_24, 20))
+                    self.parent.firmware_button.Refresh()
+
+            return download_available
+        except Exception as e:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while updating Google Images Menu for current device.")
+            traceback.print_exc()
+            return False
 
 # ============================================================================
 #                               Class GoogleImagesPopupMenu
@@ -4165,6 +4229,8 @@ class PixelFlasher(wx.Frame):
                 set_phone_id(None)
                 self.device_label.Label = _("ADB Connected Devices")
                 self.config.device = None
+                if getattr(self, '_google_images_menu_built', False):
+                    self.update_google_images_menu(update_icons_only=True)
                 print(f"{datetime.now():%Y-%m-%d %H:%M:%S} No Device is selected!")
                 puml(f":Select Device;\nnote right:No Device is selected!\n")
             self._reflect_slots()
@@ -4272,11 +4338,15 @@ class PixelFlasher(wx.Frame):
                     self.config.device = None
                     set_phone_id(None)
                     self.device_label.Label = _("ADB Connected Devices")
+                    if getattr(self, '_google_images_menu_built', False):
+                        self.update_google_images_menu(update_icons_only=True)
                     self._reflect_slots()
                     self.update_widget_states()
             elif selected_was_removed:
                 self.device_choice.Select(-1)
                 self.device_label.Label = _("ADB Connected Devices")
+                if getattr(self, '_google_images_menu_built', False):
+                    self.update_google_images_menu(update_icons_only=True)
                 self._reflect_slots()
                 self.update_widget_states()
         except Exception:
@@ -4336,6 +4406,8 @@ class PixelFlasher(wx.Frame):
                     set_phones(phones)
                     debug(f"ℹ️ {datetime.now():%Y-%m-%d %H:%M:%S} Cleared device id: {device_id} from phones list.")
                     break
+        if getattr(self, '_google_images_menu_built', False):
+            self.update_google_images_menu(update_icons_only=True)
         self._reflect_slots()
         self.update_widget_states()
 
@@ -8013,23 +8085,7 @@ class PixelFlasher(wx.Frame):
             if not getattr(self, '_google_images_menu_built', False):
                 update_icons_only = False
             if update_icons_only and isinstance(self.google_images_menu, GoogleImagesMenu):
-                device = get_phone()
-                device_icon = images.star_green_24.GetBitmap()
-                empty_bitmap =wx.NullBitmap
-
-                if device:
-                    current_device = device.hardware
-                else:
-                    current_device = "UNKNOWN_DEVICE"
-
-                for menu in [self.google_images_menu.phones_menu, self.google_images_menu.watches_menu]:
-                    for item in menu.GetMenuItems():
-                        # Clear the icon
-                        item.SetBitmap(empty_bitmap)
-
-                        # If the item's label matches the current device, set the icon
-                        if current_device in item.GetItemLabelText():
-                            item.SetBitmap(device_icon)
+                self.google_images_menu.update_for_device(notify=True)
             else:
                 if isinstance(self.google_images_menu, GoogleImagesMenu):
                     self.google_images_menu.reset_menu_id()

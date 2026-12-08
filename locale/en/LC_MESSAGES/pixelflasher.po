@@ -1491,6 +1491,15 @@ msgstr ""
 msgid "Bad Android Platform Tools"
 msgstr ""
 
+msgid "Could not determine if Android Platform Tools version %s is supported.\n"
+msgstr ""
+
+msgid "Using an unsupported or old version can cause flashing issues.\n"
+msgstr ""
+
+msgid "Unrecognized Android Platform Tools Version"
+msgstr ""
+
 msgid "Android SDK Version:    %s\n"
 msgstr ""
 

@@ -1614,6 +1614,15 @@ msgstr "您確定要繼續嗎？"
 msgid "Bad Android Platform Tools"
 msgstr "不良的 Android 平台工具"
 
+msgid "Could not determine if Android Platform Tools version %s is supported.\n"
+msgstr "無法確定 Android 平台工具版本 %s 是否受支援。\n"
+
+msgid "Using an unsupported or old version can cause flashing issues.\n"
+msgstr "使用不受支援或舊版本可能會導致刷寫問題。\n"
+
+msgid "Unrecognized Android Platform Tools Version"
+msgstr "無法辨識的 Android 平台工具版本"
+
 msgid "Android SDK Version:    %s\n"
 msgstr "Android SDK 版本:    %s\n"
 

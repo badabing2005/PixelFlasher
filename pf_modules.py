@@ -793,69 +793,94 @@ def auto_resize_boot_list(self):
 
 
 # ============================================================================
+#                               Function extract_sdk_version
+# ============================================================================
+def extract_sdk_version(sdk_version):
+    if not sdk_version:
+        return None
+    match = re.match(r'^(?:\d+:)?[vr]?(\d+(?:\.\d+)+)', str(sdk_version).strip(), re.IGNORECASE)
+    return match.group(1) if match else None
+
+
+# ============================================================================
 #                               Function identify_sdk_version
 # ============================================================================
 def identify_sdk_version(self):
     try:
         sdk_version = None
+        set_sdk_version(None)
         set_sdk_state(False)
         # Let's grab the adb version
-        with contextlib.suppress(Exception):
-            if get_adb():
-                theCmd = f"\"{get_adb()}\" --version"
-                res = run_shell(theCmd)
-                if res and isinstance(res, subprocess.CompletedProcess) and res.stdout:
-                    # Split lines based on mixed EOL formats
-                    lines = re.split(r'\r?\n', res.stdout)
-                    for line in lines:
-                        if 'Version' in line:
-                            sdk_version = line.split()[1]
-                            set_sdk_version(sdk_version)
-                            # If version is old treat it as bad SDK
-                            sdkver = sdk_version.split("-")[0]
-                            if parse(sdkver) < parse(SDKVERSION) or (sdkver in ('34.0.0', '34.0.1', '34.0.2', '34.0.3', '34.0.4')):
-                                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Detected old or problematic Android Platform Tools version {sdk_version}")
-                                # confirm if you want to use older version
-                                message = (
-                                    _("You have an old or problematic Android platform Tools version %s \n") % sdk_version +
-                                    _("You are strongly advised to update before continuing.\n") +
-                                    _("Are you sure you want to continue?")
-                                )
-                                dlg = wx.MessageDialog(
-                                    parent=None,
-                                    message=message,
-                                    caption=_("Bad Android Platform Tools"),
-                                    style=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_EXCLAMATION
-                                )
-                                result = dlg.ShowModal()
-                                puml(f":Selected Platform Tools;<<#red>>\nnote left: {self.config.platform_tools_path}\nnote right:ERROR: Detected old or problematic Android Platform Tools version {sdk_version}\n")
-                                if result == wx.ID_YES:
-                                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User accepted the bad version {sdk_version} of Android platform tools.")
-                                    set_sdk_state(True)
-                                    puml(":User wanted to proceed regardless;<<#red>>\n")
-                                else:
-                                    print("Bad Android platform tools is not accepted. For your protection, disabling device selection.")
-                                    print("Please update Android SDK.\n")
-                                    break
-                            # 34.01 is still broken, skip the whitelisted binaries
-                            # elif sdkver == '34.0.1' and (
-                            #             get_adb_sha256() not in (
-                            #                 '30c68c1c1a9814a724f47ca544f273b8097263677383046ddb7a0e8c26f7dc60',
-                            #                 'bfd5ea39c672b8f0f51796d6fe5439f152e86eafbba9f402d3abda802050e956',
-                            #                 '9d8e3e278b4415416b5da6f94f752e808f8a71fa8397bb6a765c1b44bb807bb2')
-                            #             or get_fastboot_sha256() not in (
-                            #                 'd765b626aa5b54d9d226eb1a915657c6197379835bde67742f9a2832c8c5c2a9',
-                            #                 'e8e6b8f4e8d69401967d16531308b48f144202e459662eae656a0c6e68c2741f',
-                            #                 '29c66b605521dea3c3e32f3b1fd7c30a1637ec3eb729820a48bd6827e4659a20')):
-                            #     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: The selected Android Platform Tools version {sdkver} has known issues, please select another version.")
-                            #     puml(f":Android Platform Tools version {sdkver} has known issues;<<#red>>\n")
-                            #     dlg = wx.MessageDialog(None, f"Android Platform Tools version {sdkver} has known issues, please select another version.",f"Android Platform Tools {sdkver}",wx.OK | wx.ICON_EXCLAMATION)
-                            #     result = dlg.ShowModal()
-                            #     break
-                            else:
+        if get_adb():
+            theCmd = f"\"{get_adb()}\" --version"
+            res = run_shell(theCmd)
+            if res and isinstance(res, subprocess.CompletedProcess) and res.stdout:
+                # Split lines based on mixed EOL formats
+                lines = re.split(r'\r?\n', res.stdout)
+                for line in lines:
+                    stripped = line.lstrip()
+                    if stripped.startswith('Version'):
+                        parts = stripped.split()
+                        if len(parts) < 2:
+                            continue
+                        sdk_version = parts[1]
+                        set_sdk_version(sdk_version)
+                        sdkver = extract_sdk_version(sdk_version)
+                        if sdkver is None:
+                            print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: Could not parse Android Platform Tools version {sdk_version}")
+                            message = (
+                                _("Could not determine if Android Platform Tools version %s is supported.\n") % sdk_version +
+                                _("Using an unsupported or old version can cause flashing issues.\n") +
+                                _("Are you sure you want to continue?")
+                            )
+                            dlg = wx.MessageDialog(
+                                parent=None,
+                                message=message,
+                                caption=_("Unrecognized Android Platform Tools Version"),
+                                style=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_EXCLAMATION
+                            )
+                            result = dlg.ShowModal()
+                            dlg.Destroy()
+                            puml(f":Selected Platform Tools;<<#orange>>\nnote left: {self.config.platform_tools_path}\nnote right:WARNING: Could not parse Android Platform Tools version {sdk_version}\n")
+                            if result == wx.ID_YES:
+                                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User accepted the unrecognized version {sdk_version} of Android platform tools.")
                                 set_sdk_state(True)
-                elif res.stderr:
-                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {res.stderr}")
+                                puml(":User wanted to proceed regardless;<<#orange>>\n")
+                            else:
+                                print("Unrecognized Android platform tools version is not accepted. For your protection, disabling device selection.")
+                                print("Please select a valid Android SDK.\n")
+                            break
+                        # If version is old treat it as bad SDK
+                        if parse(sdkver) < parse(SDKVERSION) or (sdkver in ('34.0.0', '34.0.1', '34.0.2', '34.0.3', '34.0.4')):
+                            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Detected old or problematic Android Platform Tools version {sdk_version}")
+                            # confirm if you want to use older version
+                            message = (
+                                _("You have an old or problematic Android platform Tools version %s \n") % sdk_version +
+                                _("You are strongly advised to update before continuing.\n") +
+                                _("Are you sure you want to continue?")
+                            )
+                            dlg = wx.MessageDialog(
+                                parent=None,
+                                message=message,
+                                caption=_("Bad Android Platform Tools"),
+                                style=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_EXCLAMATION
+                            )
+                            result = dlg.ShowModal()
+                            dlg.Destroy()
+                            puml(f":Selected Platform Tools;<<#red>>\nnote left: {self.config.platform_tools_path}\nnote right:ERROR: Detected old or problematic Android Platform Tools version {sdk_version}\n")
+                            if result == wx.ID_YES:
+                                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User accepted the bad version {sdk_version} of Android platform tools.")
+                                set_sdk_state(True)
+                                puml(":User wanted to proceed regardless;<<#red>>\n")
+                            else:
+                                print("Bad Android platform tools is not accepted. For your protection, disabling device selection.")
+                                print("Please update Android SDK.\n")
+                            break
+                        else:
+                            set_sdk_state(True)
+                            break
+            elif res and isinstance(res, subprocess.CompletedProcess) and res.stderr:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {res.stderr}")
 
         self.update_widget_states()
         if get_sdk_state():
@@ -7561,9 +7586,9 @@ def flash_phone(self):
                             data_win += f"{add_echo}\"{get_fastboot()}\" -s {device_id} {fastboot_options2} {action} {arg1}\n"
                             data_linux += f"{add_echo}\"{get_fastboot()}\" -s {device_id} {fastboot_options2} {action} {arg1}\n"
                         # echo add testing of fastbootd mode if we are in dry run mode and sdk < 34
-                        sdk_version_components = (get_sdk_version() or '').split('.')
-                        sdk_major_version = int(sdk_version_components[0])
-                        if self.config.flash_mode == 'dryRun' and sdk_major_version < 34:
+                        sdk_ver = extract_sdk_version(get_sdk_version())
+                        sdk_major_version = int(sdk_ver.split('.')[0]) if sdk_ver else None
+                        if self.config.flash_mode == 'dryRun' and sdk_major_version is not None and sdk_major_version < 34:
                             data_tmp = "\necho This is a test for fastbootd mode ...\n"
                             data_tmp += "echo This process will wait for fastbootd indefinitely until it responds ...\n"
                             data_tmp += "echo WARNING! if your device does not boot to fastbootd PixelFlasher will hang and you would have to kill it.. ...\n"

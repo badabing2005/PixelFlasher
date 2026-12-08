@@ -7422,7 +7422,7 @@ add_hosts_module
                     # Parse the path from output like: package:/data/app/.../base.apk=com.example.package
                     for line in res.stdout.strip().split('\n'):
                         if f'={pkg}' in line and line.startswith('package:'):
-                            # Remove everything from last '=' to end, then remove 'package:' prefix exmaple:
+                            # Remove everything from last '=' to end, then remove 'package:' prefix example:
                             # From: package:/data/app/~~EbETURkpF3BXLejYNHlp-w==/cypzdi.vdbwdd.oujrgk-HRAnkdg4qf8oozTjdb0UlQ==/base.apk=cypzdi.vdbwdd.oujrgk
                             # To: /data/app/~~EbETURkpF3BXLejYNHlp-w==/cypzdi.vdbwdd.oujrgk-HRAnkdg4qf8oozTjdb0UlQ==/base.apk
                             last_equals_pos = line.rfind('=')

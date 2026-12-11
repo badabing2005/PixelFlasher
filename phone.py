@@ -6902,7 +6902,7 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               Method magisk_install_module
     # ----------------------------------------------------------------------------
-    def magisk_install_module(self, module):
+    def magisk_install_module(self, module, on_line=None):
         try:
             if self.true_mode == 'adb' and self.rooted and get_adb():
                 print(f"Installing magisk module {module} ...")
@@ -6918,17 +6918,15 @@ add_hosts_module
                     print("Aborting ...\n}\n")
                     return -1
                 if is_ksu_su_version(self.su_version):
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'ksud module install /sdcard/Download/{module_name}\'\""
+                    theCmd = f"\"{get_adb()}\" -s {self.id} shell -n \"su -c \'ksud module install /sdcard/Download/{module_name} < /dev/null\'\""
                 elif "apatch" in self.su_version.lower():
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'apd module install /sdcard/Download/{module_name}\'\""
+                    theCmd = f"\"{get_adb()}\" -s {self.id} shell -n \"su -c \'apd module install /sdcard/Download/{module_name} < /dev/null\'\""
                 else:
-                    theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c \'magisk --install-module /sdcard/Download/{module_name}\'\""
+                    theCmd = f"\"{get_adb()}\" -s {self.id} shell -n \"su -c \'magisk --install-module /sdcard/Download/{module_name} < /dev/null\'\""
                 debug(theCmd)
-                res = run_shell(theCmd)
+                res = run_shell2(theCmd, on_line=on_line)
                 if res and isinstance(res, subprocess.CompletedProcess):
                     debug(f"Return Code: {res.returncode}")
-                    debug(f"Stdout: {res.stdout}")
-                    debug(f"Stderr: {res.stderr}")
                     if res.returncode == 0:
                         return 0
                 puml(":Failed to transfer the install module;<<#red>>\n")
@@ -6947,7 +6945,7 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               Method magisk_run_module_action
     # ----------------------------------------------------------------------------
-    def magisk_run_module_action(self, dirname):
+    def magisk_run_module_action(self, dirname, on_line=None):
         try:
             if self.true_mode == 'adb' and get_adb():
                 print(f"Running magisk module action for {dirname} ...")
@@ -6960,7 +6958,7 @@ add_hosts_module
                     return -1
                 action_script = f"/data/adb/modules/{dirname}/action.sh"
                 shell_cmd = (
-                    f"if [ -x /data/adb/magisk/busybox ]; then "
+                    f"(if [ -x /data/adb/magisk/busybox ]; then "
                     f"ASH_STANDALONE=1 /data/adb/magisk/busybox sh {action_script}; "
                     f"elif [ -x /data/adb/ksu/bin/busybox ]; then "
                     f"ASH_STANDALONE=1 /data/adb/ksu/bin/busybox sh {action_script}; "
@@ -6970,15 +6968,13 @@ add_hosts_module
                     f"ASH_STANDALONE=1 busybox sh {action_script}; "
                     f"elif [ -x /system/bin/sh ]; then "
                     f"/system/bin/sh {action_script}; "
-                    f"else sh {action_script}; fi"
+                    f"else sh {action_script}; fi) < /dev/null"
                 )
-                theCmd = f"\"{get_adb()}\" -s {self.id} shell \"su -c '{shell_cmd}'\""
+                theCmd = f"\"{get_adb()}\" -s {self.id} shell -n \"su -c '{shell_cmd}'\""
                 debug(theCmd)
-                res = run_shell(theCmd)
+                res = run_shell2(theCmd, on_line=on_line)
                 if res and isinstance(res, subprocess.CompletedProcess):
                     debug(f"Return Code: {res.returncode}")
-                    debug(f"Stdout: {res.stdout}")
-                    debug(f"Stderr: {res.stderr}")
                     if res.returncode != 0:
                         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: when running action.sh for module {dirname}.")
                         print("Aborting ...\n")

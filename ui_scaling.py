@@ -1188,18 +1188,21 @@ class ModernSurfaceFrame(wx.Panel):
             pad = dip(self, 3)
             sizer.Add(child, 1, wx.EXPAND | wx.ALL, pad)
         self.SetSizer(sizer)
-        child.Bind(wx.EVT_SET_FOCUS, self._on_child_focus)
-        child.Bind(wx.EVT_KILL_FOCUS, self._on_child_blur)
+        if self._field:
+            child.Bind(wx.EVT_SET_FOCUS, self._on_child_focus)
+            child.Bind(wx.EVT_KILL_FOCUS, self._on_child_blur)
         return child
 
     def _on_child_focus(self, event: wx.FocusEvent) -> None:
         self._focused = True
-        self.Refresh()
+        if self._field:
+            self.Refresh(False)
         event.Skip()
 
     def _on_child_blur(self, event: wx.FocusEvent) -> None:
         self._focused = False
-        self.Refresh()
+        if self._field:
+            self.Refresh(False)
         event.Skip()
 
     def Enable(self, enable: bool = True) -> bool:

@@ -750,8 +750,12 @@ class GoogleImagesPopupMenu(GoogleImagesBaseMenu):
                                 menu_item.SetBitmap(images.all_betas_24.GetBitmap())
 
             with contextlib.suppress(Exception):
-                ota_menu_item = self.AppendSubMenu(submenu_ota, _("OTA"))
-                factory_menu_item = self.AppendSubMenu(submenu_factory, _("Factory"))
+                if submenu_ota:
+                    ota_menu_item = self.AppendSubMenu(submenu_ota, _("OTA"))
+                    ota_menu_item.SetBitmap(images.download_24.GetBitmap() if download_flag else images.cloud_24.GetBitmap())
+                if submenu_factory:
+                    factory_menu_item = self.AppendSubMenu(submenu_factory, _("Factory"))
+                    factory_menu_item.SetBitmap(images.download_24.GetBitmap() if download_flag else images.factory_24.GetBitmap())
                 if submenu_beta:
                     beta_menu_item = self.AppendSubMenu(submenu_beta, _("Beta"))
                     beta_menu_item.SetBitmap(images.beta_24.GetBitmap())
@@ -761,12 +765,6 @@ class GoogleImagesPopupMenu(GoogleImagesBaseMenu):
                 if submenu_all_betas:
                     all_betas_menu_item = self.AppendSubMenu(submenu_all_betas, _("All Betas - Factory"))
                     all_betas_menu_item.SetBitmap(images.all_betas_24.GetBitmap())
-                if download_flag:
-                    ota_menu_item.SetBitmap(images.download_24.GetBitmap())
-                    factory_menu_item.SetBitmap(images.download_24.GetBitmap())
-                else:
-                    ota_menu_item.SetBitmap(images.cloud_24.GetBitmap())
-                    factory_menu_item.SetBitmap(images.factory_24.GetBitmap())
 
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while building Google Images Popup Menu.")
@@ -1198,7 +1196,7 @@ class PixelFlasher(wx.Frame):
     # -----------------------------------------------
     #           get_language_name
     # -----------------------------------------------
-    def get_language_name(self, lang_code):
+    def get_language_name(self, lang_code: str) -> str:
         """Return human-readable language name for language code"""
         return LANGUAGE_NAMES.get(lang_code, lang_code)
 
@@ -1378,7 +1376,7 @@ class PixelFlasher(wx.Frame):
         if isinstance(name, str):
             for child in radio_buttons:
                 radio_button = child.GetWindow()
-                if radio_button and radio_button.GetName() == f"mode-{name}":
+                if isinstance(radio_button, wx.RadioButton) and radio_button.GetName() == f"mode-{name}":
                     if not just_select:
                         radio_button.Enable(state)
                     if state and selected:
@@ -7904,11 +7902,11 @@ class PixelFlasher(wx.Frame):
         if use_modern_buttons():
             console_container = ModernSurfaceFrame(panel, field=False, bg_colour=theme.get_console_colours()[0])
             console_parent = console_container
-            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.BORDER_NONE
+            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_NOHIDESEL | wx.BORDER_NONE
         else:
             console_container = None
             console_parent = panel
-            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2
+            console_style = wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_NOHIDESEL
         self.console_ctrl = wx.TextCtrl(parent=console_parent, id=wx.ID_ANY, style=console_style, pos=wx.DefaultPosition, size=wx.DefaultSize)
         self.console_ctrl.SetMinSize(dip_size(panel, 120, 120))
         if console_container is not None:

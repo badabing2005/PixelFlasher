@@ -300,7 +300,7 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
         panel1.Layout()
 
         # Panel 2
-        self.details = wx.TextCtrl(panel2, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.HSCROLL, size=(-1, -1))
+        self.details = wx.TextCtrl(panel2, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2 | wx.TE_NOHIDESEL | wx.HSCROLL, size=(-1, -1))
         if sys.platform == "win32":
             self.details.SetFont(get_mono_font(panel2))
 

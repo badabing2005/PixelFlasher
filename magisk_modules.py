@@ -33,6 +33,8 @@
 # information on this, and how to apply and follow the GNU AGPL, see
 # <https://www.gnu.org/licenses/>.
 
+import os
+import threading
 import wx
 import wx.lib.mixins.listctrl as listmix
 import traceback
@@ -109,6 +111,8 @@ class MagiskModules(wx.Dialog):
         self.root_app_name = "Magisk"
         self.pi_app = 'gr.nikolasspyr.integritycheck'
         self.coords = Coords()
+        self._operation_in_progress = False
+        self._saved_control_states = []
 
         # Message label
         self.message_label = wx.StaticText(self, wx.ID_ANY, wx.EmptyString, wx.DefaultPosition, wx.DefaultSize, 0)
@@ -549,7 +553,122 @@ class MagiskModules(wx.Dialog):
     #                  onCancel
     # -----------------------------------------------
     def onCancel(self, e):
+        if getattr(self, '_operation_in_progress', False):
+            print("An operation is currently in progress. Please wait for it to complete.")
+            if isinstance(e, wx.CloseEvent) and e.CanVeto():
+                e.Veto()
+            return
         self.EndModal(wx.ID_CANCEL)
+
+    # -----------------------------------------------
+    #             _get_action_controls
+    # -----------------------------------------------
+    def _get_action_controls(self):
+        return [
+            self.list,
+            self.ok_button,
+            self.cancel_button,
+            self.install_module_button,
+            self.update_module_button,
+            self.uninstall_module_button,
+            self.run_action_button,
+            self.pif_install_button,
+            self.zygisk_install_button,
+            self.systemless_hosts_button,
+            self.refresh_button,
+            *self.magisk_db_buttons,
+        ]
+
+    # -----------------------------------------------
+    #          _set_operation_in_progress
+    # -----------------------------------------------
+    def _set_operation_in_progress(self, busy: bool):
+        if busy:
+            self._operation_in_progress = True
+            self._saved_control_states = [
+                (ctrl, ctrl.IsEnabled()) for ctrl in self._get_action_controls()
+            ]
+            for ctrl, _was_enabled in self._saved_control_states:
+                ctrl.Enable(False)
+            self._on_spin('start')
+        else:
+            self._operation_in_progress = False
+            for ctrl, was_enabled in self._saved_control_states:
+                with contextlib.suppress(Exception):
+                    ctrl.Enable(was_enabled)
+            self._saved_control_states = []
+            self._on_spin('stop')
+
+    # -----------------------------------------------
+    #            _format_output_markdown
+    # -----------------------------------------------
+    @staticmethod
+    def _format_output_markdown(header_md: str, output_lines: list[str]) -> str:
+        if not output_lines:
+            return header_md
+        indented = "\n".join(f"    {line}" for line in output_lines)
+        return f"{header_md}\n\n{indented}"
+
+    # -----------------------------------------------
+    #             _run_async_operation
+    # -----------------------------------------------
+    def _run_async_operation(self, status_title: str, worker_fn, on_done, error_label: str = "module operation"):
+        if self._operation_in_progress:
+            return
+
+        self._set_operation_in_progress(True)
+        output_lines: list[str] = []
+        output_lock = threading.Lock()
+        update_scheduled = [False]
+
+        self.outputMessage(f"### {status_title}\n\nPlease wait...")
+
+        def _flush_html():
+            with output_lock:
+                update_scheduled[0] = False
+                if not self._operation_in_progress:
+                    return
+                snapshot = list(output_lines)
+            if not self or self.IsBeingDeleted():
+                return
+            self.outputMessage(self._format_output_markdown(f"### {status_title}", snapshot))
+
+        def _on_line(line: str):
+            should_schedule = False
+            with output_lock:
+                output_lines.append(line)
+                if not update_scheduled[0]:
+                    update_scheduled[0] = True
+                    should_schedule = True
+            if should_schedule:
+                with contextlib.suppress(Exception):
+                    wx.CallAfter(_flush_html)
+
+        def _worker():
+            result = None
+            error = None
+            try:
+                result = worker_fn(_on_line)
+            except Exception as exc:
+                error = exc
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during {error_label}")
+                traceback.print_exc()
+
+            with output_lock:
+                final_lines = list(output_lines)
+
+            def _finish():
+                if not self or self.IsBeingDeleted():
+                    return
+                try:
+                    self._set_operation_in_progress(False)
+                    on_done(result, error, final_lines)
+                except Exception:
+                    traceback.print_exc()
+
+            wx.CallAfter(_finish)
+
+        threading.Thread(target=_worker, name="pf-module-op", daemon=True).start()
 
     # -----------------------------------------------
     #                  onEnableZygisk
@@ -783,17 +902,39 @@ class MagiskModules(wx.Dialog):
                 print("Aborting ...\n")
                 return -1
 
-            self._on_spin('start')
-            downloaded_file_path = download_file(url)
-            print(f"Installing Play Integrity Fix (PIF) module. URL: {downloaded_file_path} ...")
-            res = device.magisk_install_module(downloaded_file_path)
-            if res == 0:
-                self.outputMessage(_("## You need to reboot your device to complete the installation."))
-            self.refresh_modules()
+            def _worker(on_line):
+                downloaded_file_path = download_file(url)
+                if not downloaded_file_path or downloaded_file_path == 'ERROR':
+                    return -1
+                print(f"Installing Play Integrity Fix (PIF) module. URL: {downloaded_file_path} ...")
+                return device.magisk_install_module(downloaded_file_path, on_line=on_line)
+
+            def _on_done(res, error, output_lines):
+                if res == 0:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            _("## You need to reboot your device to complete the installation."),
+                            output_lines,
+                        )
+                    )
+                else:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            "### ❌ Failed to install Play Integrity Fix module",
+                            output_lines,
+                        )
+                    )
+                self.refresh_modules()
+
+            self._run_async_operation(
+                _("Installing Play Integrity Fix module ..."),
+                _worker,
+                _on_done,
+                error_label="Play Integrity Fix module installation.",
+            )
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during Play Integrity Fix module installation.")
             traceback.print_exc()
-        finally:
             self._on_spin('stop')
 
     # -----------------------------------------------
@@ -852,17 +993,39 @@ class MagiskModules(wx.Dialog):
                 print("Aborting ...\n")
                 return -1
 
-            self._on_spin('start')
-            downloaded_file_path = download_file(url.zipUrl)
-            print(f"Installing Zygisk module. URL: {downloaded_file_path} ...")
-            res = device.magisk_install_module(downloaded_file_path)
-            if res == 0:
-                self.outputMessage(_("## You need to reboot your device to complete the installation."))
-            self.refresh_modules()
+            def _worker(on_line):
+                downloaded_file_path = download_file(url.zipUrl)
+                if not downloaded_file_path or downloaded_file_path == 'ERROR':
+                    return -1
+                print(f"Installing Zygisk module. URL: {downloaded_file_path} ...")
+                return device.magisk_install_module(downloaded_file_path, on_line=on_line)
+
+            def _on_done(res, error, output_lines):
+                if res == 0:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            _("## You need to reboot your device to complete the installation."),
+                            output_lines,
+                        )
+                    )
+                else:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            "### ❌ Failed to install Zygisk module",
+                            output_lines,
+                        )
+                    )
+                self.refresh_modules()
+
+            self._run_async_operation(
+                _("Installing Zygisk module ..."),
+                _worker,
+                _on_done,
+                error_label="Zygisk module installation.",
+            )
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during Zygisk module installation.")
             traceback.print_exc()
-        finally:
             self._on_spin('stop')
 
     # -----------------------------------------------
@@ -876,12 +1039,28 @@ class MagiskModules(wx.Dialog):
                 return
             if not device.rooted:
                 return
-            self._on_spin('start')
-            res = device.magisk_run_module_action(self.module.dirname if self.module else '')
+            dirname = self.module.dirname if self.module else ''
+
+            def _worker(on_line):
+                return device.magisk_run_module_action(dirname, on_line=on_line)
+
+            def _on_done(res, error, output_lines):
+                header = (
+                    f"### Action completed for {dirname}"
+                    if res == 0
+                    else f"### ❌ Action failed for {dirname}"
+                )
+                self.outputMessage(self._format_output_markdown(header, output_lines))
+
+            self._run_async_operation(
+                f"Running action for {dirname} ...",
+                _worker,
+                _on_done,
+                error_label="Magisk modules run action.",
+            )
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during Magisk modules run action.")
             traceback.print_exc()
-        finally:
             self._on_spin('stop')
 
     # -----------------------------------------------
@@ -939,17 +1118,42 @@ class MagiskModules(wx.Dialog):
             print(f"Updating Module {name} ...")
             if self.module and self.module.updateAvailable and self.module.updateDetails and (self.module.id and self.module.id == id) and (self.module.name and self.module.name == name):
                 url = self.module.updateDetails.zipUrl
-                self._on_spin('start')
-                print(f"Downloading Module: {name} URL: {url} ...")
-                downloaded_file_path = download_file(url)
-                res = device.magisk_install_module(downloaded_file_path)
-                if res == 0:
-                    self.outputMessage(_("## You need to reboot your device to complete the update."))
-            self.refresh_modules()
+
+                def _worker(on_line):
+                    print(f"Downloading Module: {name} URL: {url} ...")
+                    downloaded_file_path = download_file(url)
+                    if not downloaded_file_path or downloaded_file_path == 'ERROR':
+                        return -1
+                    return device.magisk_install_module(downloaded_file_path, on_line=on_line)
+
+                def _on_done(res, error, output_lines):
+                    if res == 0:
+                        self.outputMessage(
+                            self._format_output_markdown(
+                                _("## You need to reboot your device to complete the update."),
+                                output_lines,
+                            )
+                        )
+                    else:
+                        self.outputMessage(
+                            self._format_output_markdown(
+                                f"### ❌ Failed to update {name}",
+                                output_lines,
+                            )
+                        )
+                    self.refresh_modules()
+
+                self._run_async_operation(
+                    f"Updating {name} ...",
+                    _worker,
+                    _on_done,
+                    error_label="modules update",
+                )
+            else:
+                self.refresh_modules()
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during modules update")
             traceback.print_exc()
-        finally:
             self._on_spin('stop')
 
     # -----------------------------------------------
@@ -969,17 +1173,36 @@ class MagiskModules(wx.Dialog):
             # save the current contents in the file
             pathname = fileDialog.GetPath()
             print(f"\nSelected {pathname} for installation.")
-            try:
-                self._on_spin('start')
-                res = device.magisk_install_module(pathname)
-                if res == 0:
-                    self.outputMessage(_("## You need to reboot your device to complete the installation."))
+            module_basename = os.path.basename(pathname)
+
+            def _worker(on_line):
+                return device.magisk_install_module(pathname, on_line=on_line)
+
+            def _on_done(res, error, output_lines):
+                if isinstance(error, IOError):
+                    wx.LogError(_("Cannot install module file '%s'.") % pathname)
+                elif res == 0:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            _("## You need to reboot your device to complete the installation."),
+                            output_lines,
+                        )
+                    )
+                else:
+                    self.outputMessage(
+                        self._format_output_markdown(
+                            f"### ❌ Failed to install {module_basename}",
+                            output_lines,
+                        )
+                    )
                 self.refresh_modules()
-            except IOError:
-                wx.LogError(_("Cannot install module file '%s'.") % pathname)
-                traceback.print_exc()
-            finally:
-                self._on_spin('stop')
+
+            self._run_async_operation(
+                f"Installing {module_basename} ...",
+                _worker,
+                _on_done,
+                error_label="module installation",
+            )
 
     # -----------------------------------------------
     #                  onContextMenu

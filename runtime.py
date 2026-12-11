@@ -49,6 +49,7 @@ import math
 import ntpath
 import os
 import platform
+import queue
 import re
 import shutil
 import signal
@@ -168,8 +169,9 @@ ROOTING_APP_PACKAGE_FALLBACKS = {
     'sukisu': ('com.sukisu.nova', 'com.sukisu.ultra'),
     'bakasu': ('com.resukisu.resukisu', 'org.bakasu.bakasu'),
 }
-
 KSU_SU_MARKERS = ('kernelsu', 'ksu-next', 'sukisu', 'wild_ksu', 'wildksu', 'bakasu')
+RKP_PROVISIONING_INFO_OID = "1.3.6.1.4.1.11129.2.1.30"
+
 
 # ============================================================================
 #                      Flashstation API Beta Helpers
@@ -10449,9 +10451,10 @@ def check_kb(filename, force_fresh=False):
 
             ecdsa_chain = 'valid'
             rsa_chain = 'valid'
+            RKP_Keybox = False
+            rkp_cbor_results = []
             for key_element in keybox.findall('Key'):
                 wx.Yield()
-                RKP_Keybox = False
                 algorithm = key_element.get('algorithm')
                 if not algorithm:
                     print("  ❌ ERROR: Key element missing algorithm attribute")
@@ -10576,10 +10579,19 @@ def check_kb(filename, force_fresh=False):
                         if issuer_sn in ['f92009e853b6b045']:
                             is_google_signed = True
 
-                        if cert_sn_text in ['84a9d0297b0eb58ae7ff0e80de760605']:
+                        if cert_sn and cert_sn.strip().lower() in ['84a9d0297b0eb58ae7ff0e80de760605']:
                             is_google_signed = True
                             required_algorithms = {'ecdsa'}
                             RKP_Keybox = True
+
+                        try:
+                            cbor_info = decode_cert_cbor_extension(parsed, json_compatible=True)
+                            if cbor_info is not None:
+                                RKP_Keybox = True
+                                required_algorithms = {'ecdsa'}
+                                rkp_cbor_results.append((algorithm, cbor_info))
+                        except Exception as e:
+                            print(f"{tab_text}⚠️ WARNING: Failed to decode RKP CBOR extension ({RKP_PROVISIONING_INFO_OID}): {e}")
 
                         if expiry and expiry < datetime.now(timezone.utc):
                             is_expired = True
@@ -10799,6 +10811,12 @@ def check_kb(filename, force_fresh=False):
 
             if RKP_Keybox:
                 print(f"\n✅ Keybox {filename} is RKP keybox")
+                if rkp_cbor_results:
+                    for algo, cbor_info in rkp_cbor_results:
+                        print(f"   RKP Provisioning Info ({algo.upper()}, CBOR {RKP_PROVISIONING_INFO_OID}):")
+                        print(format_rkp_cbor_info(cbor_info, indent="    "))
+                else:
+                    print(f"  ℹ️ No RKP CBOR Provisioning Info extension ({RKP_PROVISIONING_INFO_OID}) found in certificate chain.")
 
             if config.kb_index:
                 # Update kb_index, use ECDSA serial number as the key.
@@ -11037,6 +11055,340 @@ def parse_cert(cert):
             logging.error(f"CRL distribution points extraction failed: {e}")
 
     return serial_number, issuer, subject, sig_algo, expiry, key_usages, parsed, crl_distribution_points
+
+
+# ============================================================================
+#                      Function _to_json_compatible_cbor
+# ============================================================================
+def _to_json_compatible_cbor(value: Any) -> Any:
+    # Recursively convert decoded CBOR objects into JSON-serializable values.
+    if isinstance(value, dict):
+        result = {}
+        for k, v in value.items():
+            if isinstance(k, (bytes, bytearray)):
+                key_str = bytes(k).hex()
+            elif isinstance(k, bool):
+                key_str = "true" if k else "false"
+            elif k is None:
+                key_str = "null"
+            else:
+                key_str = str(k)
+            result[key_str] = _to_json_compatible_cbor(v)
+        return result
+    if isinstance(value, list):
+        return [_to_json_compatible_cbor(item) for item in value]
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).hex()
+    return value
+
+
+# ============================================================================
+#                               Function decode_cbor
+# ============================================================================
+def decode_cbor(data: bytes | bytearray | memoryview | str, json_compatible: bool = False) -> Any:
+    """Decode RFC 8949 CBOR data.
+
+    Args:
+        data: Raw CBOR bytes (or a hex string with optional spaces/newlines/colons/0x).
+        json_compatible: If True, convert dict keys to strings and byte strings to hex
+            strings so the result can be passed directly to json.dumps().
+
+    Returns:
+        The decoded Python value (dict, list, int, float, str, bytes, bool, or None).
+
+    Raises:
+        TypeError: If data is not bytes-like or str.
+        ValueError: If the CBOR payload is empty, truncated, malformed, or has trailing bytes.
+    """
+    if isinstance(data, str):
+        cleaned_hex = re.sub(r'[\s:]+', '', data)
+        if cleaned_hex.lower().startswith('0x'):
+            cleaned_hex = cleaned_hex[2:]
+        try:
+            buf = bytes.fromhex(cleaned_hex)
+        except ValueError as exc:
+            raise ValueError(f"Invalid hex string for CBOR input: {exc}") from exc
+    elif isinstance(data, (bytes, bytearray, memoryview)):
+        buf = bytes(data)
+    else:
+        raise TypeError(f"Expected bytes-like object or hex str, got {type(data).__name__}")
+
+    total_len = len(buf)
+    if total_len == 0:
+        raise ValueError("Empty CBOR payload")
+
+    max_depth = 64
+
+    # --------------------------------------------
+    # Sub Function                     _read_bytes
+    # --------------------------------------------
+    def _read_bytes(pos: int, count: int) -> tuple[bytes, int]:
+        end = pos + count
+        if count < 0 or end > total_len:
+            raise ValueError(f"Unexpected end of CBOR data at offset {pos} (needed {count} bytes)")
+        return buf[pos:end], end
+
+    # --------------------------------------------
+    # Sub Function                      _read_uint
+    # --------------------------------------------
+    def _read_uint(ai: int, pos: int) -> tuple[int, int]:
+        if ai < 24:
+            return ai, pos
+        if ai == 24:
+            chunk, pos = _read_bytes(pos, 1)
+            return chunk[0], pos
+        if ai == 25:
+            chunk, pos = _read_bytes(pos, 2)
+            return struct.unpack('>H', chunk)[0], pos
+        if ai == 26:
+            chunk, pos = _read_bytes(pos, 4)
+            return struct.unpack('>I', chunk)[0], pos
+        if ai == 27:
+            chunk, pos = _read_bytes(pos, 8)
+            return struct.unpack('>Q', chunk)[0], pos
+        raise ValueError(f"Invalid CBOR additional info {ai} at offset {pos - 1}")
+
+    # --------------------------------------------
+    # Sub Function                    _decode_item
+    # --------------------------------------------
+    def _decode_item(pos: int, depth: int) -> tuple[Any, int]:
+        if depth > max_depth:
+            raise ValueError("Maximum CBOR nesting depth exceeded")
+        if pos >= total_len:
+            raise ValueError(f"Unexpected end of CBOR data at offset {pos}")
+
+        initial = buf[pos]
+        pos += 1
+        major = initial >> 5
+        ai = initial & 0x1F
+
+        # Major type 0: unsigned integer
+        if major == 0:
+            return _read_uint(ai, pos)
+
+        # Major type 1: negative integer
+        if major == 1:
+            val, pos = _read_uint(ai, pos)
+            return -1 - val, pos
+
+        # Major type 2: byte string
+        if major == 2:
+            if ai == 31:
+                parts = []
+                while True:
+                    if pos >= total_len:
+                        raise ValueError("Unterminated indefinite-length CBOR byte string")
+                    if buf[pos] == 0xFF:
+                        return b"".join(parts), pos + 1
+                    chunk_initial = buf[pos]
+                    if (chunk_initial >> 5) != 2 or (chunk_initial & 0x1F) == 31:
+                        raise ValueError(f"Invalid chunk inside indefinite-length CBOR byte string at offset {pos}")
+                    chunk, pos = _decode_item(pos, depth + 1)
+                    parts.append(chunk)
+            length, pos = _read_uint(ai, pos)
+            return _read_bytes(pos, length)
+
+        # Major type 3: UTF-8 text string
+        if major == 3:
+            if ai == 31:
+                parts = []
+                while True:
+                    if pos >= total_len:
+                        raise ValueError("Unterminated indefinite-length CBOR text string")
+                    if buf[pos] == 0xFF:
+                        return "".join(parts), pos + 1
+                    chunk_initial = buf[pos]
+                    if (chunk_initial >> 5) != 3 or (chunk_initial & 0x1F) == 31:
+                        raise ValueError(f"Invalid chunk inside indefinite-length CBOR text string at offset {pos}")
+                    chunk, pos = _decode_item(pos, depth + 1)
+                    parts.append(chunk)
+            length, pos = _read_uint(ai, pos)
+            raw, pos = _read_bytes(pos, length)
+            try:
+                return raw.decode('utf-8'), pos
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"Invalid UTF-8 in CBOR text string at offset {pos - length}: {exc}") from exc
+
+        # Major type 4: array
+        if major == 4:
+            items = []
+            if ai == 31:
+                while True:
+                    if pos >= total_len:
+                        raise ValueError("Unterminated indefinite-length CBOR array")
+                    if buf[pos] == 0xFF:
+                        return items, pos + 1
+                    item, pos = _decode_item(pos, depth + 1)
+                    items.append(item)
+            count, pos = _read_uint(ai, pos)
+            if count > total_len - pos:
+                raise ValueError(f"CBOR array length {count} exceeds remaining data at offset {pos}")
+            for _ in range(count):
+                item, pos = _decode_item(pos, depth + 1)
+                items.append(item)
+            return items, pos
+
+        # Major type 5: map
+        if major == 5:
+            mapping = {}
+            if ai == 31:
+                while True:
+                    if pos >= total_len:
+                        raise ValueError("Unterminated indefinite-length CBOR map")
+                    if buf[pos] == 0xFF:
+                        return mapping, pos + 1
+                    key, pos = _decode_item(pos, depth + 1)
+                    val, pos = _decode_item(pos, depth + 1)
+                    if isinstance(key, (list, dict)):
+                        key = json.dumps(_to_json_compatible_cbor(key), sort_keys=True)
+                    mapping[key] = val
+            count, pos = _read_uint(ai, pos)
+            if count * 2 > total_len - pos:
+                raise ValueError(f"CBOR map length {count} exceeds remaining data at offset {pos}")
+            for _ in range(count):
+                key, pos = _decode_item(pos, depth + 1)
+                val, pos = _decode_item(pos, depth + 1)
+                if isinstance(key, (list, dict)):
+                    key = json.dumps(_to_json_compatible_cbor(key), sort_keys=True)
+                mapping[key] = val
+            return mapping, pos
+
+        # Major type 6: semantic tag
+        if major == 6:
+            tag, pos = _read_uint(ai, pos)
+            tagged_val, pos = _decode_item(pos, depth + 1)
+            if tag == 2 and isinstance(tagged_val, bytes):
+                return int.from_bytes(tagged_val, 'big'), pos
+            if tag == 3 and isinstance(tagged_val, bytes):
+                return -1 - int.from_bytes(tagged_val, 'big'), pos
+            return tagged_val, pos
+
+        # Major type 7: simple values and IEEE 754 floats
+        if ai < 20:
+            return ai, pos
+        if ai == 20:
+            return False, pos
+        if ai == 21:
+            return True, pos
+        if ai in (22, 23):
+            return None, pos
+        if ai == 24:
+            chunk, pos = _read_bytes(pos, 1)
+            if chunk[0] < 32:
+                raise ValueError(f"Invalid 1-byte CBOR simple value {chunk[0]} at offset {pos - 1}")
+            return chunk[0], pos
+        if ai == 25:
+            chunk, pos = _read_bytes(pos, 2)
+            return struct.unpack('>e', chunk)[0], pos
+        if ai == 26:
+            chunk, pos = _read_bytes(pos, 4)
+            return struct.unpack('>f', chunk)[0], pos
+        if ai == 27:
+            chunk, pos = _read_bytes(pos, 8)
+            return struct.unpack('>d', chunk)[0], pos
+        raise ValueError(f"Invalid CBOR simple/float additional info {ai} at offset {pos - 1}")
+
+    decoded, end_pos = _decode_item(0, 0)
+    if end_pos != total_len:
+        raise ValueError(f"Trailing bytes after CBOR payload: parsed {end_pos} of {total_len} bytes")
+
+    return _to_json_compatible_cbor(decoded) if json_compatible else decoded
+
+
+# ============================================================================
+#                      Function decode_cert_cbor_extension
+# ============================================================================
+def decode_cert_cbor_extension(
+    cert: x509.Certificate | str | bytes | bytearray | memoryview,
+    oid: str = RKP_PROVISIONING_INFO_OID,
+    json_compatible: bool = True,
+) -> Any:
+    """Extract and decode a CBOR-encoded X.509 extension from a certificate.
+
+    Defaults to the Android RKP Provisioning Information Extension
+    (OID 1.3.6.1.4.1.11129.2.1.30).
+
+    Args:
+        cert: A cryptography.x509.Certificate, PEM string/bytes (indented or
+            single-line), headerless base64 DER string, or raw DER bytes.
+        oid: Dotted OID string of the CBOR extension to decode.
+        json_compatible: If True, return JSON-compatible types (string dict keys,
+            hex-encoded bytes) matching standard CBOR-to-JSON output.
+
+    Returns:
+        The decoded CBOR structure, or None if the certificate does not contain
+        the requested extension.
+    """
+    if isinstance(cert, x509.Certificate):
+        parsed_cert = cert
+    elif isinstance(cert, str):
+        stripped = cert.strip()
+        if "-----BEGIN" in stripped:
+            pem_text = clean_pem_key(stripped)
+            pem_text = "\n".join(line.strip() for line in pem_text.splitlines() if line.strip())
+            parsed_cert = x509.load_pem_x509_certificate(pem_text.encode('ascii'), default_backend())
+        else:
+            der_bytes = binascii.a2b_base64(re.sub(r'\s+', '', stripped))
+            parsed_cert = x509.load_der_x509_certificate(der_bytes, default_backend())
+    elif isinstance(cert, (bytes, bytearray, memoryview)):
+        raw_cert = bytes(cert)
+        if b"-----BEGIN" in raw_cert:
+            pem_text = clean_pem_key(raw_cert.decode('ascii'))
+            pem_text = "\n".join(line.strip() for line in pem_text.splitlines() if line.strip())
+            parsed_cert = x509.load_pem_x509_certificate(pem_text.encode('ascii'), default_backend())
+        else:
+            parsed_cert = x509.load_der_x509_certificate(raw_cert, default_backend())
+    else:
+        raise TypeError(f"Unsupported certificate input type: {type(cert).__name__}")
+
+    try:
+        ext = parsed_cert.extensions.get_extension_for_oid(x509.ObjectIdentifier(oid))
+    except x509.ExtensionNotFound:
+        return None
+
+    ext_value = ext.value
+    if isinstance(ext_value, x509.UnrecognizedExtension):
+        cbor_bytes = ext_value.value
+    elif hasattr(ext_value, 'public_bytes'):
+        cbor_bytes = ext_value.public_bytes()
+    else:
+        raise ValueError(f"Unable to read raw bytes from X.509 extension {oid}")
+
+    return decode_cbor(cbor_bytes, json_compatible=json_compatible)
+
+
+# ============================================================================
+#                      Function format_rkp_cbor_info
+# ============================================================================
+def format_rkp_cbor_info(cbor_info: Any, indent: str = "    ") -> str:
+    lines = []
+    if isinstance(cbor_info, dict):
+        if "1" in cbor_info:
+            lines.append(f"{indent}Certificates Issued (30d): {cbor_info['1']}")
+        if "3" in cbor_info:
+            lines.append(f"{indent}Manufacturer:              {cbor_info['3']}")
+        if "4" in cbor_info:
+            lines.append(f"{indent}Attested Entity:           {cbor_info['4']}")
+        nested = cbor_info.get("5")
+        if isinstance(nested, dict):
+            if "1" in nested:
+                lines.append(f"{indent}Approval Status:           {nested['1']}")
+            if "2" in nested:
+                lines.append(f"{indent}Certification Hash:        {nested['2']}")
+            if "3" in nested:
+                lines.append(f"{indent}Sub-Status:                {nested['3']}")
+            if "6" in nested:
+                lines.append(f"{indent}Device Type:               {nested['6']}")
+        if "7" in cbor_info:
+            lines.append(f"{indent}Date (Field 7):            {cbor_info['7']}")
+        if "8" in cbor_info:
+            lines.append(f"{indent}Mobile Provider:           {cbor_info['8']}")
+
+    json_str = json.dumps(cbor_info, indent=2)
+    lines.append(f"{indent}Raw CBOR (JSON):")
+    for json_line in json_str.splitlines():
+        lines.append(f"{indent}{json_line}")
+    return "\n".join(lines)
 
 
 # ============================================================================
@@ -13476,6 +13828,32 @@ def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, b
 
 
 # ============================================================================
+#                   Function _terminate_process_tree
+# ============================================================================
+def _terminate_process_tree(proc):
+    """Best-effort termination of a subprocess and any child processes."""
+    if proc is None:
+        return
+    try:
+        parent = psutil.Process(proc.pid)
+        children = parent.children(recursive=True)
+        for child in children:
+            with contextlib.suppress(Exception):
+                child.terminate()
+        with contextlib.suppress(Exception):
+            parent.terminate()
+        _, alive = psutil.wait_procs(children + [parent], timeout=2)
+        for p in alive:
+            with contextlib.suppress(Exception):
+                p.kill()
+    except Exception:
+        with contextlib.suppress(Exception):
+            proc.terminate()
+        with contextlib.suppress(Exception):
+            proc.kill()
+
+
+# ============================================================================
 #                               Function run_shell
 # ============================================================================
 # We use this when we want to capture the returncode and also selectively
@@ -13485,7 +13863,7 @@ def run_shell(cmd, timeout=None, encoding='ISO-8859-1'):
     process = None
     try:
         flush_output()
-        process = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding=encoding, errors="replace", env=get_env_variables())
+        process = subprocess.Popen(cmd, shell=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding=encoding, errors="replace", env=get_env_variables())
         # Wait for the process to complete or timeout
         stdout, stderr = process.communicate(timeout=timeout)
         # Return the response
@@ -13495,10 +13873,7 @@ def run_shell(cmd, timeout=None, encoding='ISO-8859-1'):
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Command {cmd} timed out after {timeout} seconds")
         puml(":Command {cmd} timed out;<<#red>>\n", True)
         puml(f"note right\n{e}\nend note\n")
-        # Send CTRL + C signal to the process
-        if process is not None:
-            process.send_signal(signal.SIGTERM)
-            process.terminate()
+        _terminate_process_tree(process)
         return subprocess.CompletedProcess(args=cmd, returncode=-1, stdout='', stderr='')
 
     except Exception as e:
@@ -13514,7 +13889,8 @@ def run_shell(cmd, timeout=None, encoding='ISO-8859-1'):
 #                               Function run_shell2
 # ============================================================================
 # This one pipes the stdout and stderr to Console text widget in realtime,
-def run_shell2(cmd, timeout=None, detached=False, directory=None, encoding='utf-8', chcp=None, extra_env=None):
+def run_shell2(cmd, timeout=None, detached=False, directory=None, encoding='utf-8', chcp=None, extra_env=None, on_line=None):
+    proc = None
     try:
         flush_output()
 
@@ -13528,52 +13904,87 @@ def run_shell2(cmd, timeout=None, detached=False, directory=None, encoding='utf-
             if sys.platform == "win32":
                 cmd = f"chcp {code_page} >nul && {cmd}"
 
-        if directory is None:
-            proc = subprocess.Popen(
-                f"{cmd}",
-                shell=True,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                encoding=encoding,
-                errors="replace",
-                start_new_session=detached,
-                env=env
-            )
-        else:
-            proc = subprocess.Popen(
-                f"{cmd}",
-                cwd=directory,
-                shell=True,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                encoding=encoding,
-                errors="replace",
-                start_new_session=detached,
-                env=env
-            )
+        popen_kwargs = {
+            "shell": True,
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "encoding": encoding,
+            "errors": "replace",
+            "start_new_session": detached,
+            "env": env,
+        }
+        if directory is not None:
+            popen_kwargs["cwd"] = directory
+
+        proc = subprocess.Popen(f"{cmd}", **popen_kwargs)
+
+        line_queue: queue.Queue[str | None] = queue.Queue()
+
+        def _read_stdout():
+            try:
+                if proc.stdout is not None:
+                    for raw_line in iter(proc.stdout.readline, ''):
+                        line_queue.put(raw_line)
+            finally:
+                line_queue.put(None)
+
+        reader_thread = threading.Thread(target=_read_stdout, daemon=True)
+        reader_thread.start()
+
+        start_time = time.monotonic()
+        output_lines: list[str] = []
+        can_yield = _is_main_thread() and wx.App.Get() is not None
+
+        def _timed_out() -> bool:
+            return timeout is not None and (time.monotonic() - start_time) > timeout
+
+        def _handle_timeout():
+            _terminate_process_tree(proc)
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Command {cmd} timed out after {timeout} seconds")
+            puml(":Command timed out;<<#red>>\n", True)
+            puml(f"note right\nCommand {cmd} timed out after {timeout} seconds\nend note\n")
+            reader_thread.join(timeout=1.0)
+            return subprocess.CompletedProcess(args=cmd, returncode=-1, stdout=''.join(output_lines), stderr='')
 
         print()
         while True:
-            if proc.stdout is None:
+            try:
+                line = line_queue.get(timeout=0.05)
+            except queue.Empty:
+                if can_yield:
+                    wx.YieldIfNeeded()
+                if _timed_out():
+                    return _handle_timeout()
+                continue
+
+            if line is None:
                 break
-            line = proc.stdout.readline()
-            wx.YieldIfNeeded()
-            if line.strip() != "":
-                print(line.strip())
-            if not line:
-                break
-            if timeout is not None and time.time() > timeout:
-                proc.terminate()
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Command {cmd} timed out after {timeout} seconds")
-                puml(":Command timed out;<<#red>>\n", True)
-                puml(f"note right\nCommand {cmd} timed out after {timeout} seconds\nend note\n")
-                return subprocess.CompletedProcess(args=cmd, returncode=-1, stdout='', stderr='')
-        proc.wait()
-        # Wait for the process to complete and capture the output
-        stdout, stderr = proc.communicate()
-        return subprocess.CompletedProcess(args=cmd, returncode=proc.returncode, stdout=stdout, stderr=stderr)
+
+            output_lines.append(line)
+            stripped = line.strip()
+            if stripped != "":
+                print(stripped)
+                if callable(on_line):
+                    with contextlib.suppress(Exception):
+                        on_line(stripped)
+            if can_yield:
+                wx.YieldIfNeeded()
+            if _timed_out():
+                return _handle_timeout()
+
+        while proc.poll() is None:
+            if can_yield:
+                wx.YieldIfNeeded()
+            if _timed_out():
+                return _handle_timeout()
+            time.sleep(0.05)
+
+        reader_thread.join(timeout=1.0)
+        if proc.stdout is not None:
+            with contextlib.suppress(Exception):
+                proc.stdout.close()
+        return subprocess.CompletedProcess(args=cmd, returncode=proc.returncode, stdout=''.join(output_lines), stderr='')
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while executing run_shell2 {cmd}")
         traceback.print_exc()

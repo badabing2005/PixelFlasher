@@ -56,7 +56,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
     # ============================================================================
     #                               Function __init__
     # ============================================================================
-    def __init__(self, parent, devices, title=None, message=None, select_device=None, show_filename=True):
+    def __init__(self, parent, devices, title=None, message=None, select_device=None, show_filename=True, geometry_key="device_selector"):
         if title is None:
             title = _("Select Device")
         if message is None:
@@ -67,6 +67,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         self.selected_device = None
         self._select_device = select_device
         self.show_filename = show_filename
+        self._geometry_key = geometry_key
 
         self._create_ui(message)
         self._bind_events()
@@ -223,7 +224,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
         from ui_scaling import attach_window_geometry
         attach_window_geometry(
             self,
-            "device_selector",
+            self._geometry_key,
             default_dip=(750, 680),
             min_dip=(460, 360),
             max_ratio=0.90,
@@ -263,7 +264,7 @@ class DeviceSelectorDialog(wx.Dialog, listmix.ColumnSorterMixin):
 # ============================================================================
 #                               Function show_device_selector
 # ============================================================================
-def show_device_selector(parent, devices, title=None, message=None, select_device=None, show_filename=True):
+def show_device_selector(parent, devices, title=None, message=None, select_device=None, show_filename=True, geometry_key="device_selector"):
     """
     Show device selector dialog and return selected device.
 
@@ -286,7 +287,7 @@ def show_device_selector(parent, devices, title=None, message=None, select_devic
         wx.MessageBox(_("No devices available."), _("Error"), wx.OK | wx.ICON_ERROR, parent)
         return None
 
-    dialog = DeviceSelectorDialog(parent, devices, title, message, select_device=select_device, show_filename=show_filename)
+    dialog = DeviceSelectorDialog(parent, devices, title, message, select_device=select_device, show_filename=show_filename, geometry_key=geometry_key)
 
     try:
         if dialog.ShowModal() == wx.ID_OK:

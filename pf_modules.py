@@ -706,14 +706,12 @@ def populate_boot_list(self, sortColumn=None, sorting_direction='ASC', select_fi
                     img_index = 2  # kernelsu-next image index
                 elif 'kernelsu' in patch_method:
                     img_index = 3  # kernelsu image index
-                elif "downgrade" in patch_method:
-                    img_index = 4  # downgrade image index
                 elif 'sukisu' in patch_method:
-                    img_index = 5  # sukisu image index
+                    img_index = 4  # sukisu image index
                 elif 'wild_ksu' in patch_method:
-                    img_index = 6  # wild_ksu image index
+                    img_index = 5  # wild_ksu image index
                 elif 'bakasu' in patch_method:
-                    img_index = 7  # bakasu image index
+                    img_index = 6  # bakasu image index
                 if row[3] and img_index != -1:
                     self.list.SetItemColumnImage(i, 0, img_index)
                 else:
@@ -749,6 +747,12 @@ def populate_boot_list(self, sortColumn=None, sorting_direction='ASC', select_fi
         else:
             self.config.boot_id = None
             self.config.selected_boot_md5 = None
+            set_boot(None)
+            set_selected_boot_partition(None)
+            if hasattr(self, 'selected_partition_label'):
+                self.selected_partition_label.SetLabel("")
+            if self.config.flash_mode != 'customFlash':
+                set_flash_button_state(self)
             if self.list.ItemCount == 0 :
                 if self.config.firmware_path:
                     print("\nPlease Process the firmware!")
@@ -1084,11 +1088,12 @@ def select_firmware(self):
                     self.config.firmware_is_ota,
                     force_print=True,
                 )
-            if get_firmware_id():
-                set_flash_button_state(self)
-            else:
-                self.flash_button.Disable()
             populate_boot_list(self)
+            if self.config.flash_mode != 'customFlash':
+                if get_firmware_id():
+                    set_flash_button_state(self)
+                else:
+                    self.flash_button.Disable()
             self.update_widget_states()
             if self.config.check_for_firmware_hash_validity:
                 return firmware_hash
@@ -1853,357 +1858,6 @@ def process_flash_all_file(filepath):
 
 
 # ============================================================================
-#                               Function setup_for_downgrade
-# ============================================================================
-def setup_for_downgrade(self):
-    try:
-        device = get_phone()
-        if not device:
-            print("\nNo device is selected!")
-            self.clear_device_selection()
-            return
-        config_path = get_config_path()
-        tmp_dir_full = os.path.join(config_path, 'tmp')
-        current_boot_img = os.path.join(tmp_dir_full, 'current_boot.img')
-        boot = get_boot()
-        if not boot:
-            print("\nPlease select a boot image!")
-            return -1
-
-        boot_path = boot.boot_path
-        if not boot_path:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Boot image path is not set.")
-            return -1
-        directory_path = os.path.dirname(boot_path)
-        target_boot_img = os.path.join(directory_path, 'boot.img')
-        downgrade_file_name = "downgrade_boot.img"
-        downgrade_file_path = os.path.join(directory_path, downgrade_file_name)
-
-        puml(":Create Downgrade Patch;<<#cyan>>\n", True)
-        puml("partition \"**Create Downgrade Patch**\" {\n")
-
-        # Make sure platform-tools is set
-        if not self.config.platform_tools_path:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Select Android Platform Tools (ADB)")
-            print("Aborting ...\n")
-            puml(":Valid Android Platform Tools is not selected;<<#red>>\n}\n")
-            return
-
-        # Make sure boot image is selected
-        if not self.config.boot_id:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Select a boot image.")
-            print("Aborting ...\n")
-            puml(":Valid boot image is not selected;<<#red>>\n}\n")
-            return
-
-        # make sure the target_boot_img exists
-        if not os.path.exists(target_boot_img):
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Boot image {target_boot_img} does not exist.")
-            print("Aborting ...\n")
-            puml(":Boot image does not exist;<<#red>>\n}\n")
-            self._on_spin('stop')
-            return
-
-        print(f"\n=== Getting AVB info for Target boot.img [{target_boot_img}] ...")
-        target_boot_info = get_boot_image_info(target_boot_img)
-
-        if device and device.rooted:
-            option_text = "Option 1"
-            option = 1
-            disabled_buttons = []
-            device_is_rooted = True
-        else:
-            option_text = "Option 2"
-            option = 2
-            disabled_buttons = [1]
-            device_is_rooted = False
-
-        title = _("Downgrade Patch Creation")
-        buttons_text = [_("Option 1"), _("Option 2"), _("Option 3"), _("Cancel")]
-        buttons_text[option -1] += _(" (Recommended)")
-        checkboxes=[_("Patch com.android.build.boot.security_patch"), _("Patch com.android.build.boot.fingerprint")]
-        checkbox_values=[True, False]
-
-        message = _('''
-#                   WARNING! WARNING! WARNING! WARNING!
-**This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>
-
-**PixelFlasher** can create a downgrade patch by utilizing AVBTool to patch SPL value of `boot.img` from the downgrade firmware and match the current SPL value.\nThis would allow a downgrade, however even if downgrade is successful, the phone might not operate optimally or at all.<br/>
-
-### How to get the Current SPL value
-  - **Option 1:** If the device is already rooted, and root access is granted to adb, PixelFlasher can extract it from the device.
-  - **Option 2:** Extract and select the `boot.img` file of the currently running firmware so that PixelFlasher can read the SPL value.
-  - **Option 3:** Manually specify the SPL value. (Format: YYYY-MM-DD) Example: 2024-12-05.
-
-### How to get the target `boot.img`
-  - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.
-
-''')
-        message += f"<pre>Rooted:                                   {device_is_rooted}\n"
-        device_spl = ''
-        with contextlib.suppress(Exception):
-            message += f"Current Target boot.security_patch:       {target_boot_info['com.android.build.boot.security_patch']}\n"
-            device_spl = ''
-            device_spl = device.get_prop('ro.build.version.security_patch')
-            message += f"Device ro.build.version.security_patch:   {device_spl}\n"
-        message += f"Recommended Patch option:                 {option_text}</pre>\n"
-        clean_message = message.replace("<br/>", "").replace("</pre>", "").replace("<pre>", "")
-        print(f"\n*** Dialog ***\n{clean_message}\n______________\n")
-        puml(":Dialog;\n", True)
-        puml(f"note right\n{clean_message}\nend note\n")
-        dlg = MessageBoxEx(
-            parent=self,
-            title=title,
-            message=message,
-            button_texts=buttons_text,
-            default_button=option,
-            disable_buttons=disabled_buttons,
-            is_md=True,
-            size=[915,670],
-            checkbox_labels=checkboxes,
-            checkbox_initial_values=checkbox_values,
-            disable_checkboxes=None,
-            vertical_checkboxes=False,
-            checkbox_labels2=None,
-            checkbox_initial_values2=None,
-            disable_checkboxes2=None,
-            radio_labels=None,
-            radio_initial_value=None,
-            disable_radios=None,
-            vertical_radios=False
-        )
-        dlg.CentreOnParent(wx.BOTH)
-        result = dlg.ShowModal()
-        dlg.Destroy()
-        print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
-        puml(f":User Pressed {buttons_text[result - 1]};\n")
-        current_spl = ''
-
-        checkbox_values = get_dlg_checkbox_values()
-        option = result
-        hardware = ''
-        # option 1 - Patch com.android.build.boot.security_patch
-        if option == 1:
-            # Device is rooted, extract boot.img from device
-            partition = 'boot'
-            slot = device.active_slot
-            hardware = device.hardware
-            if slot != '':
-                partition = f"{partition}_{slot}"
-            res, file_path = device.dump_partition(file_path='/data/local/tmp/current_boot.img', partition=partition)
-            if res != 0:
-                print("Aborting ...\n")
-                puml(":Failed to dump partition on the phone;<<#red>>\n}\n")
-                return -1
-            # pull the boot.img from the device
-            res = device.pull_file('/data/local/tmp/current_boot.img', current_boot_img)
-            if res != 0:
-                print("Aborting ...\n")
-                puml(":Failed to pull boot.img from the phone;<<#red>>\n}\n")
-                return -1
-
-        # option 2 - Patch com.android.build.boot.fingerprint
-        elif option == 2:
-            with wx.FileDialog(self, _("Select Boot Image"), '', '', wildcard="All files (*.img)|*.img", style=wx.FD_OPEN) as fileDialog:
-                if fileDialog.ShowModal() == wx.ID_CANCEL:
-                    print("User cancelled file push.")
-                    return
-                # copy to tmp folder
-                print(f"Copying {fileDialog.GetPath()} to {current_boot_img}")
-                shutil.copy(fileDialog.GetPath(), current_boot_img, follow_symlinks=True)
-
-        # option 3 - Specify SPL value manually
-        elif option == 3:
-            if checkbox_values is not None and checkbox_values[1]:
-                dlg = MessageBoxEx(
-                    parent=None,
-                    title=_("Warning"),
-                    message=_("⚠️ WARNING: With Option 3, fingerprint can't be patched."),
-                    button_texts=[_("OK")],
-                    default_button=1,
-                    disable_buttons=None,
-                    is_md=False,
-                    size=(800, 600),
-                    checkbox_labels=None,
-                    checkbox_initial_values=None,
-                    disable_checkboxes=None,
-                    vertical_checkboxes=False,
-                    checkbox_labels2=None,
-                    checkbox_initial_values2=None,
-                    disable_checkboxes2=None,
-                    radio_labels=None,
-                    radio_initial_value=None,
-                    disable_radios=None,
-                    vertical_radios=False
-                )
-                dlg.CentreOnParent(wx.BOTH)
-                dlg.ShowModal()
-                dlg.Destroy()
-            if checkbox_values is not None:
-                checkbox_values[1] = False
-            dialog = wx.TextEntryDialog(None, _("Enter the SPL value (YYYY-MM-DD):"), _("Enter SPL value"), device_spl, style=wx.OK | wx.CANCEL)
-            while True:
-                if dialog.ShowModal() == wx.ID_OK:
-                    current_spl = dialog.GetValue()
-                    if current_spl == '':
-                        continue
-                    if not re.match(r'^\d{4}-\d{2}-\d{2}$', current_spl):
-                        print(f"Invalid date format {current_spl}, please enter a valid date in the format YYYY-MM-DD")
-                        dialog.SetValue('')
-                        continue
-                    break  # Valid input received
-                else:
-                    print("User cancelled.")
-                    print("Aborting ...\n")
-                    dialog.Destroy()
-                    return
-            dialog.Destroy()
-
-        # option 4 - Cancel
-        elif option == 4:
-            puml("}\n")
-            print("Aborting ...\n")
-            return
-
-        # Perform the patching
-        start_1 = time.time()
-        current_boot_info = None
-        if current_spl == '':
-            print(f"\n=== Getting AVB info for Current boot.img [{current_boot_img}] ...")
-            current_boot_info = get_boot_image_info(current_boot_img)
-            with contextlib.suppress(Exception):
-                current_spl = current_boot_info['com.android.build.boot.security_patch']
-            print(f"Current Security Patch: {current_spl}")
-
-        # Compare the two boot image info objects and do validations to make sure the target is a downgrade and the current matches current OS version
-        print(f"\nChecking if the target boot.img is a downgrade ...")
-        target_spl = ''
-        with contextlib.suppress(Exception):
-            target_spl = target_boot_info['com.android.build.boot.security_patch']
-        print(f"Target Security Patch: {target_spl}")
-        if current_spl == '' or target_spl == '':
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not determine the security patch levels.")
-            puml(":Could not determine the security patch levels;<<#red>>\n")
-            print("Aborting ...\n")
-            return -1
-        try:
-            if target_spl >= current_spl and not (checkbox_values is not None and checkbox_values[1]):
-                print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: The target boot.img is not a downgrade.\nAre you sure want to continue?")
-                dlg = MessageBoxEx(
-                parent=None,
-                title=_("Confirm"),
-                message=_("WARNING: The target boot.img is not a downgrade.\nAre you sure want to continue?"),
-                button_texts=[_("Yes"), _("No")],
-                default_button=2,
-                disable_buttons=None,
-                is_md=False,
-                size=(800, 600),
-                checkbox_labels=None,
-                checkbox_initial_values=None,
-                disable_checkboxes=None,
-                vertical_checkboxes=False,
-                checkbox_labels2=None,
-                checkbox_initial_values2=None,
-                disable_checkboxes2=None,
-                radio_labels=None,
-                radio_initial_value=None,
-                disable_radios=None,
-                vertical_radios=False
-            )
-                puml(f"note right\nDialog\n====\nWARNING: The target boot.img is not a downgrade.\nAre you sure want to continue?\nend note\n")
-                result = dlg.ShowModal()
-                dlg.Destroy()
-                if result != wx.ID_YES:
-                    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User canceled patching.")
-                    puml(":User cancelled patching;<<#pink>>\n}\n")
-                    return -1
-        except Exception as e:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while comparing the security patch levels.")
-            puml(":Encountered an error while while comparing the security patch levels;<<#red>>\n")
-            traceback.print_exc()
-            return -1
-
-        print("Proceeding with downgrade patching ...")
-        if checkbox_values is not None and checkbox_values[1] and current_boot_info is not None:
-            print(f"\n=== Patching fingerprint in Current boot.img [{current_boot_img}] ...")
-            fingerprint = current_boot_info['com.android.build.boot.fingerprint']
-        else:
-            fingerprint = target_boot_info['com.android.build.boot.fingerprint']
-        if checkbox_values is not None and checkbox_values[0]:
-            security = current_spl
-        else:
-            security = target_boot_info['com.android.build.boot.security_patch']
-
-        shutil.copy(target_boot_img, downgrade_file_path)
-        add_hash_footer(boot_image_path=downgrade_file_path,
-                    partition_size=target_boot_info['Image Size'],
-                    partition_name=target_boot_info['Partition Name'],
-                    salt=target_boot_info['Salt'],
-                    rollback_index=target_boot_info['Rollback Index'],
-                    algorithm=target_boot_info['Algorithm'],
-                    hash_algorithm=target_boot_info['Hash Algorithm'],
-                    prop_com_android_build_boot_os_version=target_boot_info['com.android.build.boot.os_version'],
-                    prop_com_android_build_boot_fingerprint=fingerprint,
-                    prop_com_android_build_boot_security_patch_level=security
-                )
-
-        print(f"\n=== Getting AVB info for Patched target boot.img [{target_boot_img}] ...")
-        patched_boot_info = get_boot_image_info(downgrade_file_path)
-
-        # ------------------------
-        # add downgrade_boot to db
-        # ------------------------
-        # delete previous db records.
-        boot_id = get_boot_id_by_file_path(downgrade_file_path)
-        if boot_id and boot_id > 0:
-            delete_package_boot_record(boot_id, boot.package_id)
-            delete_boot_record(boot_id)
-
-        # create BOOT db record
-        boot_hash = sha1(downgrade_file_path)
-        file_path = downgrade_file_path
-        is_patched = 0
-        magisk_version = current_spl
-        # hardware = ''
-        patch_method = 'downgrade'
-        is_odin = 0
-        is_stock_boot = 0
-        is_init_boot = 0
-        patch_source_sha1 = sha1(target_boot_img)
-        boot_record_id = insert_boot_record(boot_hash, file_path, is_patched, magisk_version, hardware, patch_method, is_odin, is_stock_boot, is_init_boot, patch_source_sha1)
-        if boot_record_id is not None and boot_record_id > 0:
-            # create PACKAGE_BOOT db record
-            package_boot_id = insert_package_boot_record(boot.package_id, boot_record_id)
-            if not (package_boot_id is not None and package_boot_id > 0):
-                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not create a DB record for downgrade_boot.img")
-                puml(":Could not create a DB record for downgrade_boot.img;<<#red>>\n")
-                return -1
-        else:
-            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not create a DB record for downgrade_boot.img")
-            puml(":Could not create a DB record for downgrade_boot.img;<<#red>>\n")
-            return -1
-
-        end_1 = time.time()
-        print(f"Downgrade Patch Creation time: {math.ceil(end_1 - start_1)} seconds")
-        populate_boot_list(self)
-        return 0
-
-    except Exception as e:
-        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while preparing a downgrade patch")
-        puml(":Encountered an error while preparing a downgrade patch;<<#red>>\n")
-        traceback.print_exc()
-
-
-# ============================================================================
-#                               Function avbtool_get_info (TODO)
-# ============================================================================
-def avbtool_get_info(self, boot_file_path):
-    # perform avbtool info on the boot_file_path
-    # convert to object and return object
-    return
-
-
-# ============================================================================
 #                               Function kb_stats_ui
 # ============================================================================
 def kb_stats_ui(self):
@@ -2232,9 +1886,9 @@ def kb_stats_ui(self):
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_kb_stats",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         dlg.Destroy()
         if result == 2:
@@ -2663,7 +2317,8 @@ def manual_magisk(self, boot_file_name):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_manual_magisk_display_locked",
             )
             result = dlg.ShowModal()
             dlg.Destroy()
@@ -2720,9 +2375,9 @@ def manual_magisk(self, boot_file_name):
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_manual_magisk_patching",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         dlg.Destroy()
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -2868,9 +2523,9 @@ However you're free to choose the kernel of your choice.
         radio_labels=radio_labels,
         radio_initial_value=radio_initial_value,
         disable_radios=None,
-        vertical_radios=False
+        vertical_radios=False,
+        geometry_key="msg_select_kernel_flavor",
     )
-    dlg.CentreOnParent(wx.BOTH)
     result = dlg.ShowModal()
 
     # Get all dialog return values
@@ -3046,9 +2701,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             disable_radios=None,
             vertical_radios=True,
             radio_default_none=radio_default_none,
-            enable_buttons_on_radio=None
+            enable_buttons_on_radio=None,
+            geometry_key="msg_select_root_application",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         dialog_values = get_all_dialog_values(dlg)
         dlg.Destroy()
@@ -3721,9 +3376,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_ksu_lkm_mount_system",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -4276,7 +3931,6 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             print("User pressed ok.")
             puml(":User Pressed OK;\nnote right:Proceed to Magisk download and install\n")
             dlg = MagiskDownloads(self)
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             if result != wx.ID_OK:
                 # User cancelled out of Magisk Installation
@@ -4403,9 +4057,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                     radio_labels=None,
                     radio_initial_value=None,
                     disable_radios=None,
-                    vertical_radios=False
+                    vertical_radios=False,
+                    geometry_key="msg_guessed_kernel_kmi",
                 )
-                dlg.CentreOnParent(wx.BOTH)
                 result = dlg.ShowModal()
                 dlg.Destroy()
                 if result == 1:
@@ -4707,9 +4361,9 @@ Unless you know what you're doing, it is recommended that you choose the default
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_patch_image_decision",
         )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -5442,9 +5096,9 @@ Unless you know what you're doing, it is recommended that you take the default s
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_patch_method_decision",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -6072,9 +5726,9 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
         radio_labels=radio_labels,
         radio_initial_value=radio_initial_value,
         disable_radios=disable_radios,
-        vertical_radios=False
+        vertical_radios=False,
+        geometry_key="msg_live_boot_options" if option == 'Live' else "msg_flash_boot_options",
     )
-    dlg.CentreOnParent(wx.BOTH)
     result = dlg.ShowModal()
 
     # Get all dialog return values before destroying the dialog
@@ -6626,9 +6280,9 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_live_boot_confirm" if option == 'Live' else "msg_flash_boot_confirm",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         dlg.Destroy()
     except Exception as e:
@@ -6642,8 +6296,7 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
     elif result == 2: # Edit
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Edit Script.")
         puml(":User Pressed Edit Script;<<#pink>>\n")
-        dlg = FileEditor(self, flash_pf_file, "batch", width=1500, height=600)
-        dlg.CenterOnParent()
+        dlg = FileEditor(self, flash_pf_file, "batch", width=1500, height=600, geometry_key="file_editor_boot_script")
         result = dlg.ShowModal()
         dlg.Destroy()
         if result == wx.ID_OK:
@@ -6720,7 +6373,8 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
                     radio_labels=None,
                     radio_initial_value=None,
                     disable_radios=None,
-                    vertical_radios=False
+                    vertical_radios=False,
+                    geometry_key="msg_boot_bootloader_locked",
                 )
                 result = dlg.ShowModal()
                 dlg.Destroy()
@@ -6797,7 +6451,7 @@ def live_flash_boot_phone(self, option):  # sourcery skip: de-morgan
 #                               Function flash_phone
 # ============================================================================
 def flash_phone(self):
-    temp_dir = None
+    cwd = os.getcwd()
     try:
         # 1 Do the necessary validations
         # 2 Prepare the necessary script contents
@@ -6807,7 +6461,6 @@ def flash_phone(self):
 
         puml(":Flash Firmware;<<#cyan>>\n", True)
         puml("partition \"**Flash Firmware**\" {\n")
-        temp_dir = None
 
         # -------------------------------------------------------------------------
         # 1 Do the necessary validations
@@ -6862,12 +6515,10 @@ def flash_phone(self):
                 print(f"Target Fingerprint:           {boot.fingerprint}\n")
                 if number1 < number2 and boot_spl_formatted < number2:
                     message_en = "You can only sideload OTA that is equal or higher than the currently installed version.\n"
-                    message_en += "Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n"
-                    message_en += "See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n\n"
+                    message_en += "Alternatively, you can flash the full firmware image (with wipe data) to downgrade.\n\n"
                     message_en += "If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n"
                     message = _("You can only sideload OTA that is equal or higher than the currently installed version.\n")
-                    message += _("Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n")
-                    message += _("See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n\n")
+                    message += _("Alternatively, you can flash the full firmware image (with wipe data) to downgrade.\n\n")
                     message += _("If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n")
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {message_en}")
                     puml(":You can only sideload OTA that is equal or higher than the currently installed version.;<<#red>>\n}\n")
@@ -6931,10 +6582,8 @@ def flash_phone(self):
 
         # set some variables
         slot_before_flash = device.active_slot
-        cwd = os.getcwd()
         config_path = get_config_path()
         factory_images = os.path.join(config_path, 'factory_images')
-        temp_dir = None
         package_sig = ''
 
         if self.config.advanced_options and self.config.flash_mode == 'customFlash':
@@ -7050,45 +6699,6 @@ def flash_phone(self):
                 if _report_saved_bootloader_metadata(package_dir_full):
                     _bootloader_metadata_processed_this_session.add(metadata_cache_key)
 
-            # No Wipe downgrade
-            if self.config.flash_mode != 'OTA' and self.downgrade:
-                # create temporary directory for downgrade
-                temp_dir = tempfile.TemporaryDirectory()
-                temp_dir_path = temp_dir.name
-                downgrade_dir = os.path.join(temp_dir_path, 'downgrade')
-                debug(f"Creating temporary directory for downgrade: {downgrade_dir}")
-                # copy the package to downgrade directory
-                debug(f"Copying {package_dir_full} to {downgrade_dir}")
-                shutil.copytree(package_dir_full, downgrade_dir)
-                package_dir_full = downgrade_dir
-                zip_image_name = f"image-{package_sig}.zip"
-                zip_image_path = os.path.join(package_dir_full, zip_image_name)
-                # copy the downgrade_boot.img to downgrade directory
-                downgrade_file_path, downgrade_boot_exists = get_downgrade_boot_path()
-                if downgrade_boot_exists and downgrade_file_path:
-                    patched_boot_file = os.path.join(downgrade_dir, 'boot.img')
-                    debug(f"Copying downgrade_boot.img to {patched_boot_file}")
-                    shutil.copy(downgrade_file_path, patched_boot_file)
-                else:
-                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: downgrade_boot.img is not found.")
-                    print("Aborting ...\n")
-                    puml(":downgrade_boot.img is not found;<<#red>>\n}\n")
-                    self.toast(_("Flash action"), _("❌ downgrade_boot.img is not found."))
-                    return -1
-
-                if os.path.exists(zip_image_path):
-                    # replace boot.img in the zip_image_path with patched_boot_file
-                    debug(f"Replacing boot.img in {zip_image_path} with {patched_boot_file}")
-                    res = replace_file_in_zip_with_7zip(zip_image_path, 'boot.img', patched_boot_file)
-                    if res:
-                        print(f"boot.img replaced in {zip_image_path}")
-                    else:
-                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unable to replace boot.img in {zip_image_path}")
-                        print("Aborting ...\n")
-                        puml(":Unable to replace boot.img in image.zip;<<#red>>\n}\n")
-                        self.toast(_("Flash action"), _("❌ Unable to replace boot.img in image.zip."))
-                        return -1
-
         message = ''
 
         # -------------------------------------------------------------------------
@@ -7182,7 +6792,6 @@ def flash_phone(self):
                 message += f"Temporary Root:         {self.config.temporary_root}\n"
                 message += f"No Reboot:              {self.config.no_reboot}\n"
                 message += f"Wipe:                   {self.wipe}\n"
-                message += f"No Wipe Downgrade:      {self.downgrade}\n"
         if self.config.flash_mode != 'OTA':
             message += f"Flash To Inactive Slot: {self.config.flash_to_inactive_slot}\n"
 
@@ -7466,9 +7075,9 @@ def flash_phone(self):
                             radio_labels=None,
                             radio_initial_value=None,
                             disable_radios=None,
-                            vertical_radios=False
+                            vertical_radios=False,
+                            geometry_key="msg_flash_wipe_required",
                         )
-                        dlg.CentreOnParent(wx.BOTH)
                         result = dlg.ShowModal()
                         dlg.Destroy()
                         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -7806,9 +7415,9 @@ def flash_phone(self):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_flash_phone_confirm",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             if result not in (1, 2, 3):
@@ -7824,8 +7433,7 @@ def flash_phone(self):
         elif result == 2: # Edit
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Edit Script.")
             puml(":User Pressed Edit Script;<<#pink>>\n")
-            dlg = FileEditor(self, flash_pf_file, "batch", width=1500, height=600)
-            dlg.CenterOnParent()
+            dlg = FileEditor(self, flash_pf_file, "batch", width=1500, height=600, geometry_key="file_editor_flash_script")
             result = dlg.ShowModal()
             dlg.Destroy()
             if result == wx.ID_OK:
@@ -7973,7 +7581,8 @@ def flash_phone(self):
                         radio_labels=None,
                         radio_initial_value=None,
                         disable_radios=None,
-                        vertical_radios=False
+                        vertical_radios=False,
+                        geometry_key="msg_flash_bootloader_locked",
                     )
                     result = dlg.ShowModal()
                     dlg.Destroy()
@@ -8170,7 +7779,7 @@ def flash_phone(self):
         # ============================================
         # Sub Function     show_wait_for_device_dialog
         # ============================================
-        def show_wait_for_device_dialog(title, message, message_en, buttons_text, target_modes, size=(800, 400)):
+        def show_wait_for_device_dialog(title, message, message_en, buttons_text, target_modes, size=(800, 400), geometry_key="msg_wait_for_device"):
             print(f"\n*** Dialog ***\n{message_en}\n______________\n")
             dlg = MessageBoxEx(
                 parent=self,
@@ -8191,9 +7800,9 @@ def flash_phone(self):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key=geometry_key,
             )
-            dlg.CentreOnParent(wx.BOTH)
             stop_event = threading.Event()
 
             def _watch_for_target():
@@ -8320,6 +7929,7 @@ def flash_phone(self):
                         buttons_text=buttons_text,
                         target_modes=target_modes,
                         size=(800, 420),
+                        geometry_key="msg_wait_device_recovery_system" if action_text == 'system' else "msg_wait_device_recovery_bootloader",
                     )
                     if result == 2:
                         print("Aborting ...")
@@ -8416,6 +8026,7 @@ def flash_phone(self):
                         buttons_text=buttons_text,
                         target_modes={'fastboot'},
                         size=(800, 420),
+                        geometry_key="msg_wait_watch_recovery_bootloader",
                     )
                     if result == 2:
                         print("Aborting ...")
@@ -8462,6 +8073,7 @@ def flash_phone(self):
                         buttons_text=buttons_text,
                         target_modes={'adb'},
                         size=(800, 320),
+                        geometry_key="msg_wait_watch_recovery_system",
                     )
                     system_timeout = self.config.reboot_to_system_timeout or 90
                     adb_confirmed = (
@@ -8550,5 +8162,4 @@ def flash_phone(self):
         return 0
 
     finally:
-        if temp_dir:
-            shutil.rmtree(temp_dir.name, ignore_errors=True)
+        os.chdir(cwd)

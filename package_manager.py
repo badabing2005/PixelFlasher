@@ -938,8 +938,8 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
             radio_initial_value=radio_initial_value,
             disable_radios=disable_radios,
             vertical_radios=False,
+            geometry_key="msg_export_package_list",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         return_value = dlg.return_value
         dlg.Destroy()

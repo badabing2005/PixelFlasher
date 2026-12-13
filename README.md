@@ -229,7 +229,6 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
     - If any of the certificate issuers are on shadow banned list.
   - Decode Binary XML
   - AVB Image info tool
-  - AVB downgrade preparation tool.
 - Devices, to manage when multiple devices are connected to the PC
 
 **Expert mode:** (should only be turned on by experienced users). In addition to the basic features, you get:
@@ -529,7 +528,7 @@ I strongly encourage all beginners to follow those guides rather than use this p
 - Artwork / graphics / icons, designed and supplied by: [[ryder203]](https://www.t-ryder.de/), [[t-ryder]](https://xdaforums.com/m/t-ryder.3705546/) based on [material-design-icons](https://github.com/google/material-design-icons/blob/master/LICENSE)
 - vm03's [payload_dumper](https://github.com/vm03/payload_dumper) source code to extract images from payload.bin files.
 - [osm0sis](https://github.com/osm0sis) for the creative and pioneer approach to beta pif print extraction, [banned kernel list](https://xdaforums.com/t/module-play-integrity-fix-safetynet-fix.4607985/page-518#post-89308909) and endless other contributions that are too many to enumerate.
-- [capntrips](https://github.com/capntrips) for code / tools and mentoring provided to create features like `Downgrade Patch` and `Cancel OTA Update`.
+- [capntrips](https://github.com/capntrips) for code / tools and mentoring provided to create features like `Cancel OTA Update`.
 - [Vagelis1608](https://github.com/Vagelis1608) for building [canary / beta factory image catalog](https://github.com/Vagelis1608/get_the_canary_miner/blob/stable/catalog.json) and graciously sharing.
 - [capntrips](https://github.com/capntrips) - Streaming utilities to locate and extract files from large images, improving image-processing throughput by approximately 20×.
 - [go-erofs](https://github.com/erofs/go-erofs) and [capntrips](https://github.com/capntrips) - Used by `erofs-builder` to build the EROFS extractor; see `erofs-builder/` for the builder source and follow the upstream projects' licenses.

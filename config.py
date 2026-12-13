@@ -160,6 +160,7 @@ class Config():
                 'scrcpy': True,
                 'device_info': True,
                 'partition_manager': True,
+                'check_keybox': True,
                 'pi_analysis_report': True,
                 'switch_slot': True,
                 'reboot_system': True,
@@ -269,7 +270,16 @@ class Config():
                 conf.geometry_in_dip = bool(data.get('geometry_in_dip', False))
                 with contextlib.suppress(KeyError):
                     if isinstance(data['window_geometry'], dict):
-                        conf.window_geometry = data['window_geometry']
+                        conf.window_geometry = dict(data['window_geometry'])
+                        # Drop legacy shared keys that caused distinct dialogs to share coordinates/sizes
+                        for obsolete_key in (
+                            'message_box',
+                            'message_box_md',
+                            'file_editor',
+                            'factory_image_selector',
+                            'device_selector',
+                        ):
+                            conf.window_geometry.pop(obsolete_key, None)
                 with contextlib.suppress(KeyError):
                     conf.custom_rom = data['custom_rom']
                 with contextlib.suppress(KeyError):
@@ -428,6 +438,8 @@ class Config():
                     #     conf.toolbar['visible']['check_verity'] = toolbar_data['visible']['check_verity']
                     with contextlib.suppress(KeyError):
                         conf.toolbar['visible']['partition_manager'] = toolbar_data['visible']['partition_manager']
+                    with contextlib.suppress(KeyError):
+                        conf.toolbar['visible']['check_keybox'] = toolbar_data['visible']['check_keybox']
                     with contextlib.suppress(KeyError):
                         conf.toolbar['visible']['pi_analysis_report'] = toolbar_data['visible']['pi_analysis_report']
                     with contextlib.suppress(KeyError):

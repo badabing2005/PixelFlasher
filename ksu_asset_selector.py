@@ -41,15 +41,15 @@ from i18n import _
 #                      Class KsuAssetSelectorDialog
 # ============================================================================
 class KsuAssetSelectorDialog(wx.Dialog):
-    def __init__(self, parent, assets, title="Select KSU Asset", message="Select a KSU asset:", suggested_asset=None, initial_filter=None):
+    def __init__(self, parent, assets, title="Select KSU Asset", message="Select a KSU asset:", suggested_asset=None, initial_filter=None, geometry_key="ksu_asset_selector"):
         super().__init__(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.assets = assets
         self.filtered_assets = assets.copy()
         self.selected_asset = None
+        self._geometry_key = geometry_key
 
         self.init_ui(message, suggested_asset, initial_filter)
-        self.Centre()
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
     def init_ui(self, message, suggested_asset, initial_filter):
@@ -118,7 +118,7 @@ class KsuAssetSelectorDialog(wx.Dialog):
         # Restore saved size/position or autosize in DIPs clamped to the active monitor
         attach_window_geometry(
             self,
-            "ksu_asset_selector",
+            self._geometry_key,
             default_dip=(920, 720),
             min_dip=(520, 380),
             max_ratio=0.90,
@@ -234,12 +234,12 @@ class KsuAssetSelectorDialog(wx.Dialog):
 # ============================================================================
 #                  Function show_ksu_asset_selector
 # ============================================================================
-def show_ksu_asset_selector(parent, assets, title=None, message=None, suggested_asset=None, initial_filter=None):
+def show_ksu_asset_selector(parent, assets, title=None, message=None, suggested_asset=None, initial_filter=None, geometry_key="ksu_asset_selector"):
     if title is None:
         title = _("Select KSU Asset")
     if message is None:
         message = _("Select a KSU asset:")
-    dialog = KsuAssetSelectorDialog(parent, assets, title, message, suggested_asset, initial_filter)
+    dialog = KsuAssetSelectorDialog(parent, assets, title, message, suggested_asset, initial_filter, geometry_key=geometry_key)
 
     if dialog.ShowModal() == wx.ID_OK:
         selected_asset = dialog.get_selected_asset()

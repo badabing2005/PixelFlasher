@@ -49,7 +49,7 @@ from ui_scaling import dip, attach_window_geometry, get_mono_font, make_button, 
 
 
 class FileEditor(wx.Dialog):
-    def __init__(self, parent, file_path, language='batch', width=1050, height=700):
+    def __init__(self, parent, file_path, language='batch', width=1050, height=700, geometry_key="file_editor"):
         super().__init__(parent=parent, title=_("File Editor"), style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER)
 
         self.file_path = file_path
@@ -60,7 +60,7 @@ class FileEditor(wx.Dialog):
         self.load_file()
         attach_window_geometry(
             self,
-            "file_editor",
+            geometry_key,
             default_dip=(self.width, self.height),
             min_dip=(440, 320),
             max_ratio=0.92,
@@ -127,9 +127,6 @@ class FileEditor(wx.Dialog):
 
         # vertical scrolling
         self.text_ctrl.SetUseVerticalScrollBar(True)
-
-        # center the dialog
-        self.CenterOnParent()
 
         # set tab width
         self.text_ctrl.SetTabWidth(4)

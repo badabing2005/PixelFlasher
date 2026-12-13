@@ -1242,9 +1242,13 @@ def set_ota(self, value) -> None:
     if value:
         self.enable_disable_radio_button('OTA', True, selected=True, just_select=True)
         self.config.flash_mode = 'OTA'
+        if hasattr(self, '_update_custom_flash_options'):
+            self._update_custom_flash_options()
     elif self.config.flash_mode == 'OTA':
-            self.config.flash_mode = 'dryRun'
-            self.enable_disable_radio_button('dryRun', True, selected=True, just_select=True)
+        self.config.flash_mode = 'dryRun'
+        self.enable_disable_radio_button('dryRun', True, selected=True, just_select=True)
+        if hasattr(self, '_update_custom_flash_options'):
+            self._update_custom_flash_options()
 
 
 # ============================================================================
@@ -1501,26 +1505,6 @@ def get_message_box_message() -> str | None:
 def set_message_box_message(value) -> None:
     global _message_box_message
     _message_box_message = value
-
-
-# ============================================================================
-#                               Function get_downgrade_boot_path
-# ============================================================================
-def get_downgrade_boot_path() -> tuple[str | None, bool]:
-    boot = get_boot()
-    if not boot:
-        return None, False
-
-    boot_path = boot.boot_path
-    if not boot_path:
-        return None, False
-    directory_path = os.path.dirname(boot_path)
-    downgrade_file_name = "downgrade_boot.img"
-    downgrade_file_path = os.path.join(directory_path, downgrade_file_name)
-    if os.path.exists(downgrade_file_path):
-        return downgrade_file_path, True
-    else:
-        return downgrade_file_path, False
 
 
 # ============================================================================
@@ -5854,7 +5838,16 @@ def get_canary_miner(branch: str,
         title = _("Select a %s file") % release_type
         instruction = _("Select a file from %s to fetch") % release_type
         root_label = release_type
-        selected = show_factory_image_dialog(None, title, instruction, root_label, nodes, size=(700, 600), download_button=False)
+        selected = show_factory_image_dialog(
+            None,
+            title,
+            instruction,
+            root_label,
+            nodes,
+            size=(700, 600),
+            download_button=False,
+            geometry_key="factory_image_selector_canary_miner",
+        )
         if not selected:
             return "Selection cancelled."
         else:
@@ -5887,13 +5880,16 @@ def get_canary_miner(branch: str,
 def select_pif_device(devices_data, default_selection=None, device_type="", show_filename=True) -> tuple[str, str] | tuple[None, bool] | None:
     try:
         from device_selector import show_device_selector
+        type_slug = re.sub(r"[^a-z0-9]+", "_", (device_type or "").lower()).strip("_")
+        geom_key = f"device_selector_{type_slug}" if type_slug else "device_selector_pif"
         selected_device = show_device_selector(
             parent=None,
             devices=devices_data,
             title=_("Select %s Device") % device_type if device_type else _("Select Device"),
             message=_("Select a %s device:") % device_type if device_type else _("Select a device:"),
             select_device=default_selection,
-            show_filename=show_filename
+            show_filename=show_filename,
+            geometry_key=geom_key,
         )
         if selected_device:
             pif_url = selected_device['path']
@@ -6218,9 +6214,9 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
             radio_labels=None,
             radio_initial_value=0,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_select_beta_print_source",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
 
         dlg.Destroy()
@@ -6268,7 +6264,8 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                             parent=None,
                             devices=devices,
                             title=_("Select OTA Device"),
-                            message=_("Select an OTA device:")
+                            message=_("Select an OTA device:"),
+                            geometry_key="device_selector_ota",
                         )
 
                         if selected_device:
@@ -6320,7 +6317,8 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                             parent=None,
                             devices=devices,
                             title=_("Select Factory Device"),
-                            message=_("Select a Factory device:")
+                            message=_("Select a Factory device:"),
+                            geometry_key="device_selector_factory",
                         )
                         if selected_device:
                             selected_url = selected_device['url']
@@ -6373,7 +6371,8 @@ def get_beta_pif(device_model='random', force_version=None, state=None):
                             parent=None,
                             devices=devices,
                             title=_("Select Flash Tool Beta Device"),
-                            message=_("Select a Flash Tool Beta device:")
+                            message=_("Select a Flash Tool Beta device:"),
+                            geometry_key="device_selector_flash_tool_beta",
                         )
                         if selected_device:
                             selected_url = selected_device['url']
@@ -12457,43 +12456,6 @@ def get_boot_image_info(boot_image_path) -> Any:
 
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error in get_boot_image_info function")
-        print(e)
-        traceback.print_exc()
-
-
-# ============================================================================
-#                               Function add_hash_footer
-# ============================================================================
-def add_hash_footer(boot_image_path,
-                    partition_size,
-                    partition_name,
-                    salt,
-                    rollback_index,
-                    algorithm,
-                    hash_algorithm,
-                    prop_com_android_build_boot_os_version,
-                    prop_com_android_build_boot_fingerprint,
-                    prop_com_android_build_boot_security_patch_level
-                ):
-
-    try:
-        tool = avbtool.AvbTool()
-        tool.run(['avbtool.py','add_hash_footer',
-                    '--image', boot_image_path,
-                    '--partition_size', partition_size,
-                    '--partition_name', partition_name,
-                    '--salt', salt,
-                    '--rollback_index', rollback_index,
-                    '--key', os.path.join(get_bundle_dir(), 'testkey_rsa4096.pem'),
-                    '--algorithm', algorithm,
-                    '--hash_algorithm', hash_algorithm,
-                    '--prop', f'com.android.build.boot.os_version:{prop_com_android_build_boot_os_version}',
-                    '--prop', f'com.android.build.boot.fingerprint:{prop_com_android_build_boot_fingerprint}',
-                    '--prop', f'com.android.build.boot.security_patch:{prop_com_android_build_boot_security_patch_level}'
-                ])
-
-    except Exception as e:
-        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error in add_hash_footer function")
         print(e)
         traceback.print_exc()
 

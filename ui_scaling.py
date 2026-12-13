@@ -224,6 +224,15 @@ class _FlatToolButton(wx.Control):
         self.InvalidateBestSize()
         self.Refresh()
 
+    def GetLabelText(self) -> str:
+        return wx.Control.RemoveMnemonics(self._label)
+
+    def SetLabelText(self, text: str) -> None:
+        self.SetLabel(wx.Control.EscapeMnemonics(text or ""))
+
+    Label = property(GetLabel, SetLabel)
+    LabelText = property(GetLabelText, SetLabelText)
+
     def GetBitmap(self) -> wx.Bitmap:
         normal, _ = self._get_bitmaps()
         return normal if normal is not None else wx.NullBitmap
@@ -233,6 +242,8 @@ class _FlatToolButton(wx.Control):
         self.InvalidateBestSize()
         self.Refresh()
         return res
+
+    Font = property(wx.Control.GetFont, SetFont)
 
     def Enable(self, enable: bool = True) -> bool:
         res = super().Enable(bool(enable))
@@ -244,6 +255,8 @@ class _FlatToolButton(wx.Control):
             self._pressed = False
         self.Refresh()
         return res
+
+    Enabled = property(wx.Control.IsEnabled, Enable)
 
     def Disable(self) -> bool:
         return self.Enable(False)
@@ -528,6 +541,9 @@ class ResponsiveToolBar(wx.Panel):
         self._realized = False
         self._has_tools = False
         self._pending_separator = False
+        self._active_help_btn: Optional[_FlatToolButton] = None
+        self._pushed_status_help = False
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
         self._h_pad = dip(self, 8)
         self._v_pad = dip(self, 4)
@@ -603,8 +619,8 @@ class ResponsiveToolBar(wx.Panel):
         btn.Bind(wx.EVT_BUTTON, lambda evt, tid=toolId: self._emit_tool_event(wx.wxEVT_TOOL, tid))
         btn.Bind(wx.EVT_RIGHT_UP, lambda evt, tid=toolId: self._emit_tool_event(wx.wxEVT_TOOL_RCLICKED, tid))
         if longHelp:
-            btn.Bind(wx.EVT_ENTER_WINDOW, lambda evt, msg=longHelp: self._set_status_help(evt, msg))
-            btn.Bind(wx.EVT_LEAVE_WINDOW, lambda evt: self._set_status_help(evt, ""))
+            btn.Bind(wx.EVT_ENTER_WINDOW, lambda evt, b=btn, msg=longHelp: self._on_tool_enter(evt, b, msg))
+            btn.Bind(wx.EVT_LEAVE_WINDOW, lambda evt, b=btn: self._on_tool_leave(evt, b))
 
         border = max(1, self._tool_sep // 2)
         flag = wx.ALL | wx.EXPAND if self._is_vertical else wx.ALL | wx.ALIGN_CENTER_VERTICAL
@@ -636,6 +652,8 @@ class ResponsiveToolBar(wx.Panel):
         btn = self._tools_by_id.get(tool_id)
         if btn is not None:
             btn.Enable(bool(enable))
+            if not enable and self._active_help_btn is btn:
+                self._clear_status_help()
 
     def GetToolsCount(self):
         return len(self._tools)
@@ -672,21 +690,56 @@ class ResponsiveToolBar(wx.Panel):
         self._wrap_sizer.SetDimension(self._h_pad, self._v_pad, avail_w, needed_h)
 
     def _emit_tool_event(self, event_type, tool_id):
+        if self._active_help_btn is not None:
+            self._clear_status_help()
         evt = wx.CommandEvent(event_type, tool_id)
         evt.SetEventObject(self)
         parent = self.GetParent()
         if parent is not None:
             wx.PostEvent(parent, evt)
 
-    def _set_status_help(self, event, text):
-        parent = self.GetParent()
-        if parent is not None and hasattr(parent, "statusBar") and parent.statusBar:
-            with contextlib.suppress(Exception):
-                if text:
-                    parent.statusBar.SetStatusText(text, 0)
-                else:
-                    parent.statusBar.SetStatusText("", 0)
+    def _on_destroy(self, event):
+        if event.GetEventObject() is self and self._active_help_btn is not None:
+            self._clear_status_help()
         event.Skip()
+
+    def _on_tool_enter(self, event, btn, text):
+        self._active_help_btn = btn
+        self._apply_status_help(text, True)
+        event.Skip()
+
+    def _on_tool_leave(self, event, btn):
+        if self._active_help_btn is btn:
+            self._clear_status_help()
+        event.Skip()
+
+    def _clear_status_help(self):
+        self._active_help_btn = None
+        self._apply_status_help("", False)
+
+    def _apply_status_help(self, text: str, show: bool):
+        with contextlib.suppress(Exception):
+            frame = wx.GetTopLevelParent(self)
+            if isinstance(frame, wx.Frame) and not frame.IsBeingDeleted():
+                if frame.GetStatusBar() is not None:
+                    frame.DoGiveHelp(text, show)
+                    return
+            parent = self.GetParent()
+            if (
+                parent is not None
+                and not parent.IsBeingDeleted()
+                and hasattr(parent, "statusBar")
+                and parent.statusBar
+            ):
+                if show:
+                    if not self._pushed_status_help:
+                        parent.statusBar.PushStatusText(text, 0)
+                        self._pushed_status_help = True
+                    else:
+                        parent.statusBar.SetStatusText(text, 0)
+                elif self._pushed_status_help:
+                    parent.statusBar.PopStatusText(0)
+                    self._pushed_status_help = False
 
 
 # ============================================================================
@@ -703,6 +756,8 @@ class ModernButton(wx.Control):
     - ``"default"``: subtle elevated surface with low-contrast hairline border.
     - ``"primary"``: Fluent accent fill when enabled (e.g. ``Flash Device``), receding to
       the neutral disabled surface when disabled.
+    - ``"danger"``: Fluent critical/red fill when enabled (e.g. ``WIPE All Data``),
+      receding to the neutral disabled surface when disabled.
     - ``"ghost"``: borderless at rest with a rounded hover/press pill (for icon buttons).
     """
 
@@ -795,6 +850,15 @@ class ModernButton(wx.Control):
         self.InvalidateBestSize()
         self.Refresh()
 
+    def GetLabelText(self) -> str:
+        return wx.Control.RemoveMnemonics(self._label)
+
+    def SetLabelText(self, text: str) -> None:
+        self.SetLabel(wx.Control.EscapeMnemonics(text or ""))
+
+    Label = property(GetLabel, SetLabel)
+    LabelText = property(GetLabelText, SetLabelText)
+
     def _display_label(self) -> str:
         if not self._label:
             return ""
@@ -838,11 +902,15 @@ class ModernButton(wx.Control):
         normal, _ = self._get_bitmaps()
         return normal if normal is not None else wx.NullBitmap
 
+    Bitmap = property(GetBitmap, SetBitmap)
+
     def SetFont(self, font: wx.Font) -> bool:
         res = super().SetFont(font)
         self.InvalidateBestSize()
         self.Refresh()
         return res
+
+    Font = property(wx.Control.GetFont, SetFont)
 
     def SetDefault(self) -> None:
         self._variant = "primary"
@@ -858,6 +926,8 @@ class ModernButton(wx.Control):
             self._pressed = False
         self.Refresh()
         return res
+
+    Enabled = property(wx.Control.IsEnabled, Enable)
 
     def Disable(self) -> bool:
         return self.Enable(False)
@@ -1011,7 +1081,22 @@ class ModernButton(wx.Control):
                     return wx.Colour(24, 117, 198), wx.Colour(0, 0, 0, 32), text_col
                 return wx.Colour(0, 103, 192), wx.Colour(0, 0, 0, 26), text_col
 
-        # Default (or disabled primary)
+        if self._variant == "danger" and enabled:
+            text_col = wx.Colour(255, 255, 255)
+            if dark:
+                if pressed:
+                    return wx.Colour(168, 35, 22), wx.Colour(255, 255, 255, 26), text_col
+                if hovered:
+                    return wx.Colour(216, 59, 43), wx.Colour(255, 255, 255, 50), text_col
+                return wx.Colour(196, 43, 28), wx.Colour(255, 255, 255, 36), text_col
+            else:
+                if pressed:
+                    return wx.Colour(153, 30, 19), wx.Colour(0, 0, 0, 32), text_col
+                if hovered:
+                    return wx.Colour(178, 36, 23), wx.Colour(0, 0, 0, 32), text_col
+                return wx.Colour(196, 43, 28), wx.Colour(0, 0, 0, 26), text_col
+
+        # Default (or disabled primary/danger)
         if not enabled:
             if dark:
                 return wx.Colour(34, 34, 36), wx.Colour(255, 255, 255, 14), wx.Colour(118, 118, 118)
@@ -1061,7 +1146,7 @@ class ModernButton(wx.Control):
                     gc.DrawRoundedRectangle(0.5, 0.5, max(1.0, w - 1.0), max(1.0, h - 1.0), radius)
                 if show_focus:
                     acc = theme.get_accent_colour()
-                    ring = wx.Colour(255, 255, 255, 210) if self._variant == "primary" else wx.Colour(acc.Red(), acc.Green(), acc.Blue(), 195)
+                    ring = wx.Colour(255, 255, 255, 210) if self._variant in ("primary", "danger") else wx.Colour(acc.Red(), acc.Green(), acc.Blue(), 195)
                     gc.SetBrush(wx.NullGraphicsBrush)
                     gc.SetPen(gc.CreatePen(wx.Pen(ring, 1)))
                     gc.DrawRoundedRectangle(1.5, 1.5, max(1.0, w - 3.0), max(1.0, h - 3.0), max(1.0, radius - 1.0))
@@ -1796,6 +1881,7 @@ def show_confirm_dialog(
     yes_label: Optional[str] = None,
     no_label: Optional[str] = None,
     icon_art: str = wx.ART_INFORMATION,
+    geometry_key: Optional[str] = None,
 ) -> int:
     """Show a modern themed confirmation dialog on Windows, or native ``wx.MessageDialog`` elsewhere.
 
@@ -1847,8 +1933,16 @@ def show_confirm_dialog(
 
     dlg.Bind(wx.EVT_CHAR_HOOK, lambda e: dlg.EndModal(wx.ID_NO) if e.GetKeyCode() == wx.WXK_ESCAPE else (dlg.EndModal(wx.ID_YES) if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) else e.Skip()))
     dlg.SetSizerAndFit(root)
-    dlg.CentreOnParent() if parent is not None else dlg.Centre()
-    dlg.Bind(wx.EVT_SHOW, lambda e: (wx.CallAfter(hide_focus_cues, dlg) if e.IsShown() else None, e.Skip()))
+    if geometry_key:
+        attach_window_geometry(
+            dlg,
+            geometry_key,
+            remember_size=False,
+            remember_pos=True,
+        )
+    else:
+        dlg.CentreOnParent() if parent is not None else dlg.Centre()
+        dlg.Bind(wx.EVT_SHOW, lambda e: (wx.CallAfter(hide_focus_cues, dlg) if e.IsShown() else None, e.Skip()))
     try:
         return dlg.ShowModal()
     finally:

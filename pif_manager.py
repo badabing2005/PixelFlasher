@@ -308,6 +308,23 @@ class PifManager(wx.Dialog):
         self.run_action_button.SetToolTip(_("Run Module Action"))
         self.run_action_button.Enable(False)
 
+        # Kill GMS / Play Store button
+        self.kill_gms_button = make_button(sp, wx.ID_ANY, _("Kill GMS / Play Store"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.kill_gms_button.SetToolTip(
+            _("Kills com.google.android.gms.unstable and com.android.vending processes.\n"
+              "Note: This is automatically performed when creating, updating, or pushing a print.")
+        )
+        self.kill_gms_button.Enable(False)
+
+        # Force stop com.google.android.gms checkbox (applies only to Kill GMS / Play Store button)
+        self.force_stop_gms_checkbox = wx.CheckBox(parent=sp, id=wx.ID_ANY, label=_("Force stop com.google.android.gms"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.force_stop_gms_checkbox.SetToolTip(
+            _("Applies only to the 'Kill GMS / Play Store' button.\n"
+              "Also runs 'am force-stop com.google.android.gms'.\n"
+              "WARNING: This is aggressive, can cause problems with Google Play Services and apps, and should be used with caution.")
+        )
+        self.force_stop_gms_checkbox.Enable(False)
+
         # Process build.prop button
         self.process_build_prop_button = make_button(sp, wx.ID_ANY, _("Process build.prop(s)"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.process_build_prop_button.SetToolTip(_("Process build.prop to extract a compatible print."))
@@ -402,6 +419,11 @@ class PifManager(wx.Dialog):
         v_buttons_sizer.Add(self.edit_ts_target_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.edit_security_patch_button, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.Add(self.run_action_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        v_buttons_sizer.Add(self.kill_gms_button, 0, wx.EXPAND | wx.TOP, pad_xs)
+        force_stop_hsizer = wx.BoxSizer(wx.HORIZONTAL)
+        force_stop_hsizer.AddSpacer(dip(sp, 14))
+        force_stop_hsizer.Add(self.force_stop_gms_checkbox, 1, wx.EXPAND)
+        v_buttons_sizer.Add(force_stop_hsizer, 0, wx.EXPAND | wx.TOP, pad_xs)
         v_buttons_sizer.AddSpacer(dip(sp, 12))
         v_buttons_sizer.AddStretchSpacer(1)
         v_buttons_sizer.Add(self.process_build_prop_button, 0, wx.EXPAND | wx.TOP, pad_xs)
@@ -517,6 +539,7 @@ class PifManager(wx.Dialog):
         self.edit_ts_target_button.Bind(wx.EVT_BUTTON, self.onEditTSTarget)
         self.edit_security_patch_button.Bind(wx.EVT_BUTTON, self.onEditTSSP)
         self.run_action_button.Bind(wx.EVT_BUTTON, self.onRunModuleAction)
+        self.kill_gms_button.Bind(wx.EVT_BUTTON, self.onKillGms)
         #
         self.process_build_prop_button.Bind(wx.EVT_BUTTON, self.onProcessBuildProps)
         self.process_bulk_prop_button.Bind(wx.EVT_BUTTON, self.onProcessBulkProps)
@@ -710,6 +733,9 @@ class PifManager(wx.Dialog):
         else:
             self.first_api = None
 
+        self.kill_gms_button.Enable(False)
+        self.force_stop_gms_checkbox.Enable(False)
+
         device = get_phone(True)
         if not device:
             self.console_stc.SetText(_("No Device is selected.\nPif Manager features are set to limited mode."))
@@ -717,6 +743,8 @@ class PifManager(wx.Dialog):
         if not device.rooted:
             self.console_stc.SetText(_("Device is not rooted or SU permissions to adb shell is not granted.\nPif Manager features are set to limited mode."))
             return
+        self.kill_gms_button.Enable(True)
+        self.force_stop_gms_checkbox.Enable(True)
         modules = device.get_active_root_modules(refresh=refresh)
 
         self.create_pif_button.Enable(False)
@@ -1551,6 +1579,49 @@ class PifManager(wx.Dialog):
         device.delete("/data/data/com.google.android.gms/databases/dg.db*", with_su = True, dir = False)
 
     # -----------------------------------------------
+    #                  kill_gms_and_vending
+    # -----------------------------------------------
+    def kill_gms_and_vending(self, device, force_stop_gms=False):
+        print("Killing Google GMS  ...")
+        res = device.perform_package_action(pkg='com.google.android.gms.unstable', action='killall')
+        if res is None or res.returncode != 0:
+            print("Error killing GMS.")
+        else:
+            print("Killing Google GMS succeeded.")
+
+        print("Killing Android Vending  ...")
+        res = device.perform_package_action(pkg='com.android.vending', action='killall')
+        if res is None or res.returncode != 0:
+            print("Error killing Android Vending.")
+        else:
+            print("Killing Android Vending succeeded.")
+
+        if force_stop_gms:
+            print("Force stopping com.google.android.gms ...")
+            res = device.perform_package_action(pkg='com.google.android.gms', action='kill')
+            if res is None or res.returncode != 0:
+                print("Error force stopping com.google.android.gms.")
+            else:
+                print("Force stopping com.google.android.gms succeeded.")
+
+    # -----------------------------------------------
+    #                  onKillGms
+    # -----------------------------------------------
+    def onKillGms(self, e):
+        try:
+            device = get_phone(True)
+            if not device or not device.rooted:
+                return
+            self._on_spin('start')
+            force_stop_gms = self.force_stop_gms_checkbox.IsChecked()
+            self.kill_gms_and_vending(device, force_stop_gms=force_stop_gms)
+        except Exception:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception during Kill GMS / Play Store process.")
+            traceback.print_exc()
+        finally:
+            self._on_spin('stop')
+
+    # -----------------------------------------------
     #                  UpdatePifJson
     # -----------------------------------------------
     def UpdatePifJson(self, e):
@@ -1618,19 +1689,7 @@ class PifManager(wx.Dialog):
             else:
                 self.device_pif = json.dumps(data, indent=4, sort_keys=self.sort_keys)
 
-            print("Killing Google GMS  ...")
-            res = device.perform_package_action(pkg='com.google.android.gms.unstable', action='killall')
-            if res.returncode != 0:
-                print("Error killing GMS.")
-            else:
-                print("Killing Google GMS succeeded.")
-
-            print("Killing Android Vending  ...")
-            res = device.perform_package_action(pkg='com.android.vending', action='killall')
-            if res.returncode != 0:
-                print("Error killing Android Vending.")
-            else:
-                print("Killing Android Vending succeeded.")
+            self.kill_gms_and_vending(device, force_stop_gms=False)
 
             if not just_push:
                 self.check_pif_json()
@@ -1733,9 +1792,9 @@ class PifManager(wx.Dialog):
                 radio_labels=radio_labels,
                 radio_initial_value=radio_initial_value,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_canary_miner_selection",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dialog_values = dlg.return_value
             dlg.Destroy()
@@ -1808,6 +1867,8 @@ class PifManager(wx.Dialog):
                 abilist = get_first_match(device.props.property, keys)
 
             freeman_pif = get_freeman_pif(abilist)
+            if not freeman_pif:
+                return
             if self.pif_format == 'prop':
                 self.setup_syntax_highlighting(self.console_stc, 'prop')
                 self.console_stc.SetValue(self.J2P(freeman_pif))
@@ -2025,6 +2086,7 @@ class PifManager(wx.Dialog):
                 tree_nodes,
                 size=(800, 600),
                 download_button=True,
+                geometry_key="factory_image_selector_telegram",
             )
 
             if selected_image and isinstance(selected_image, dict):
@@ -2152,6 +2214,7 @@ class PifManager(wx.Dialog):
                 _("Select a Canary or Beta factory image:"),
                 _("Catalog"),
                 tree_nodes,
+                geometry_key="factory_image_selector_catalog",
             )
         except Exception as e:
             print(f"Error selecting Canary catalog entry: {e}")
@@ -2927,7 +2990,8 @@ class PifManager(wx.Dialog):
                         ],
                         default_button=1,
                         vertical_radios=True,
-                        size=(600, 400)
+                        size=(600, 400),
+                        geometry_key="msg_pixel_factory_image_options",
                     )
                     result = dialog.ShowModal()
                     return_value = dialog.return_value
@@ -3475,13 +3539,13 @@ class PifManager(wx.Dialog):
     # -----------------------------------------------
     #                  P2J
     # -----------------------------------------------
-    def P2J(self, prop_str, sort_keys=None):
+    def P2J(self, prop_str, sort_keys=None) -> str:
         try:
             if prop_str == '':
                 return ''
             if is_valid_json(prop_str):
                 # debug(f"Contents is already in json format.")
-                return prop_str
+                return str(prop_str)
             if sort_keys is None:
                 sort_keys = self.sort_keys
 
@@ -3505,11 +3569,12 @@ class PifManager(wx.Dialog):
             return json.dumps(contentDict, indent=4, sort_keys=sort_keys)
         except Exception:
             traceback.print_exc()
+            return str(prop_str) if prop_str is not None else ''
 
     # -----------------------------------------------
     #                  J2P
     # -----------------------------------------------
-    def J2P(self, json_str, quiet=False):
+    def J2P(self, json_str, quiet=False) -> str:
         try:
             contentDict = json.loads(json_str)
         except Exception:
@@ -3518,12 +3583,12 @@ class PifManager(wx.Dialog):
             except Exception:
                 if not quiet:
                     print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Not a valid json.")
-                return json_str
+                return str(json_str) if json_str is not None else ''
 
         try:
             contentList = []
             if not isinstance(contentDict, dict):
-                return json_str
+                return str(json_str) if json_str is not None else ''
             for k, v in contentDict.items():
                 if v:
                     contentList.append(f"{k}={v}")
@@ -3533,6 +3598,7 @@ class PifManager(wx.Dialog):
         except Exception:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Exception in J2P function")
             traceback.print_exc()
+            return str(json_str) if json_str is not None else ''
 
     # -----------------------------------------------
     #                  onEditTFTargets
@@ -3613,8 +3679,7 @@ class PifManager(wx.Dialog):
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Edit local file: {local_file_path}.")
 
             # Show the file in the editor
-            dlg = FileEditor(self, local_file_path, "text", width=1500, height=600)
-            dlg.CenterOnParent()
+            dlg = FileEditor(self, local_file_path, "text", width=1500, height=600, geometry_key="file_editor_targetedfix")
             result = dlg.ShowModal()
             dlg.Destroy()
 
@@ -3675,8 +3740,7 @@ class PifManager(wx.Dialog):
 
             self._on_spin('stop')
             # Show the file in the editor
-            dlg = FileEditor(self, ts_target_file, "text", width=1500, height=600)
-            dlg.CenterOnParent()
+            dlg = FileEditor(self, ts_target_file, "text", width=1500, height=600, geometry_key="file_editor_tricky_store")
             result = dlg.ShowModal()
             dlg.Destroy()
             if result == wx.ID_OK:
@@ -3733,6 +3797,7 @@ class PifManager(wx.Dialog):
                     default_button=1,
                     vertical_radios=True,
                     size=(560, 320),
+                    geometry_key="msg_select_keybox_destination",
                 )
                 result = dlg.ShowModal()
                 return_value = dlg.return_value
@@ -4120,14 +4185,17 @@ class PifManager(wx.Dialog):
     def _on_spin(self, state):
         self._last_call_was_on_spin = True
         wx.YieldIfNeeded()
+        on_spin = getattr(self.Parent, '_on_spin', None)
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
             wx.Yield()
-            self.Parent._on_spin('start')
+            if callable(on_spin):
+                on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
             wx.Yield()
-            self.Parent._on_spin('stop')
+            if callable(on_spin):
+                on_spin('stop')
 
     # -----------------------------------------------
     #         _update_horizontal_scrollbar

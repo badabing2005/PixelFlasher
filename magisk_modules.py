@@ -780,9 +780,9 @@ class MagiskModules(wx.Dialog):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_magisk_superuser_access",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -863,9 +863,9 @@ class MagiskModules(wx.Dialog):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_install_pif_module",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -969,9 +969,9 @@ class MagiskModules(wx.Dialog):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_install_zygisk_module",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed {buttons_text[result -1]}")
@@ -1277,12 +1277,15 @@ class MagiskModules(wx.Dialog):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        on_spin = getattr(self.Parent, '_on_spin', None)
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            if callable(on_spin):
+                on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            if callable(on_spin):
+                on_spin('stop')
 
     # ----------------------------------------------------------------------------
     #                               refresh_modules
@@ -1309,8 +1312,9 @@ class MagiskModules(wx.Dialog):
     def OnResize(self, event):
         self.resizing = True
         dip_wh = save_window_size_dip(self)
-        if dip_wh is not None and self.Parent is not None and hasattr(self.Parent, 'config'):
-            self.Parent.config.magisk_width, self.Parent.config.magisk_height = dip_wh
+        parent_config = getattr(self.Parent, 'config', None)
+        if dip_wh is not None and parent_config is not None:
+            parent_config.magisk_width, parent_config.magisk_height = dip_wh
 
         self.Layout()
         event.Skip(True)

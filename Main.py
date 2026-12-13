@@ -82,6 +82,7 @@ from ui_scaling import (
     get_list_header_font,
     VerticalScrolledPanel,
     ResponsiveToolBar,
+    ModernButton,
     ModernSurfaceFrame,
     use_modern_buttons,
     make_button,
@@ -112,7 +113,7 @@ import self_update
 from pf_modules import (adb_kill_server, auto_resize_boot_list,
     check_platform_tools, flash_phone, live_flash_boot_phone,
     patch_boot_img, populate_boot_list, process_file, kb_stats_ui,
-    select_firmware, set_flash_button_state, setup_for_downgrade,
+    select_firmware, set_flash_button_state,
     get_all_dialog_values, ensure_firmware_bootloader_metadata)
 from package_manager import PackageManager
 from partition_manager import PartitionManager
@@ -144,6 +145,7 @@ LINKS_MENU_DATA = [
     (_("roirraW's Guide"), "guide_24", "https://xdaforums.com/t/december-5-2022-tq1a-221205-011-global-012-o2-uk-unlock-bootloader-root-pixel-7-pro-cheetah-safetynet.4502805/"),
     None,  # Separator
     # FAQ and info
+    (_("osm0sis's Play Integrity Fork (PIFork)"), "forum_24", "https://xdaforums.com/t/module-play-integrity-fork-pifork.4761120/"),
     (_("osm0sis's PIF FAQ"), "forum_24", "https://xdaforums.com/t/pif-faq.4653307/"),
     (_("V0latyle's PI API Info"), "forum_24", "https://xdaforums.com/t/info-play-integrity-api-replacement-for-safetynet.4479337"),
     (_("chiteroman's PlayIntegrityFix"), "forum_24", "https://xdaforums.com/t/module-play-integrity-fix-safetynet-fix.4607985"),
@@ -782,7 +784,6 @@ class PixelFlasher(wx.Frame):
         self.device_monitor: DeviceMonitor | None = None
         self._last_disconnected_selected_id: str | None = None
         self.wipe = False
-        self.downgrade = False
         self.tools = []
         set_config(self.config)
         init_db()
@@ -1076,9 +1077,6 @@ class PixelFlasher(wx.Frame):
             self.temporary_root_checkBox.SetValue(self.config.temporary_root)
             self.no_reboot_checkBox.SetValue(self.config.no_reboot)
             self.wipe_checkBox.SetValue(self.wipe)
-            self.no_wipe_downgrade_checkbox.SetValue(self.downgrade)
-            # self.no_wipe_downgrade_checkbox.Enable(False)
-            # self.no_wipe_downgrade_checkbox.Hide()
 
             # get the image choice and update UI
             set_image_mode(self.image_choice.Items[self.image_choice.GetSelection()])
@@ -1237,6 +1235,7 @@ class PixelFlasher(wx.Frame):
             _("Language changed to %s. A restart is required for translations to apply.") % self.get_language_name(lang_code),
             yes_label=_("Restart Now"),
             no_label=_("Later"),
+            geometry_key="confirm_restart_language",
         )
 
         if choice == wx.ID_YES:
@@ -1289,6 +1288,7 @@ class PixelFlasher(wx.Frame):
             _("Theme changed to %s. A restart is required for the theme to apply.") % label,
             yes_label=_("Restart Now"),
             no_label=_("Later"),
+            geometry_key="confirm_restart_theme",
         )
 
         if choice == wx.ID_YES:
@@ -1516,6 +1516,12 @@ class PixelFlasher(wx.Frame):
                 self.Bind(wx.EVT_TOOL, self.OnToolClick, id=40)
                 self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=40)
 
+            # Check keybox.xml
+            if self.config.toolbar['visible']['check_keybox']:
+                tb.AddTool(toolId=45, label=_("Check KB"), bitmap=_tb_icon(images.cert_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("Check keybox.xml"), longHelp=_("Check keybox.xml"), clientData=None)
+                self.Bind(wx.EVT_TOOL, self.OnToolClick, id=45)
+                self.Bind(wx.EVT_TOOL_RCLICKED, self.OnToolRClick, id=45)
+
             # PI Analysis Report
             if self.config.toolbar['visible']['pi_analysis_report']:
                 tb.AddTool(toolId=50, label=_("PI Analysis Report"), bitmap=_tb_icon(images.analyze_64), bmpDisabled=null_bmp, kind=wx.ITEM_NORMAL, shortHelp=_("PI Analysis Report"), longHelp=_("PI Analysis Report"), clientData=None)
@@ -1524,7 +1530,7 @@ class PixelFlasher(wx.Frame):
 
             # separator
             with contextlib.suppress(Exception):
-                if self.config.toolbar['visible']['adb_shell'] or self.config.toolbar['visible']['scrcpy'] or self.config.toolbar['visible']['device_info'] or self.config.toolbar['visible']['check_verity'] or self.config.toolbar['visible']['pi_analysis_report'] or (self.config.toolbar['visible']['partition_manager'] and self.config.advanced_options):
+                if self.config.toolbar['visible']['adb_shell'] or self.config.toolbar['visible']['scrcpy'] or self.config.toolbar['visible']['device_info'] or self.config.toolbar['visible'].get('check_verity') or self.config.toolbar['visible']['check_keybox'] or self.config.toolbar['visible']['pi_analysis_report'] or (self.config.toolbar['visible']['partition_manager'] and self.config.advanced_options):
                     tb.AddSeparator()
 
             # Switch Slot
@@ -1733,6 +1739,8 @@ class PixelFlasher(wx.Frame):
         #     self._on_verity_check(event)
         elif id == 40:
             self._on_partition_manager(event)
+        elif id == 45:
+            self._on_check_keybox(event)
         elif id == 50:
             self._on_pi_analysis_report(event)
         elif id == 100:
@@ -2135,10 +2143,6 @@ class PixelFlasher(wx.Frame):
         self.get_image_info = tools_menu.Append(wx.ID_ANY, f"{_('AVB - Get Image Info')}...", _("Get Android Verified Boot Image Info"))
         self.get_image_info.SetBitmap(images.about_24.GetBitmap())
         self.Bind(wx.EVT_MENU, self._on_get_image_info, self.get_image_info)
-        # Prepare downgraded patch
-        self.prep_downgrade_patch_menu = tools_menu.Append(wx.ID_ANY, f"{_('AVB - Prepare Downgrade Patch')}...", _("Create Downgrade Patch"))
-        self.prep_downgrade_patch_menu.SetBitmap(images.downgrade_24.GetBitmap())
-        self.Bind(wx.EVT_MENU, self._on_prep_downgrade_patch, self.prep_downgrade_patch_menu)
 
         # My Tools Menu Items
         # ----------------
@@ -2192,6 +2196,7 @@ class PixelFlasher(wx.Frame):
         tb_buttons_menu.Append(20, _("Device Info"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.about_24))
         # tb_buttons_menu.Append(30, _("Verity Verification Status"), "", wx.ITEM_CHECK).SetBitmap(images.shield_24.GetBitmap())
         tb_buttons_menu.Append(40, _("Partitions Manager"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.partition_24))
+        tb_buttons_menu.Append(45, _("Check KB"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.cert_24))
         tb_buttons_menu.Append(50, _("PI Analysis Report"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.analyze_24))
         tb_buttons_menu.Append(100, _("Switch Slot"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.switch_slot_24))
         tb_buttons_menu.Append(110, _("Reboot to System"), "", wx.ITEM_CHECK).SetBitmap(themed_bitmap(images.reboot_System_24))
@@ -2221,6 +2226,7 @@ class PixelFlasher(wx.Frame):
         tb_buttons_menu.Check(20, self.config.toolbar['visible']['device_info'])
         # tb_buttons_menu.Check(30, self.config.toolbar['visible']['check_verity'])
         tb_buttons_menu.Check(40, self.config.toolbar['visible']['partition_manager'])
+        tb_buttons_menu.Check(45, self.config.toolbar['visible']['check_keybox'])
         tb_buttons_menu.Check(50, self.config.toolbar['visible']['pi_analysis_report'])
         tb_buttons_menu.Check(100, self.config.toolbar['visible']['switch_slot'])
         tb_buttons_menu.Check(110, self.config.toolbar['visible']['reboot_system'])
@@ -2394,6 +2400,8 @@ class PixelFlasher(wx.Frame):
         #     self.config.toolbar['visible']['check_verity'] = button_visible
         if button_id == 40:
             self.config.toolbar['visible']['partition_manager'] = button_visible
+        if button_id == 45:
+            self.config.toolbar['visible']['check_keybox'] = button_visible
         if button_id == 50:
             self.config.toolbar['visible']['pi_analysis_report'] = button_visible
         if button_id == 100:
@@ -2603,7 +2611,6 @@ class PixelFlasher(wx.Frame):
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Settings")
         print("==============================================================================")
         advanced_setting_dialog = AdvancedSettings(parent=self)
-        advanced_setting_dialog.CentreOnParent(wx.BOTH)
         print("Entering Advanced Configuration ...")
         res = advanced_setting_dialog.ShowModal()
         advanced_setting_dialog.Destroy()
@@ -2612,7 +2619,9 @@ class PixelFlasher(wx.Frame):
             # show / hide advanced settings
             self._advanced_options_hide(not self.config.advanced_options)
             populate_boot_list(self)
-            set_flash_button_state(self)
+            if self.config.flash_mode != 'customFlash':
+                set_flash_button_state(self)
+            self._update_custom_flash_options()
             self.toolbar_flags = self.get_toolbar_config()
             # Rebuild the toolbar with the updated flags
             self._build_toolbar(self.toolbar_flags, True)
@@ -2644,7 +2653,6 @@ class PixelFlasher(wx.Frame):
             if dlg is None or dlg.device is None:
                 self.clear_device_selection()
                 return
-            dlg.CentreOnParent(wx.BOTH)
             self._on_spin('stop')
             try:
                 result = dlg.ShowModal()
@@ -2724,9 +2732,9 @@ class PixelFlasher(wx.Frame):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_apk_install_options",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
             dlg.Destroy()
             if result > 0 and result <= len(buttons_text):
@@ -3204,9 +3212,9 @@ class PixelFlasher(wx.Frame):
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_pi_analysis_report",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
         dlg.Destroy()
 
@@ -3605,7 +3613,6 @@ class PixelFlasher(wx.Frame):
                 self.fastboot_verbose_checkBox.Hide()
                 self.temporary_root_checkBox.Hide()
                 self.wipe_checkBox.Hide()
-                self.no_wipe_downgrade_checkbox.Hide()
                 # ROM options
                 self.custom_rom_checkbox.Hide()
                 self.custom_rom.Hide()
@@ -3634,7 +3641,6 @@ class PixelFlasher(wx.Frame):
                 self.reboot_sideload_menu.Enable(False)
                 self.bootloader_lock_menu.Enable(False)
                 self.bootloader_unlock_menu.Enable(False)
-                self.prep_downgrade_patch_menu.Enable(False)
                 #
                 a = self.mode_radio_button.Name
                 # if we're turning off advanced options, and the current mode is customFlash, change it to dryRun
@@ -3646,6 +3652,8 @@ class PixelFlasher(wx.Frame):
                         #self.mode_radio_button.PreviousInGroup.SetValue(True)
                         self.enable_disable_radio_button('dryRun', True, selected=True, just_select=True)
                         self.config.flash_mode = 'dryRun'
+                    set_flash_button_state(self)
+                    self._update_custom_flash_options()
             else:
                 # flash options
                 self.flash_both_slots_checkBox.Show()
@@ -3655,7 +3663,6 @@ class PixelFlasher(wx.Frame):
                 self.fastboot_verbose_checkBox.Show()
                 self.temporary_root_checkBox.Show()
                 self.wipe_checkBox.Show()
-                self.no_wipe_downgrade_checkbox.Show()
                 # ROM options
                 self.custom_rom_checkbox.Show()
                 self.custom_rom.Show()
@@ -3683,7 +3690,6 @@ class PixelFlasher(wx.Frame):
                 self.reboot_sideload_menu.Enable(True)
                 self.bootloader_lock_menu.Enable(True)
                 self.bootloader_unlock_menu.Enable(True)
-                self.prep_downgrade_patch_menu.Enable(True)
 
             if self.config.show_custom_rom_options:
                 self.custom_rom_checkbox.Show()
@@ -4147,20 +4153,52 @@ class PixelFlasher(wx.Frame):
                 result = dlg.ShowModal()
 
     # -----------------------------------------------
+    #             _update_flash_button_appearance
+    # -----------------------------------------------
+    def _update_flash_button_appearance(self):
+        mode = self.config.flash_mode
+        is_danger = False
+        if mode == 'customFlash':
+            if getattr(self, 'wipe', False):
+                label = _("Custom Flash Device (WIPE)")
+                is_danger = True
+            else:
+                label = _("Custom Flash Device")
+        elif mode == 'OTA':
+            label = _("Sideload OTA")
+        elif mode == 'keepData':
+            label = _("Flash Device (Keep Data)")
+        elif mode == 'wipeData':
+            label = _("Flash Device (WIPE All Data)")
+            is_danger = True
+        elif mode == 'dryRun':
+            label = _("Flash Device (Dry Run)")
+        else:
+            label = _("Flash Device")
+
+        self.flash_button.SetLabel(label)
+        variant = "danger" if is_danger else "primary"
+        if isinstance(self.flash_button, ModernButton):
+            self.flash_button.SetVariant(variant)
+        else:
+            if is_danger:
+                self.flash_button.SetBackgroundColour(wx.Colour(196, 43, 28))
+                self.flash_button.SetForegroundColour(wx.WHITE)
+            else:
+                self.flash_button.SetBackgroundColour(wx.NullColour)
+                self.flash_button.SetForegroundColour(wx.NullColour)
+            self.flash_button.Refresh()
+
+    # -----------------------------------------------
     #                  _update_custom_flash_options
     # -----------------------------------------------
     def _update_custom_flash_options(self):
         image_mode = get_image_mode()
         image_path = get_image_path()
-        if self.config.flash_mode == 'customFlash':
-            self.flash_button.Label = _("Custom Flash Device")
-        else:
+        self._update_flash_button_appearance()
+        if self.config.flash_mode != 'customFlash':
             self.flash_radio_button.Enable(False)
             self.live_boot_radio_button.Enable(False)
-            if self.config.flash_mode == 'OTA':
-                self.flash_button.Label = _("Sideload OTA")
-            else:
-                self.flash_button.Label = _("Flash Device")
             return
         self.live_boot_radio_button.Enable(False)
         self.flash_radio_button.Enable(False)
@@ -4553,12 +4591,6 @@ class PixelFlasher(wx.Frame):
                     return False
                 return True
 
-            elif condition == 'boot_is_not_downgrade_patched':
-                boot = get_boot()
-                if boot and boot.boot_path and 'downgrade_boot' not in boot.boot_path:
-                    return True
-                return False
-
             elif condition == 'boot_is_init_boot':
                 boot = get_boot()
                 if boot and boot.is_init_boot == 1:
@@ -4663,7 +4695,6 @@ class PixelFlasher(wx.Frame):
                 self.get_bootloader_versions_menu:      ['device_attached', 'device_mode_true_adb', 'device_is_rooted'],
                 self.pi_analysis_report_menu:           ['device_attached', 'device_is_rooted', 'device_mode_true_adb'],
                 self.open_url_menu:                     ['device_attached', 'device_mode_true_adb'],
-                self.prep_downgrade_patch_menu:         ['boot_is_selected', 'boot_is_not_patched', 'boot_is_not_downgrade_patched'],
                 self.install_apk:                       ['device_attached', 'device_mode_true_adb'],
                 self.package_manager:                   ['device_attached', 'device_mode_true_adb'],
                 self.no_reboot_checkBox:                ['device_attached'],
@@ -4704,7 +4735,6 @@ class PixelFlasher(wx.Frame):
                 self.flash_to_inactive_slot_checkBox:   ['device_attached', 'mode_is_not_ota', 'dual_slot'],
                 self.fastboot_force_checkBox:           ['device_attached', 'mode_is_not_ota', 'dual_slot'],
                 self.wipe_checkBox:                     ['device_attached', 'custom_flash'],
-                self.no_wipe_downgrade_checkbox:        ['device_attached', 'not_custom_flash', 'boot_is_selected', 'firmware_selected', 'firmware_is_not_ota'],
                 self.temporary_root_checkBox:           ['not_custom_flash', 'boot_is_patched', 'boot_is_selected', 'partition_is_boot'],
                 self.patch_button:                      ['device_attached', 'device_mode_true_adb'],
                 self.patch_magisk_button:               ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched'],
@@ -4721,7 +4751,6 @@ class PixelFlasher(wx.Frame):
                 self.patch_wild_ksu_lkm_button:         ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_gki'],
                 self.patch_bakasu_button:               ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_gki'],
                 self.patch_bakasu_lkm_button:           ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_gki'],
-                self.patch_downgrade_button:            ['boot_is_selected', 'boot_is_not_patched', 'boot_is_not_downgrade_patched'],
                 # Special handling of non-singular widgets
                 'mode_radio_button.OTA':                ['firmware_selected', 'firmware_is_ota'],
                 'mode_radio_button.keepData':           ['firmware_selected', 'firmware_is_not_ota'],
@@ -4735,6 +4764,7 @@ class PixelFlasher(wx.Frame):
                 20:                                     ['device_attached'],                                                # Device Info
                 # 30:                                     ['device_attached', 'device_mode_true_adb', 'device_is_rooted'],  # Check Verity Verification
                 40:                                     ['device_attached'],                                                # Partition Manager
+                45:                                     ['no_rule'],                                                        # Check KB
                 50:                                     ['device_attached', 'device_is_rooted'],                            # PI Analysis Report
                 100:                                    ['device_attached', 'dual_slot'],                                   # Switch Slot
                 110:                                    ['device_attached'],                                                # Reboot System
@@ -5063,9 +5093,7 @@ class PixelFlasher(wx.Frame):
     def _on_mode_changed(self, event):
         self.mode_radio_button = event.GetEventObject()
         self.wipe = False
-        self.downgrade = False
         self.wipe_checkBox.SetValue(False)
-        self.no_wipe_downgrade_checkbox.SetValue(False)
         if self.mode_radio_button.GetValue():
             self.config.flash_mode = self.mode_radio_button.mode
             print(f"Flash mode changed to: {self.config.flash_mode}")
@@ -5162,10 +5190,10 @@ class PixelFlasher(wx.Frame):
                         radio_labels=None,
                         radio_initial_value=None,
                         disable_radios=None,
-                        vertical_radios=False
+                        vertical_radios=False,
+                        geometry_key="msg_vbmeta_issue",
                     )
                     puml(f"note right\nDialog\n====\nWarning!\n{alert}\nend note\n")
-                    dlg.CentreOnParent(wx.BOTH)
                     result = dlg.ShowModal()
                     dlg.Destroy()
                 except Exception as e:
@@ -5267,99 +5295,7 @@ class PixelFlasher(wx.Frame):
         puml(":Flash Option change;\n", True)
         puml(f"note right:Wipe {status}\n")
         self.wipe = status
-
-    # -----------------------------------------------
-    #                  _on_no_wipe_downgrade
-    # -----------------------------------------------
-    def _on_no_wipe_downgrade(self, event):
-        print("\n==============================================================================")
-        print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User selected option no wipe downgrade")
-        print("==============================================================================")
-        self._on_no_wipe_downgrade_checkbox = event.GetEventObject()
-        status = self._on_no_wipe_downgrade_checkbox.GetValue()
-        if status:
-            # check to see if there id a downgrade patch
-            boot = get_boot()
-            if not boot:
-                wx.MessageBox(_("❌ ERROR: You must first select a boot image"), _("Error"), wx.OK | wx.ICON_ERROR)
-                print("\nPlease select a boot image!")
-                self.no_wipe_downgrade_checkbox.SetValue(False)
-                return -1
-
-            boot_path = boot.boot_path
-            if not boot_path:
-                return -1
-            directory_path = os.path.dirname(boot_path)
-            downgrade_file_name = "downgrade_boot.img"
-            downgrade_file_path = os.path.join(directory_path, downgrade_file_name)
-            if not os.path.exists(downgrade_file_path):
-                wx.MessageBox(_("❌ ERROR: Downgrade patch file not found\nYou must first create a downgrade patch to enable this option."), _("Error"), wx.OK | wx.ICON_ERROR)
-                print(f"\nDowngrade patch file {downgrade_file_path} not found!")
-                self.no_wipe_downgrade_checkbox.SetValue(False)
-                return
-
-            if self.config.flash_mode == 'wipeData':
-                wx.MessageBox(_("❌ ERROR: Wipe All Data is selected\nYou must first select another mode to enable this option."), _("Error"), wx.OK | wx.ICON_ERROR)
-                print("\nWipe Data is enabled!")
-                self.no_wipe_downgrade_checkbox.SetValue(False)
-                return
-
-            title = _("No Wipe Downgrade")
-            message = _("                 WARNING!!! WARNING!!! WARNING!!!\n\n")
-            message += _("THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n")
-            message += _("Do NOT enable this option if you are not downgrading!!!\n")
-            message += _("Proceed only if you know what you're doing.\n\n")
-            message += _("Do you want to continue to select the No Wipe Downgrade option?\n")
-            message += _("       Press OK to continue or CANCEL to abort.\n")
-            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {title}")
-            print(f"\n*** Dialog ***\n{message}\n______________\n")
-            set_message_box_title(title)
-            set_message_box_message(message)
-            try:
-                dlg = MessageBoxEx(
-                    parent=self,
-                    title=title,
-                    message=message,
-                    button_texts=[_('OK'), _('CANCEL')],
-                    default_button=2,
-                    disable_buttons=None,
-                    is_md=False,
-                    size=(800, 600),
-                    checkbox_labels=None,
-                    checkbox_initial_values=None,
-                    disable_checkboxes=None,
-                    vertical_checkboxes=False,
-                    checkbox_labels2=None,
-                    checkbox_initial_values2=None,
-                    disable_checkboxes2=None,
-                    radio_labels=None,
-                    radio_initial_value=None,
-                    disable_radios=None,
-                    vertical_radios=False
-                )
-            except Exception:
-                traceback.print_exc()
-                self.no_wipe_downgrade_checkbox.SetValue(False)
-                return
-            dlg.CentreOnParent(wx.BOTH)
-            result = dlg.ShowModal()
-
-            if result == 1:
-                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Ok.")
-                self.wipe_checkBox.SetValue(False)
-                # self.no_wipe_downgrade_checkbox.SetValue(True)
-            else:
-                self.no_wipe_downgrade_checkbox.SetValue(False)
-                print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Cancel.")
-                print("Aborting ...\n")
-                dlg.Destroy()
-                return
-            dlg.Destroy()
-
-        print(f"Flash Option: No Wipe Downgrade {status}")
-        puml(":Flash Option change;\n", True)
-        puml(f"note right:No Wipe Downgrade{status}\n")
-        self.downgrade = status
+        self._update_flash_button_appearance()
 
     # -----------------------------------------------
     #                  _on_verbose
@@ -5649,12 +5585,12 @@ class PixelFlasher(wx.Frame):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_lock_bootloader_warning",
             )
         except Exception:
             traceback.print_exc()
             return
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
 
         if result == 1:
@@ -5699,9 +5635,9 @@ class PixelFlasher(wx.Frame):
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_lock_bootloader_confirm",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
 
         if result == 1:
@@ -5779,9 +5715,9 @@ class PixelFlasher(wx.Frame):
             radio_labels=None,
             radio_initial_value=None,
             disable_radios=None,
-            vertical_radios=False
+            vertical_radios=False,
+            geometry_key="msg_unlock_bootloader",
         )
-        dlg.CentreOnParent(wx.BOTH)
         result = dlg.ShowModal()
 
         if result == 1:
@@ -5858,9 +5794,9 @@ class PixelFlasher(wx.Frame):
                 radio_labels=None,
                 radio_initial_value=None,
                 disable_radios=None,
-                vertical_radios=False
+                vertical_radios=False,
+                geometry_key="msg_disable_magisk_modules",
             )
-            dlg.CentreOnParent(wx.BOTH)
             result = dlg.ShowModal()
 
             if result == 1:
@@ -5944,7 +5880,6 @@ class PixelFlasher(wx.Frame):
             if dlg is None or dlg.device is None:
                 self.clear_device_selection()
                 return
-            dlg.CentreOnParent(wx.BOTH)
             self._on_spin('stop')
             try:
                 result = dlg.ShowModal()
@@ -6002,7 +5937,6 @@ class PixelFlasher(wx.Frame):
                 return
             if dlg is None:
                 return
-            dlg.CentreOnParent(wx.BOTH)
             self._on_spin('stop')
             try:
                 result = dlg.ShowModal()
@@ -6036,7 +5970,6 @@ class PixelFlasher(wx.Frame):
             if dlg is None or dlg.device is None:
                 self.clear_device_selection()
                 return
-            dlg.CentreOnParent(wx.BOTH)
             self._on_spin('stop')
             try:
                 result = dlg.ShowModal()
@@ -6140,9 +6073,9 @@ class PixelFlasher(wx.Frame):
                     radio_labels=None,
                     radio_initial_value=None,
                     disable_radios=None,
-                    vertical_radios=False
+                    vertical_radios=False,
+                    geometry_key="msg_clear_data_adb",
                 )
-                dlg.CentreOnParent(wx.BOTH)
                 result = dlg.ShowModal()
                 if result == 1:
                     print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Ok.")
@@ -6207,7 +6140,6 @@ class PixelFlasher(wx.Frame):
             if dlg is None or dlg.device is None:
                 self.clear_device_selection()
                 return
-            dlg.CentreOnParent(wx.BOTH)
             self._on_spin('stop')
             try:
                 result = dlg.ShowModal()
@@ -6358,7 +6290,6 @@ class PixelFlasher(wx.Frame):
             traceback.print_exc()
             self._on_spin('stop')
             return
-        dlg.CentreOnParent(wx.BOTH)
         self._on_spin('stop')
         result = dlg.ShowModal()
         if result != wx.ID_OK:
@@ -6684,22 +6615,6 @@ class PixelFlasher(wx.Frame):
         self._on_spin('stop')
 
     # -----------------------------------------------
-    #                  _on_prep_downgrade_patch
-    # -----------------------------------------------
-    def _on_prep_downgrade_patch(self, event):
-        try:
-            print("\n==============================================================================")
-            print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Prepare Downgrade Patch")
-            print("==============================================================================")
-            puml(":Prepare Downgrade Patch;\n", True)
-            setup_for_downgrade(self)
-            self.update_widget_states()
-        except Exception as e:
-            print(f"Error: {e}")
-            traceback.print_exc()
-        self._on_spin('stop')
-
-    # -----------------------------------------------
     #                  _on_show_all_boot
     # -----------------------------------------------
     def _on_show_all_boot(self, event):
@@ -6909,6 +6824,7 @@ class PixelFlasher(wx.Frame):
             else:
                 self.config.boot_id = None
                 self.config.selected_boot_md5 = None
+                set_selected_boot_partition(None)
                 if self.list.ItemCount == 0 :
                     if self.config.firmware_path:
                         print("\nPlease Process the firmware!")
@@ -7108,7 +7024,8 @@ class PixelFlasher(wx.Frame):
                 self.image_file_picker.SetPath(pasted_filename)
                 set_image_path(pasted_filename)
                 self._update_custom_flash_options()
-                set_flash_button_state(self)
+                if self.config.flash_mode != 'customFlash':
+                    set_flash_button_state(self)
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: file: {pasted_filename} Not Found in {package_dir_full}")
         except Exception as e:
@@ -7381,7 +7298,10 @@ class PixelFlasher(wx.Frame):
                 print("You might need to manually reboot your device.\n")
                 self.refresh_device()
             self._on_spin('stop')
-            self.flash_button.Enable(True)
+            if self.config.flash_mode == 'customFlash':
+                self._update_custom_flash_options()
+            else:
+                set_flash_button_state(self)
             self.update_widget_states()
             self.spinner_label.Label = _("Please be patient ...")
         except Exception as e:
@@ -7742,7 +7662,6 @@ class PixelFlasher(wx.Frame):
         self.patch_apatch_button = self.patch_button.AddFunction(_("Patch with APatch"), lambda: self._on_apatch_patch_boot(None), make_bitmap_bundle(images.apatch_48, 16), False)
         self.patch_apatch_manual_button = self.patch_button.AddFunction(_("Patch with APatch Alternate"), lambda: self._on_apatch_manual_patch_boot(None), make_bitmap_bundle(images.apatch_48, 16), False)
         # self.patch_custom_boot_button = self.patch_button.AddFunction(_("Patch custom boot/init_boot with Magisk"), lambda: self._on_patch_custom_boot(None), images.custom_patch_24.GetBitmap())
-        self.patch_downgrade_button = self.patch_button.AddFunction(_("Create Downgrade Patch"), lambda: self._on_prep_downgrade_patch(None), make_bitmap_bundle(images.downgrade_24, 16), False)
         #
         self.delete_boot_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.delete_24, 20), label=_("Delete"), pos=wx.DefaultPosition, style=0)
         self.delete_boot_button.SetToolTip(_("Delete the selected item"))
@@ -7856,8 +7775,6 @@ class PixelFlasher(wx.Frame):
         self.no_reboot_checkBox.SetToolTip(_("Do not reboot after flashing\nThis is useful if you want to perform other actions before reboot."))
         self.wipe_checkBox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("Wipe"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.wipe_checkBox.SetToolTip(_("This will invoke data wipe operation at the end of custom flashing.\nOne use case would be when disabling verification for the first time."))
-        self.no_wipe_downgrade_checkbox = wx.CheckBox(parent=panel, id=wx.ID_ANY, label=_("No Wipe Downgrade"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
-        self.no_wipe_downgrade_checkbox.SetToolTip(_("WARNING!!! This is a highly experimental feature.\nThis will attempt to downgrade the device without needing a data wipe.\n"))
         self.advanced_options_sizer = wx.WrapSizer(orient=wx.HORIZONTAL)
         opt_border = dip(panel, 3)
         self.advanced_options_sizer.Add(window=self.flash_to_inactive_slot_checkBox, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
@@ -7869,7 +7786,6 @@ class PixelFlasher(wx.Frame):
         self.advanced_options_sizer.Add(window=self.temporary_root_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
         self.advanced_options_sizer.Add(window=self.no_reboot_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
         self.advanced_options_sizer.Add(window=self.wipe_checkBox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
-        self.advanced_options_sizer.Add(window=self.no_wipe_downgrade_checkbox, proportion=0, flag=wx.RIGHT|wx.TOP|wx.BOTTOM|wx.ALIGN_CENTER_VERTICAL, border=opt_border)
 
         # 11th row widgets, Flash button
         self.flash_button = make_button(parent=panel, id=-1, label=_("Flash Device"), pos=wx.DefaultPosition, size=dip_size(panel, -1, 40), variant="primary", center_content=True)
@@ -7878,6 +7794,7 @@ class PixelFlasher(wx.Frame):
         self.flash_button.SetToolTip(_("Flashes the selected device with chosen flash options."))
         self.flash_button.SetBitmap(make_bitmap_bundle(images.flash_32, 24))
         self.flash_button.SetBitmapMargins(dip_size(panel, 4, 0))
+        self.flash_button.Disable()
 
         # 12th row widgets, console
         console_label = wx.StaticText(parent=panel, id=wx.ID_ANY, label=_("Console"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -7972,7 +7889,6 @@ class PixelFlasher(wx.Frame):
         self.flash_to_inactive_slot_checkBox.Bind(wx.EVT_CHECKBOX, self._on_flash_to_inactive_slot)
         self.no_reboot_checkBox.Bind(wx.EVT_CHECKBOX, self._on_no_reboot)
         self.wipe_checkBox.Bind(wx.EVT_CHECKBOX, self._on_wipe)
-        self.no_wipe_downgrade_checkbox.Bind(wx.EVT_CHECKBOX, self._on_no_wipe_downgrade)
         self.disable_verity_checkBox.Bind(wx.EVT_CHECKBOX, self._on_disable_verity)
         self.fastboot_force_checkBox.Bind(wx.EVT_CHECKBOX, self._on_fastboot_force)
         self.fastboot_verbose_checkBox.Bind(wx.EVT_CHECKBOX, self._on_fastboot_verbose)
@@ -8030,7 +7946,6 @@ class PixelFlasher(wx.Frame):
             images.apatch_48,
             images.kernelsu_next_48,
             images.kernelsu_48,
-            images.downgrade_24,
             images.sukisu_48,
             images.wild_ksu_48,
             images.bakasu_48,
@@ -8041,7 +7956,6 @@ class PixelFlasher(wx.Frame):
             self.idx_apatch,
             self.idx_kernelsu_next,
             self.idx_kernelsu,
-            self.idx_downgrade,
             self.idx_sukisu,
             self.idx_wild_ksu,
             self.idx_bakasu,

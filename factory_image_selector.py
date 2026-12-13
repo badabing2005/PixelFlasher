@@ -41,7 +41,7 @@ from i18n import _
 from ui_scaling import dip, attach_window_geometry, make_button
 
 
-def show_factory_image_dialog(parent, title, instruction, root_label, nodes, size=(850, 620), download_button=False):
+def show_factory_image_dialog(parent, title, instruction, root_label, nodes, size=(850, 620), download_button=False, geometry_key="factory_image_selector"):
     dialog = wx.Dialog(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
     instruction_label = wx.StaticText(dialog, label=instruction)
     tree_ctrl = wx.TreeCtrl(dialog, style=wx.TR_DEFAULT_STYLE | wx.TR_SINGLE)
@@ -142,7 +142,7 @@ def show_factory_image_dialog(parent, title, instruction, root_label, nodes, siz
     dialog.SetSizer(dialog_sizer)
     attach_window_geometry(
         dialog,
-        "factory_image_selector",
+        geometry_key,
         default_dip=size,
         min_dip=(480, 360),
         max_ratio=0.90,

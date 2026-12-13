@@ -33,6 +33,7 @@
 # information on this, and how to apply and follow the GNU AGPL, see
 # <https://www.gnu.org/licenses/>.
 
+import re
 import webbrowser
 
 import darkdetect
@@ -70,6 +71,7 @@ class MessageBoxEx(wx.Dialog):
             vertical_radios=False,
             radio_default_none=False,
             enable_buttons_on_radio=None,
+            geometry_key=None,
             **kwargs
         ):
         style = kwargs.get('style', wx.DEFAULT_DIALOG_STYLE) | wx.RESIZE_BORDER
@@ -276,14 +278,20 @@ class MessageBoxEx(wx.Dialog):
                 if btn_idx - 1 < len(self.buttons):
                     self.buttons[btn_idx - 1].Disable()
 
-        # Restore saved position (and size for markdown dialogs) clamped to active display
+        # Restore saved position and size clamped to active display using a unique key per dialog
         self.SetSizer(vSizer)
+        if not geometry_key:
+            slug = re.sub(r"[^a-z0-9]+", "_", (title or "").lower()).strip("_")
+            if slug:
+                geometry_key = f"msg_{slug}"
+            else:
+                geometry_key = "message_box_md_untitled" if is_md else "message_box_untitled"
         attach_window_geometry(
             self,
-            "message_box_md" if is_md else "message_box",
+            geometry_key,
             min_dip=(340, 180),
             max_ratio=0.90,
-            remember_size=bool(is_md),
+            remember_size=True,
             remember_pos=True,
         )
         self.Bind(wx.EVT_CLOSE, self._onDialogClose)

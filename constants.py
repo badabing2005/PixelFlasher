@@ -35,7 +35,7 @@
 
 APPNAME = 'PixelFlasher'
 CONFIG_FILE_NAME = 'PixelFlasher.json'
-VERSION = '12.3.0.0'
+VERSION = '12.3.1.0'
 SDKVERSION = '33.0.3'
 MAIN_WIDTH = 1100
 MAIN_HEIGHT = 820
@@ -64,6 +64,14 @@ REZYGISK_UPDATE_URL = 'https://raw.githubusercontent.com/ThePedroo/RemoteFiles/r
 NEOZYGISK_UPDATE_URL = 'https://raw.githubusercontent.com/JingMatrix/NeoZygisk/master/module/zygisk.json'
 ANDROID_CANARY_VERSION = 'CANARY_r03'
 TARGETEDFIX_CONFIG_PATH = '/data/adb/modules/targetedfix/config'
+HMA_OSS_MODULE_PATH = '/data/adb/modules/hma_oss_zygisk'
+HMA_OSS_DATA_GLOB = '/data/misc/hide_my_applist_*'
+HMA_OSS_WORK_MODES = {
+    1: '✅ System service loaded',
+    2: '⚠️ Sick mode - Disabled hooks',
+    3: '⏳ Loading',
+    4: '❌ System service crashed',
+}
 
 # https://xdaforums.com/t/module-play-integrity-fix-safetynet-fix.4607985/page-518#post-89308909
 BANNED_KERNELS = [

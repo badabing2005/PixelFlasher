@@ -207,6 +207,11 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
   - PlayIntegrityFix (if available):
     - `/data/adb/modules/playintegrityfix/pif.json`
     - `/data/adb/pif.json`
+  - HMA-OSS (if available):
+    - `/data/misc/hide_my_applist_*/status.json`
+    - `/data/misc/hide_my_applist_*/preset_cache*.json`
+    - `/data/misc/hide_my_applist_*/config.json`
+    - `/data/misc/hide_my_applist_*/log/runtime.log` (last 50 lines)
   - Whether a testkey ROM is used or not.
   - logcat for PlayIntegrity and TrickyStore related logs.
   - Playstore and GMS versions.

@@ -3169,6 +3169,11 @@ class PixelFlasher(wx.Frame):
         message += _("- PlayIntegrityFix (if available):\n")
         message += "	- `/data/adb/modules/playintegrityfix/pif.json`\n"
         message += "	- `/data/adb/pif.json`\n"
+        message += _("- HMA-OSS (if available):\n")
+        message += "	- `/data/misc/hide_my_applist_*/status.json`\n"
+        message += "	- `/data/misc/hide_my_applist_*/preset_cache*.json`\n"
+        message += "	- `/data/misc/hide_my_applist_*/config.json`\n"
+        message += _("	- `/data/misc/hide_my_applist_*/log/runtime.log` (last 50 lines)\n")
         message += _("- Whether a testkey ROM is used or not.\n")
         message += _("- logcat for PlayIntegrity and TrickyStore related logs.\n")
         message += _("- Playstore and GMS versions.\n")
@@ -3494,6 +3499,12 @@ class PixelFlasher(wx.Frame):
                 res = device.file_content("/data/adb/pif.json", True, False)
                 if res != -1:
                     print(f"--------------------\n{res}\n--------------------")
+
+                # HMA-OSS
+                print("\n==============================================================================")
+                print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS ...")
+                print("==============================================================================")
+                print_hma_oss_analysis(device)
 
                 # Playstore versions
                 print("\n==============================================================================")

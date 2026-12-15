@@ -14017,6 +14017,155 @@ def run_shell3(cmd, timeout=None, detached=False, directory=None, encoding='ISO-
         # return subprocess.CompletedProcess(args=cmd, returncode=-2, stdout='', stderr='')
 
 
+# ============================================================================
+#                               Function format_hma_oss_json
+# ============================================================================
+def format_hma_oss_json(raw_json: str, summarize_keys: tuple = (), sort_cache_lists: bool = False) -> str:
+    """Parse and pretty-print an HMA-OSS JSON file for legible report output.
+
+    Each element of non-empty arrays is placed on its own line (indent=2).
+    Keys listed in summarize_keys that map to non-empty lists are replaced
+    with a concise count summary string.
+    """
+    if not raw_json or not raw_json.strip():
+        return ''
+    try:
+        data = json.loads(raw_json)
+    except Exception:
+        return raw_json.strip()
+
+    if isinstance(data, dict):
+        if sort_cache_lists and isinstance(data.get('cache'), dict):
+            sorted_cache = {}
+            for k, v in data['cache'].items():
+                if isinstance(v, list) and all(isinstance(item, str) for item in v):
+                    sorted_cache[k] = sorted(v, key=str.lower)
+                else:
+                    sorted_cache[k] = v
+            data['cache'] = sorted_cache
+
+        for key in summarize_keys:
+            val = data.get(key)
+            if isinstance(val, list) and len(val) > 0:
+                data[key] = f"<{len(val)} packages omitted>"
+
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+# ============================================================================
+#                               Function print_hma_oss_analysis
+# ============================================================================
+def print_hma_oss_analysis(device):
+    """Inspect HMA-OSS module status and output formatted JSON files for PI Analysis Report."""
+    res, _unused = device.check_file(HMA_OSS_MODULE_PATH, True, False)
+    if res != 1:
+        print(f"HMA-OSS module ({HMA_OSS_MODULE_PATH}) is not installed.")
+        return
+
+    is_removed, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/remove", True, False)
+    is_disabled, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/disable", True, False)
+    if is_removed == 1:
+        module_status = "Marked for removal"
+    elif is_disabled == 1:
+        module_status = "Disabled"
+    else:
+        module_status = "Enabled"
+
+    print(f"Module Path: {HMA_OSS_MODULE_PATH}")
+    print(f"Module Status: {module_status}")
+
+    raw_dirs = device.exec_cmd(f"ls -d {HMA_OSS_DATA_GLOB} 2>/dev/null", True)
+    hma_dirs = sorted([
+        line.strip().rstrip('/')
+        for line in (raw_dirs or '').splitlines()
+        if line.strip() and '*' not in line and line.strip().startswith('/data/misc/hide_my_applist_')
+    ])
+
+    if not hma_dirs:
+        print(f"No HMA-OSS data directory found matching {HMA_OSS_DATA_GLOB}")
+        return
+
+    for idx, hma_dir in enumerate(hma_dirs):
+        if idx > 0:
+            print()
+        print(f"Data Directory: {hma_dir}")
+
+        # status.json
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS status.json ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/status.json", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            try:
+                status_data = json.loads(res)
+                if isinstance(status_data, dict) and 'workMode' in status_data:
+                    work_mode = status_data['workMode']
+                    mode_label = HMA_OSS_WORK_MODES.get(work_mode, '❓ Unknown')
+                    print(f"Work Mode: {work_mode} ({mode_label})")
+            except Exception:
+                pass
+            formatted = format_hma_oss_json(res)
+            print(f"--------------------\n{formatted}\n--------------------")
+        else:
+            print("status.json not found.")
+
+        # preset_cache*.json (version suffix may change, e.g. preset_cache_v2.json)
+        raw_presets = device.exec_cmd(f"ls -1 {hma_dir}/preset_cache*.json 2>/dev/null", True)
+        preset_files = sorted([
+            line.strip() if line.strip().startswith('/') else f"{hma_dir}/{line.strip()}"
+            for line in (raw_presets or '').splitlines()
+            if line.strip() and '*' not in line and line.strip().endswith('.json')
+        ])
+        if not preset_files:
+            print("\n==============================================================================")
+            print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS preset_cache*.json ...")
+            print("==============================================================================")
+            print("preset_cache*.json not found.")
+        else:
+            for preset_path in preset_files:
+                preset_name = preset_path.rsplit('/', 1)[-1]
+                print("\n==============================================================================")
+                print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS {preset_name} ...")
+                print("==============================================================================")
+                res = device.file_content(preset_path, True, False)
+                if res != -1 and isinstance(res, str) and res.strip():
+                    formatted = format_hma_oss_json(
+                        res,
+                        summarize_keys=('riskyPackageCache', 'allAppsList'),
+                        sort_cache_lists=True,
+                    )
+                    print(f"--------------------\n{formatted}\n--------------------")
+                else:
+                    print(f"{preset_name} not found or empty.")
+
+        # config.json
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS config.json ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/config.json", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            formatted = format_hma_oss_json(res)
+            print(f"--------------------\n{formatted}\n--------------------")
+        else:
+            print("config.json not found.")
+
+        # log/runtime.log (last 50 lines if more than 50 lines)
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS log/runtime.log ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/log/runtime.log", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            lines = res.splitlines()
+            if len(lines) > 50:
+                print(f"(Showing last 50 of {len(lines)} lines)")
+                log_output = '\n'.join(lines[-50:])
+            else:
+                log_output = '\n'.join(lines)
+            print(f"--------------------\n{log_output}\n--------------------")
+        else:
+            print("log/runtime.log not found.")
+
+
 # def run_shell(*args, **kwargs):
 #     pr = cProfile.Profile()
 #     pr.enable()

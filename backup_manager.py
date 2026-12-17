@@ -35,6 +35,7 @@
 
 import gzip
 import shutil
+from typing import Any
 
 import pyperclip
 import traceback
@@ -665,9 +666,10 @@ class BackupManager(wx.Dialog, listmix.ColumnSorterMixin):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        parent_win: Any = self.Parent
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            parent_win._on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            parent_win._on_spin('stop')

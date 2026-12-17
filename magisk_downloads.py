@@ -34,6 +34,7 @@
 # <https://www.gnu.org/licenses/>.
 
 import webbrowser
+from typing import Any
 from urllib.parse import urlparse
 
 import pyperclip
@@ -117,7 +118,8 @@ class MagiskDownloads(wx.Dialog):
         if not device:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: You must first select a valid device to be able to install.")
             print("You can still download the rooting app, but you will not be able to install it.")
-            self.Parent.clear_device_selection()
+            parent_win: Any = self.Parent
+            parent_win.clear_device_selection()
 
         apks = get_rooting_app_apks()
 
@@ -421,10 +423,11 @@ class MagiskDownloads(wx.Dialog):
             self.list.SetItem(self.currentItem, 4, package_name)
             print(f"Installed rooting app package name from manifest: {package_name}")
             package_key = get_rooting_app_package_key(self.channel or '')
+            parent_win: Any = self.Parent
             if package_key:
-                self.Parent.config.rooting_app_packages[package_key] = package_name
-                set_rooting_app_packages(self.Parent.config.rooting_app_packages)
-            self.Parent.config.save(get_config_file_path())
+                parent_win.config.rooting_app_packages[package_key] = package_name
+                set_rooting_app_packages(parent_win.config.rooting_app_packages)
+            parent_win.config.save(get_config_file_path())
             print('')
             self._on_spin('stop')
             self.EndModal(wx.ID_OK)
@@ -434,9 +437,10 @@ class MagiskDownloads(wx.Dialog):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        parent_win: Any = self.Parent
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            parent_win._on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            parent_win._on_spin('stop')

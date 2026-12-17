@@ -42,7 +42,7 @@ import traceback
 import webbrowser
 import contextlib
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional, overload
 from runtime import get_device_images_history_file_path, detect_encoding, puml, get_phone
 from i18n import _
 from ui_scaling import ModernButton, ModernSurfaceFrame, make_button
@@ -154,8 +154,14 @@ class FilePickerComboBox(wx.Panel):
     def GetPath(self):
         return self.combo_box.GetStringSelection()
 
-    def SetToolTip(self, tooltip_text):
-        self.combo_box.SetToolTip(tooltip_text)
+    @overload
+    def SetToolTip(self, tip: wx.ToolTip) -> None: ...
+
+    @overload
+    def SetToolTip(self, tipString: str) -> None: ...
+
+    def SetToolTip(self, *args: Any, **kwargs: Any) -> None:
+        self.combo_box.SetToolTip(*args, **kwargs)
 
     def on_mousewheel(self, event):
         # Stop the event propagation to disable mouse wheel scrolling
@@ -364,10 +370,16 @@ class _ModernPickerBase(wx.Panel):
     def GetButtonWidth(self) -> int:
         return self._browse_button.GetSize().GetWidth()
 
-    def SetToolTip(self, tip) -> None:
-        super().SetToolTip(tip)
-        self._text_ctrl.SetToolTip(tip)
-        self._browse_button.SetToolTip(tip)
+    @overload
+    def SetToolTip(self, tip: wx.ToolTip) -> None: ...
+
+    @overload
+    def SetToolTip(self, tipString: str) -> None: ...
+
+    def SetToolTip(self, *args: Any, **kwargs: Any) -> None:
+        super().SetToolTip(*args, **kwargs)
+        self._text_ctrl.SetToolTip(*args, **kwargs)
+        self._browse_button.SetToolTip(*args, **kwargs)
 
 
 # ============================================================================

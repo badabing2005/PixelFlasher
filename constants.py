@@ -35,7 +35,7 @@
 
 APPNAME = 'PixelFlasher'
 CONFIG_FILE_NAME = 'PixelFlasher.json'
-VERSION = '12.3.1.0'
+VERSION = '12.3.2.0'
 SDKVERSION = '33.0.3'
 MAIN_WIDTH = 1100
 MAIN_HEIGHT = 820
@@ -53,6 +53,8 @@ TRICKYSTORE_UPDATE_URL = 'https://raw.githubusercontent.com/5ec1cff/TrickyStore/
 TARGETEDFIX_UPDATE_URL = 'https://raw.githubusercontent.com/VisionR1/TargetedFix/main/update.json'
 PIF_JSON_PATH = '/data/adb/pif.json'
 TRICKY_STORE_KEYBOX_PATH = '/data/adb/tricky_store/keybox.xml'
+TEESIM_DIR = '/data/adb/teesim'
+TEESIM_CONFIG_PATH = '/data/adb/teesim/config.json'
 TEESIM_KEYBOX_PATH = '/data/adb/teesim/keybox.xml'
 TRICKY_STORE_MODULE_IDS = ('tricky_store', 'trickystore', 'teesimulator-rs', 'teesimulator_rs')
 TEESIM_MODULE_IDS = ('teesim', 'teesimulator')

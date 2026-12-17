@@ -36,7 +36,7 @@ Coordinate conventions:
 import contextlib
 import ctypes
 import sys
-from typing import Any, Optional, Union
+from typing import Any, Optional, Union, overload
 import wx
 import theme
 from i18n import _
@@ -48,7 +48,7 @@ _SCALE_STEPS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
 
 def _get_stock_button_label(stock_id: int) -> Optional[str]:
     """Return a translated label for standard wx stock button IDs."""
-    stock_labels = {
+    stock_labels: dict[int, str] = {
         wx.ID_OK: _("OK"),
         wx.ID_CANCEL: _("Cancel"),
         wx.ID_CLOSE: _("Close"),
@@ -224,14 +224,27 @@ class _FlatToolButton(wx.Control):
         self.InvalidateBestSize()
         self.Refresh()
 
-    def GetLabelText(self) -> str:
+    def GetLabelText(self) -> str:  # type: ignore[reportIncompatibleMethodOverride]
         return wx.Control.RemoveMnemonics(self._label)
 
     def SetLabelText(self, text: str) -> None:
         self.SetLabel(wx.Control.EscapeMnemonics(text or ""))
 
-    Label = property(GetLabel, SetLabel)
-    LabelText = property(GetLabelText, SetLabelText)
+    @property
+    def Label(self) -> str:
+        return self.GetLabel()
+
+    @Label.setter
+    def Label(self, value: str, /) -> None:
+        self.SetLabel(value)
+
+    @property
+    def LabelText(self) -> str:
+        return self.GetLabelText()
+
+    @LabelText.setter
+    def LabelText(self, value: str, /) -> None:
+        self.SetLabelText(value)
 
     def GetBitmap(self) -> wx.Bitmap:
         normal, _ = self._get_bitmaps()
@@ -243,7 +256,13 @@ class _FlatToolButton(wx.Control):
         self.Refresh()
         return res
 
-    Font = property(wx.Control.GetFont, SetFont)
+    @property
+    def Font(self) -> wx.Font:
+        return super().GetFont()
+
+    @Font.setter
+    def Font(self, value: wx.Font, /) -> None:
+        self.SetFont(value)
 
     def Enable(self, enable: bool = True) -> bool:
         res = super().Enable(bool(enable))
@@ -256,7 +275,13 @@ class _FlatToolButton(wx.Control):
         self.Refresh()
         return res
 
-    Enabled = property(wx.Control.IsEnabled, Enable)
+    @property
+    def Enabled(self) -> bool:
+        return self.IsEnabled()
+
+    @Enabled.setter
+    def Enabled(self, value: bool, /) -> None:
+        self.Enable(value)
 
     def Disable(self) -> bool:
         return self.Enable(False)
@@ -724,7 +749,7 @@ class ResponsiveToolBar(wx.Panel):
                 if frame.GetStatusBar() is not None:
                     frame.DoGiveHelp(text, show)
                     return
-            parent = self.GetParent()
+            parent: Any = self.GetParent()
             if (
                 parent is not None
                 and not parent.IsBeingDeleted()
@@ -850,14 +875,27 @@ class ModernButton(wx.Control):
         self.InvalidateBestSize()
         self.Refresh()
 
-    def GetLabelText(self) -> str:
+    def GetLabelText(self) -> str:  # type: ignore[reportIncompatibleMethodOverride]
         return wx.Control.RemoveMnemonics(self._label)
 
     def SetLabelText(self, text: str) -> None:
         self.SetLabel(wx.Control.EscapeMnemonics(text or ""))
 
-    Label = property(GetLabel, SetLabel)
-    LabelText = property(GetLabelText, SetLabelText)
+    @property
+    def Label(self) -> str:
+        return self.GetLabel()
+
+    @Label.setter
+    def Label(self, value: str, /) -> None:
+        self.SetLabel(value)
+
+    @property
+    def LabelText(self) -> str:
+        return self.GetLabelText()
+
+    @LabelText.setter
+    def LabelText(self, value: str, /) -> None:
+        self.SetLabelText(value)
 
     def _display_label(self) -> str:
         if not self._label:
@@ -910,7 +948,13 @@ class ModernButton(wx.Control):
         self.Refresh()
         return res
 
-    Font = property(wx.Control.GetFont, SetFont)
+    @property
+    def Font(self) -> wx.Font:
+        return super().GetFont()
+
+    @Font.setter
+    def Font(self, value: wx.Font, /) -> None:
+        self.SetFont(value)
 
     def SetDefault(self) -> None:
         self._variant = "primary"
@@ -927,7 +971,13 @@ class ModernButton(wx.Control):
         self.Refresh()
         return res
 
-    Enabled = property(wx.Control.IsEnabled, Enable)
+    @property
+    def Enabled(self) -> bool:
+        return self.IsEnabled()
+
+    @Enabled.setter
+    def Enabled(self, value: bool, /) -> None:
+        self.Enable(value)
 
     def Disable(self) -> bool:
         return self.Enable(False)
@@ -1439,7 +1489,7 @@ class ModernTextCtrl(ModernSurfaceFrame):
         self.ProcessWindowEvent(evt)
         event.Skip()
 
-    def SetMinSize(self, size: wx.Size) -> None:
+    def SetMinSize(self, size: Union[wx.Size, tuple[int, int]]) -> None:
         w = size.width if isinstance(size, wx.Size) else int(size[0])
         h = size.height if isinstance(size, wx.Size) else int(size[1])
         if h <= 0:
@@ -1483,9 +1533,15 @@ class ModernTextCtrl(ModernSurfaceFrame):
     def Hint(self, hint: str) -> None:
         self.SetHint(hint)
 
-    def SetToolTip(self, tip) -> None:
-        super().SetToolTip(tip)
-        self._text.SetToolTip(tip)
+    @overload
+    def SetToolTip(self, tip: wx.ToolTip) -> None: ...
+
+    @overload
+    def SetToolTip(self, tipString: str) -> None: ...
+
+    def SetToolTip(self, *args: Any, **kwargs: Any) -> None:
+        super().SetToolTip(*args, **kwargs)
+        self._text.SetToolTip(*args, **kwargs)
 
     def SetFont(self, font: wx.Font) -> bool:
         super().SetFont(font)
@@ -1681,7 +1737,7 @@ class ModernSearchCtrl(ModernSurfaceFrame):
         cancel_evt.SetString("")
         self.ProcessWindowEvent(cancel_evt)
 
-    def SetMinSize(self, size: wx.Size) -> None:
+    def SetMinSize(self, size: Union[wx.Size, tuple[int, int]]) -> None:
         w = size.width if isinstance(size, wx.Size) else int(size[0])
         h = size.height if isinstance(size, wx.Size) else int(size[1])
         if h <= 0:
@@ -1752,9 +1808,15 @@ class ModernSearchCtrl(ModernSurfaceFrame):
     def IsEmpty(self) -> bool:
         return self._text.IsEmpty()
 
-    def SetToolTip(self, tip) -> None:
-        super().SetToolTip(tip)
-        self._text.SetToolTip(tip)
+    @overload
+    def SetToolTip(self, tip: wx.ToolTip) -> None: ...
+
+    @overload
+    def SetToolTip(self, tipString: str) -> None: ...
+
+    def SetToolTip(self, *args: Any, **kwargs: Any) -> None:
+        super().SetToolTip(*args, **kwargs)
+        self._text.SetToolTip(*args, **kwargs)
 
     def SetFont(self, font: wx.Font) -> bool:
         super().SetFont(font)
@@ -1880,7 +1942,7 @@ def show_confirm_dialog(
     message: str,
     yes_label: Optional[str] = None,
     no_label: Optional[str] = None,
-    icon_art: str = wx.ART_INFORMATION,
+    icon_art: Union[str, bytes] = wx.ART_INFORMATION,
     geometry_key: Optional[str] = None,
 ) -> int:
     """Show a modern themed confirmation dialog on Windows, or native ``wx.MessageDialog`` elsewhere.
@@ -2372,7 +2434,7 @@ def _persist_config(cfg):
         return
     with contextlib.suppress(Exception):
         app = wx.GetApp()
-        top = app.GetTopWindow() if app is not None else None
+        top = app.GetTopWindow() if isinstance(app, wx.PyApp) else None
         if top is not None and getattr(top, "_pf_restart_pending", False):
             return
     with contextlib.suppress(Exception):

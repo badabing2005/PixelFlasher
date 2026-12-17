@@ -37,6 +37,7 @@ import wx
 import images as images
 import webbrowser
 import sys
+from typing import Any
 from runtime import *
 from constants import *
 from config import DEFAULT_ROOTING_APP_PACKAGES
@@ -259,7 +260,8 @@ class AdvancedSettings(wx.Dialog):
         else:
             font_container = None
             self.font = wx.ListBox(parent=scrolled_panel, id=wx.ID_ANY, size=dip_size(scrolled_panel, 240, 100), choices=font_list)
-        self.font_size = wx.SpinCtrl(parent=scrolled_panel, id=wx.ID_ANY, min=6, max=50, initial=self.Parent.config.pf_font_size)
+        parent_win: Any = self.Parent
+        self.font_size = wx.SpinCtrl(parent=scrolled_panel, id=wx.ID_ANY, min=6, max=50, initial=parent_win.config.pf_font_size)
         self.sample = wx.StaticText(parent=scrolled_panel, id=wx.ID_ANY, label=_("Sample "))
         fonts_sizer = wx.BoxSizer(wx.HORIZONTAL)
         fonts_sizer.Add(font_container if font_container is not None else self.font, proportion=0, flag=wx.ALL|wx.ALIGN_CENTER_VERTICAL, border=0)
@@ -302,52 +304,58 @@ class AdvancedSettings(wx.Dialog):
         scrcpy_outer_sizer.AddSpacer(5)
 
         # Set Widget values from config
-        self.advanced_options_checkbox.SetValue(self.Parent.config.advanced_options)
+        self.advanced_options_checkbox.SetValue(parent_win.config.advanced_options)
         for package_key, package_control in self.rooting_app_package_controls.items():
-            package_control.SetValue(self.Parent.config.rooting_app_packages.get(package_key, DEFAULT_ROOTING_APP_PACKAGES[package_key]))
-        self.patch_methods_checkbox.SetValue(self.Parent.config.offer_patch_methods)
-        self.recovery_patch_checkbox.SetValue(self.Parent.config.show_recovery_patching_option)
-        self.keep_temp_files_checkbox.SetValue(self.Parent.config.keep_patch_temporary_files)
-        self.use_busybox_shell_checkbox.SetValue(self.Parent.config.use_busybox_shell)
-        self.low_mem_checkbox.SetValue(self.Parent.config.low_mem)
-        self.extra_img_extracts_checkbox.SetValue(self.Parent.config.extra_img_extracts)
-        self.show_notifications_checkbox.SetValue(self.Parent.config.show_notifications)
-        self.create_boot_tar_checkbox.SetValue(self.Parent.config.create_boot_tar)
-        self.check_for_update_checkbox.SetValue(self.Parent.config.update_check)
-        self.check_for_disk_space_checkbox.SetValue(self.Parent.config.check_for_disk_space)
-        self.check_for_bootloader_unlocked_checkbox.SetValue(self.Parent.config.check_for_bootloader_unlocked)
-        self.check_for_firmware_hash_validity_checkbox.SetValue(self.Parent.config.check_for_firmware_hash_validity)
-        self.keep_temporary_support_files_checkbox.SetValue(self.Parent.config.keep_temporary_support_files)
-        self.check_module_updates.SetValue(self.Parent.config.check_module_updates)
-        self.show_custom_rom_options.SetValue(self.Parent.config.show_custom_rom_options)
-        self.sanitize_support_files.SetValue(self.Parent.config.sanitize_support_files)
-        self.kb_index_cb.SetValue(self.Parent.config.kb_index)
-        self.auto_detect_devices_checkbox.SetValue(getattr(self.Parent.config, 'auto_detect_devices', True))
-        self.force_codepage_checkbox.SetValue(self.Parent.config.force_codepage)
-        self.reboot_to_system_timeout.SetValue(str(self.Parent.config.reboot_to_system_timeout))
-        self.delete_bundled_libs.SetValue(self.Parent.config.delete_bundled_libs)
-        self.override_kmi.SetValue(self.Parent.config.override_kmi)
-        self.code_page.SetValue(str(self.Parent.config.custom_codepage))
-        current_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+            package_control.SetValue(parent_win.config.rooting_app_packages.get(package_key, DEFAULT_ROOTING_APP_PACKAGES[package_key]))
+        self.patch_methods_checkbox.SetValue(parent_win.config.offer_patch_methods)
+        self.recovery_patch_checkbox.SetValue(parent_win.config.show_recovery_patching_option)
+        self.keep_temp_files_checkbox.SetValue(parent_win.config.keep_patch_temporary_files)
+        self.use_busybox_shell_checkbox.SetValue(parent_win.config.use_busybox_shell)
+        self.low_mem_checkbox.SetValue(parent_win.config.low_mem)
+        self.extra_img_extracts_checkbox.SetValue(parent_win.config.extra_img_extracts)
+        self.show_notifications_checkbox.SetValue(parent_win.config.show_notifications)
+        self.create_boot_tar_checkbox.SetValue(parent_win.config.create_boot_tar)
+        self.check_for_update_checkbox.SetValue(parent_win.config.update_check)
+        self.check_for_disk_space_checkbox.SetValue(parent_win.config.check_for_disk_space)
+        self.check_for_bootloader_unlocked_checkbox.SetValue(parent_win.config.check_for_bootloader_unlocked)
+        self.check_for_firmware_hash_validity_checkbox.SetValue(parent_win.config.check_for_firmware_hash_validity)
+        self.keep_temporary_support_files_checkbox.SetValue(parent_win.config.keep_temporary_support_files)
+        self.check_module_updates.SetValue(parent_win.config.check_module_updates)
+        self.show_custom_rom_options.SetValue(parent_win.config.show_custom_rom_options)
+        self.sanitize_support_files.SetValue(parent_win.config.sanitize_support_files)
+        self.kb_index_cb.SetValue(parent_win.config.kb_index)
+        self.auto_detect_devices_checkbox.SetValue(getattr(parent_win.config, 'auto_detect_devices', True))
+        self.force_codepage_checkbox.SetValue(parent_win.config.force_codepage)
+        self.reboot_to_system_timeout.SetValue(str(parent_win.config.reboot_to_system_timeout))
+        self.delete_bundled_libs.SetValue(parent_win.config.delete_bundled_libs)
+        self.override_kmi.SetValue(parent_win.config.override_kmi)
+        self.code_page.SetValue(str(parent_win.config.custom_codepage))
+        current_theme = theme.normalize_theme(getattr(parent_win.config, 'theme', theme.THEME_SYSTEM))
         self.theme_choice.SetSelection(self._theme_modes.index(current_theme))
-        self.use_custom_font_checkbox.SetValue(self.Parent.config.customize_font)
-        self.font.SetStringSelection(self.Parent.config.pf_font_face)
+        self.use_custom_font_checkbox.SetValue(parent_win.config.customize_font)
+        self.font.SetStringSelection(parent_win.config.pf_font_face)
 
-        if self.Parent.config.scrcpy and self.Parent.config.scrcpy['path'] != '' and os.path.exists(self.Parent.config.scrcpy['path']):
-            self.scrcpy_path_picker.SetPath(self.Parent.config.scrcpy['path'])
-        if self.Parent.config.scrcpy and self.Parent.config.scrcpy['flags'] != '':
-            self.scrcpy_flags.SetValue(self.Parent.config.scrcpy['flags'])
+        if parent_win.config.scrcpy and parent_win.config.scrcpy['path'] != '' and os.path.exists(parent_win.config.scrcpy['path']):
+            self.scrcpy_path_picker.SetPath(parent_win.config.scrcpy['path'])
+        if parent_win.config.scrcpy and parent_win.config.scrcpy['flags'] != '':
+            self.scrcpy_flags.SetValue(parent_win.config.scrcpy['flags'])
 
         if sys.platform.startswith("linux"):
-            self.file_explorer.SetValue(self.Parent.config.linux_file_explorer)
-            self.shell.SetValue(self.Parent.config.linux_shell)
+            self.file_explorer.SetValue(parent_win.config.linux_file_explorer)
+            self.shell.SetValue(parent_win.config.linux_shell)
 
         package_options_sizer = wx.BoxSizer(wx.HORIZONTAL)
         for checkbox in (self.patch_methods_checkbox, self.recovery_patch_checkbox, self.keep_temp_files_checkbox):
             package_options_sizer.Add(checkbox, proportion=1, flag=wx.EXPAND)
 
         # add the widgets to the grid in two columns, first fix size, the second expandable.
-        if sys.platform.startswith("linux"):
+        if (
+            sys.platform.startswith("linux")
+            and file_explorer_label is not None
+            and file_explorer_sizer is not None
+            and shell_label is not None
+            and shell_sizer is not None
+        ):
             # only add if we're on linux
             fgs1.Add(file_explorer_label, 0, wx.EXPAND)
             fgs1.Add(file_explorer_sizer, 1, wx.EXPAND)
@@ -439,7 +447,8 @@ class AdvancedSettings(wx.Dialog):
 
     def on_init_dialog(self, event):
         # Re-sync theme selection in case it was updated via File -> Theme
-        current_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+        parent_win: Any = self.Parent
+        current_theme = theme.normalize_theme(getattr(parent_win.config, 'theme', theme.THEME_SYSTEM))
         if current_theme in self._theme_modes:
             self.theme_choice.SetSelection(self._theme_modes.index(current_theme))
         # Restore saved size/position or autosize in DIPs clamped to the active monitor
@@ -499,179 +508,180 @@ class AdvancedSettings(wx.Dialog):
 
     def _onOk(self, e):
         try:
-            if self.advanced_options_checkbox.GetValue() != self.Parent.config.advanced_options:
+            parent_win: Any = self.Parent
+            if self.advanced_options_checkbox.GetValue() != parent_win.config.advanced_options:
                 sys.stdout.write(f"Setting Enable Advanced Options to: {self.advanced_options_checkbox.GetValue()}\n")
-            self.Parent.config.advanced_options = self.advanced_options_checkbox.GetValue()
+            parent_win.config.advanced_options = self.advanced_options_checkbox.GetValue()
 
-            if self.patch_methods_checkbox.GetValue() != self.Parent.config.offer_patch_methods:
+            if self.patch_methods_checkbox.GetValue() != parent_win.config.offer_patch_methods:
                 sys.stdout.write(f"Setting Offer Patch Methods to: {self.patch_methods_checkbox.GetValue()}\n")
-            self.Parent.config.offer_patch_methods = self.patch_methods_checkbox.GetValue()
+            parent_win.config.offer_patch_methods = self.patch_methods_checkbox.GetValue()
 
-            if self.recovery_patch_checkbox.GetValue() != self.Parent.config.show_recovery_patching_option:
+            if self.recovery_patch_checkbox.GetValue() != parent_win.config.show_recovery_patching_option:
                 sys.stdout.write(f"Setting Patching Recovery Partition to: {self.recovery_patch_checkbox.GetValue()}\n")
-            self.Parent.config.show_recovery_patching_option = self.recovery_patch_checkbox.GetValue()
+            parent_win.config.show_recovery_patching_option = self.recovery_patch_checkbox.GetValue()
 
-            if self.keep_temp_files_checkbox.GetValue() != self.Parent.config.keep_patch_temporary_files:
+            if self.keep_temp_files_checkbox.GetValue() != parent_win.config.keep_patch_temporary_files:
                 sys.stdout.write(f"Keep Temp Files to: {self.keep_temp_files_checkbox.GetValue()}\n")
-            self.Parent.config.keep_patch_temporary_files = self.keep_temp_files_checkbox.GetValue()
+            parent_win.config.keep_patch_temporary_files = self.keep_temp_files_checkbox.GetValue()
 
-            if self.use_busybox_shell_checkbox.GetValue() != self.Parent.config.use_busybox_shell:
+            if self.use_busybox_shell_checkbox.GetValue() != parent_win.config.use_busybox_shell:
                 sys.stdout.write(f"Setting Use Busybox Shell to: {self.use_busybox_shell_checkbox.GetValue()}\n")
-            self.Parent.config.use_busybox_shell = self.use_busybox_shell_checkbox.GetValue()
+            parent_win.config.use_busybox_shell = self.use_busybox_shell_checkbox.GetValue()
 
-            if self.low_mem_checkbox.GetValue() != self.Parent.config.low_mem:
+            if self.low_mem_checkbox.GetValue() != parent_win.config.low_mem:
                 sys.stdout.write(f"Setting Low Memory to: {self.low_mem_checkbox.GetValue()}\n")
-            self.Parent.config.low_mem = self.low_mem_checkbox.GetValue()
+            parent_win.config.low_mem = self.low_mem_checkbox.GetValue()
             set_low_memory(self.low_mem_checkbox.GetValue())
 
-            if self.extra_img_extracts_checkbox.GetValue() != self.Parent.config.extra_img_extracts:
+            if self.extra_img_extracts_checkbox.GetValue() != parent_win.config.extra_img_extracts:
                 sys.stdout.write(f"Setting Extra img extraction to: {self.extra_img_extracts_checkbox.GetValue()}\n")
-            self.Parent.config.extra_img_extracts = self.extra_img_extracts_checkbox.GetValue()
+            parent_win.config.extra_img_extracts = self.extra_img_extracts_checkbox.GetValue()
 
-            if self.show_notifications_checkbox.GetValue() != self.Parent.config.show_notifications:
+            if self.show_notifications_checkbox.GetValue() != parent_win.config.show_notifications:
                 sys.stdout.write(f"Setting Show notifications to: {self.show_notifications_checkbox.GetValue()}\n")
-            self.Parent.config.show_notifications = self.show_notifications_checkbox.GetValue()
+            parent_win.config.show_notifications = self.show_notifications_checkbox.GetValue()
 
-            if self.create_boot_tar_checkbox.GetValue() != self.Parent.config.create_boot_tar:
+            if self.create_boot_tar_checkbox.GetValue() != parent_win.config.create_boot_tar:
                 sys.stdout.write(f"Setting Always create boot.tar: {self.create_boot_tar_checkbox.GetValue()}\n")
-            self.Parent.config.create_boot_tar = self.create_boot_tar_checkbox.GetValue()
+            parent_win.config.create_boot_tar = self.create_boot_tar_checkbox.GetValue()
 
-            if self.check_for_update_checkbox.GetValue() != self.Parent.config.update_check:
+            if self.check_for_update_checkbox.GetValue() != parent_win.config.update_check:
                 sys.stdout.write(f"Setting Check for updates to: {self.check_for_update_checkbox.GetValue()}\n")
-            self.Parent.config.update_check = self.check_for_update_checkbox.GetValue()
+            parent_win.config.update_check = self.check_for_update_checkbox.GetValue()
 
-            if self.check_for_disk_space_checkbox.GetValue() != self.Parent.config.check_for_disk_space:
+            if self.check_for_disk_space_checkbox.GetValue() != parent_win.config.check_for_disk_space:
                 sys.stdout.write(f"Setting Check for Minimum Disk Space to: {self.check_for_disk_space_checkbox.GetValue()}\n")
-            self.Parent.config.check_for_disk_space = self.check_for_disk_space_checkbox.GetValue()
+            parent_win.config.check_for_disk_space = self.check_for_disk_space_checkbox.GetValue()
 
-            if self.check_for_bootloader_unlocked_checkbox.GetValue() != self.Parent.config.check_for_bootloader_unlocked:
+            if self.check_for_bootloader_unlocked_checkbox.GetValue() != parent_win.config.check_for_bootloader_unlocked:
                 sys.stdout.write(f"Setting Check for Minimum Disk Space to: {self.check_for_bootloader_unlocked_checkbox.GetValue()}\n")
-            self.Parent.config.check_for_bootloader_unlocked = self.check_for_bootloader_unlocked_checkbox.GetValue()
+            parent_win.config.check_for_bootloader_unlocked = self.check_for_bootloader_unlocked_checkbox.GetValue()
 
-            if self.check_for_firmware_hash_validity_checkbox.GetValue() != self.Parent.config.check_for_firmware_hash_validity:
+            if self.check_for_firmware_hash_validity_checkbox.GetValue() != parent_win.config.check_for_firmware_hash_validity:
                 sys.stdout.write(f"Setting Check for Firmware Hash Validity to: {self.check_for_firmware_hash_validity_checkbox.GetValue()}\n")
-            self.Parent.config.check_for_firmware_hash_validity = self.check_for_firmware_hash_validity_checkbox.GetValue()
+            parent_win.config.check_for_firmware_hash_validity = self.check_for_firmware_hash_validity_checkbox.GetValue()
 
-            if self.keep_temporary_support_files_checkbox.GetValue() != self.Parent.config.keep_temporary_support_files:
+            if self.keep_temporary_support_files_checkbox.GetValue() != parent_win.config.keep_temporary_support_files:
                 sys.stdout.write(f"Setting Keep temporary support files to: {self.keep_temporary_support_files_checkbox.GetValue()}\n")
-            self.Parent.config.keep_temporary_support_files = self.keep_temporary_support_files_checkbox.GetValue()
+            parent_win.config.keep_temporary_support_files = self.keep_temporary_support_files_checkbox.GetValue()
 
-            if self.check_module_updates.GetValue() != self.Parent.config.check_module_updates:
+            if self.check_module_updates.GetValue() != parent_win.config.check_module_updates:
                 sys.stdout.write(f"Setting Check Magisk modules for updates to: {self.check_module_updates.GetValue()}\n")
-            self.Parent.config.check_module_updates = self.check_module_updates.GetValue()
+            parent_win.config.check_module_updates = self.check_module_updates.GetValue()
 
-            if self.show_custom_rom_options.GetValue() != self.Parent.config.show_custom_rom_options:
+            if self.show_custom_rom_options.GetValue() != parent_win.config.show_custom_rom_options:
                 sys.stdout.write(f"Setting Show custom ROM options to: {self.show_custom_rom_options.GetValue()}\n")
-            self.Parent.config.show_custom_rom_options = self.show_custom_rom_options.GetValue()
+            parent_win.config.show_custom_rom_options = self.show_custom_rom_options.GetValue()
 
-            if self.sanitize_support_files.GetValue() != self.Parent.config.sanitize_support_files:
+            if self.sanitize_support_files.GetValue() != parent_win.config.sanitize_support_files:
                 sys.stdout.write(f"Setting Sanitize Support Files options to: {self.sanitize_support_files.GetValue()}\n")
-            self.Parent.config.sanitize_support_files = self.sanitize_support_files.GetValue()
+            parent_win.config.sanitize_support_files = self.sanitize_support_files.GetValue()
 
-            if self.kb_index_cb.GetValue() != self.Parent.config.kb_index:
+            if self.kb_index_cb.GetValue() != parent_win.config.kb_index:
                 sys.stdout.write(f"Setting Keybox Indexing options to: {self.kb_index_cb.GetValue()}\n")
-            self.Parent.config.kb_index = self.kb_index_cb.GetValue()
+            parent_win.config.kb_index = self.kb_index_cb.GetValue()
 
-            if self.auto_detect_devices_checkbox.GetValue() != getattr(self.Parent.config, 'auto_detect_devices', True):
+            if self.auto_detect_devices_checkbox.GetValue() != getattr(parent_win.config, 'auto_detect_devices', True):
                 sys.stdout.write(f"Setting Auto-detect connected devices to: {self.auto_detect_devices_checkbox.GetValue()}\n")
-            self.Parent.config.auto_detect_devices = self.auto_detect_devices_checkbox.GetValue()
+            parent_win.config.auto_detect_devices = self.auto_detect_devices_checkbox.GetValue()
 
             for package_key, package_control in self.rooting_app_package_controls.items():
                 package_name = package_control.GetValue().strip()
-                if package_name and package_name != self.Parent.config.rooting_app_packages.get(package_key):
+                if package_name and package_name != parent_win.config.rooting_app_packages.get(package_key):
                     sys.stdout.write(f"Setting {self.rooting_app_package_names[package_key]} to: {package_name}\n")
-                    self.Parent.config.rooting_app_packages[package_key] = package_name
-            set_rooting_app_packages(self.Parent.config.rooting_app_packages)
+                    parent_win.config.rooting_app_packages[package_key] = package_name
+            set_rooting_app_packages(parent_win.config.rooting_app_packages)
 
             if sys.platform.startswith("linux"):
                 with contextlib.suppress(Exception):
-                    if self.file_explorer.GetValue() != self.Parent.config.linux_file_explorer:
+                    if self.file_explorer.GetValue() != parent_win.config.linux_file_explorer:
                         sys.stdout.write(f"Setting Linux File Explorer to: {self.file_explorer.GetValue()}\n")
-                    self.Parent.config.linux_file_explorer = self.file_explorer.GetValue()
+                    parent_win.config.linux_file_explorer = self.file_explorer.GetValue()
 
                 with contextlib.suppress(Exception):
-                    if self.shell.GetValue() != self.Parent.config.linux_shell:
+                    if self.shell.GetValue() != parent_win.config.linux_shell:
                         sys.stdout.write(f"Setting Linux Shell to: {self.shell.GetValue()}\n")
                     set_linux_shell(self.shell.GetValue())
-                    self.Parent.config.linux_shell = self.shell.GetValue()
+                    parent_win.config.linux_shell = self.shell.GetValue()
 
-            self.Parent.config.force_codepage = self.force_codepage_checkbox.GetValue()
+            parent_win.config.force_codepage = self.force_codepage_checkbox.GetValue()
             if self.code_page.GetValue() and self.code_page.GetValue().isnumeric():
-                self.Parent.config.custom_codepage = int(self.code_page.GetValue())
+                parent_win.config.custom_codepage = int(self.code_page.GetValue())
 
             value = self.reboot_to_system_timeout.GetValue()
             if value not in ('', None) and value.isnumeric():
                 value = int(value)
             else:
                 value = 90
-            if value != self.Parent.config.reboot_to_system_timeout:
+            if value != parent_win.config.reboot_to_system_timeout:
                 sys.stdout.write(f"Setting Reboot to system timeout to: {value}\n")
-                self.Parent.config.reboot_to_system_timeout = value
+                parent_win.config.reboot_to_system_timeout = value
 
             value = self.delete_bundled_libs.GetValue()
             if value is None:
                 value = ''
-            if value != self.Parent.config.delete_bundled_libs:
+            if value != parent_win.config.delete_bundled_libs:
                 sys.stdout.write(f"Setting Delete bundled libs to: {value}\n")
-                self.Parent.config.delete_bundled_libs = value
+                parent_win.config.delete_bundled_libs = value
 
             value = self.override_kmi.GetValue()
             if value is None:
                 value = ''
-            if value != self.Parent.config.override_kmi:
+            if value != parent_win.config.override_kmi:
                 sys.stdout.write(f"Setting Kernel KMI to: {value}\n")
-                self.Parent.config.override_kmi = value
+                parent_win.config.override_kmi = value
 
             font_settings_changed = False
-            if self.use_custom_font_checkbox.GetValue() != self.Parent.config.customize_font:
+            if self.use_custom_font_checkbox.GetValue() != parent_win.config.customize_font:
                 sys.stdout.write("Enabling Custom Font\n")
                 font_settings_changed = True
-            if self.font.GetStringSelection() != self.Parent.config.pf_font_face:
+            if self.font.GetStringSelection() != parent_win.config.pf_font_face:
                 sys.stdout.write(f"Setting Application Font to: {self.font.GetStringSelection()}\n")
                 if self.use_custom_font_checkbox.GetValue():
                     font_settings_changed = True
-            if self.font_size.GetValue() != self.Parent.config.pf_font_size:
+            if self.font_size.GetValue() != parent_win.config.pf_font_size:
                 sys.stdout.write(f"Setting Application Font Size to: {self.font_size.GetValue()}\n")
                 if self.use_custom_font_checkbox.GetValue():
                     font_settings_changed = True
-            self.Parent.config.customize_font = self.use_custom_font_checkbox.GetValue()
-            self.Parent.config.pf_font_face = self.font.GetStringSelection()
-            self.Parent.config.pf_font_size = self.font_size.GetValue()
+            parent_win.config.customize_font = self.use_custom_font_checkbox.GetValue()
+            parent_win.config.pf_font_face = self.font.GetStringSelection()
+            parent_win.config.pf_font_size = self.font_size.GetValue()
 
             value = self.scrcpy_path_picker.GetPath()
             if value is None:
                 value = ''
-            if value != self.Parent.config.scrcpy['path'] and os.path.exists(value):
+            if value != parent_win.config.scrcpy['path'] and os.path.exists(value):
                 sys.stdout.write(f"Setting scrcpy path path to: {value}\n")
-                self.Parent.config.scrcpy['path'] = value
+                parent_win.config.scrcpy['path'] = value
 
             value = self.scrcpy_flags.GetValue()
             if value is None:
                 value = ''
-            if value != self.Parent.config.scrcpy['flags']:
+            if value != parent_win.config.scrcpy['flags']:
                 sys.stdout.write(f"Setting scrcpy flags to: {value}\n")
-                self.Parent.config.scrcpy['flags'] = value
+                parent_win.config.scrcpy['flags'] = value
 
             theme_sel = self.theme_choice.GetSelection()
             new_theme = self._theme_modes[theme_sel] if 0 <= theme_sel < len(self._theme_modes) else theme.THEME_SYSTEM
-            old_theme = theme.normalize_theme(getattr(self.Parent.config, 'theme', theme.THEME_SYSTEM))
+            old_theme = theme.normalize_theme(getattr(parent_win.config, 'theme', theme.THEME_SYSTEM))
             theme_changed = new_theme != old_theme
             if theme_changed:
                 sys.stdout.write(f"Setting Theme to: {new_theme}\n")
-                self.Parent.config.theme = new_theme
-                if hasattr(self.Parent, 'theme_menu_items'):
-                    target_item = self.Parent.theme_menu_items.get(new_theme)
+                parent_win.config.theme = new_theme
+                if hasattr(parent_win, 'theme_menu_items'):
+                    target_item = parent_win.theme_menu_items.get(new_theme)
                     if target_item is not None:
                         target_item.Check(True)
 
             # update the runtime config
-            set_config(self.Parent.config)
+            set_config(parent_win.config)
 
             if font_settings_changed:
-                self.Parent.set_ui_fonts()
+                parent_win.set_ui_fonts()
             if theme_changed:
-                self.Parent.config.save(get_config_file_path())
-                if hasattr(self.Parent, 'prompt_restart_for_theme'):
-                    self.Parent.prompt_restart_for_theme(new_theme, parent=self)
+                parent_win.config.save(get_config_file_path())
+                if hasattr(parent_win, 'prompt_restart_for_theme'):
+                    parent_win.prompt_restart_for_theme(new_theme, parent=self)
         finally:
             self.EndModal(wx.ID_OK)

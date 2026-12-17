@@ -3786,17 +3786,29 @@ class PifManager(wx.Dialog):
             if len(targets) == 1:
                 selected_targets = targets
             else:
-                radio_labels = [f"{t['name']} ({t['path']})" for t in targets]
-                radio_labels.append(_("All active modules"))
+                radio_labels = []
+                for t in targets:
+                    profiles = t.get('profiles') or []
+                    if profiles:
+                        radio_labels.append(f"{t['name']}: {t['path']} ({', '.join(profiles)})")
+                    else:
+                        radio_labels.append(f"{t['name']} ({t['path']})")
+                unique_modules = list(dict.fromkeys(t['name'] for t in targets))
+                if len(unique_modules) > 1:
+                    prompt_msg = _("Multiple active keybox modules were detected on the device.\nWhere would you like to push keybox.xml?")
+                    radio_labels.append(_("All active modules"))
+                else:
+                    prompt_msg = _("Multiple keybox paths are configured on the device.\nWhere would you like to push the selected keybox?")
+                    radio_labels.append(_("All configured keybox paths"))
                 dlg = MessageBoxEx(
                     self,
                     title=_("Select Keybox Destination"),
-                    message=_("Multiple active keybox modules were detected on the device.\nWhere would you like to push keybox.xml?"),
+                    message=prompt_msg,
                     button_texts=[_("OK"), _("Cancel")],
                     radio_labels=radio_labels,
                     default_button=1,
                     vertical_radios=True,
-                    size=(560, 320),
+                    size=(580, 340),
                     geometry_key="msg_select_keybox_destination",
                 )
                 result = dlg.ShowModal()

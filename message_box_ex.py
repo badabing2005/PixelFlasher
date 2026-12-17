@@ -77,7 +77,7 @@ class MessageBoxEx(wx.Dialog):
         style = kwargs.get('style', wx.DEFAULT_DIALOG_STYLE) | wx.RESIZE_BORDER
         kwargs['style'] = style
         wx.Dialog.__init__(self, *args, **kwargs)
-        self.SetTitle(title)
+        self.SetTitle(title or "")
         self.button_texts = button_texts or []
         self.default_button = default_button
         self.buttons = []

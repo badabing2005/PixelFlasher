@@ -37,6 +37,7 @@ import contextlib
 import json
 import json5
 from datetime import datetime
+from typing import Any
 
 import wx
 import wx.html
@@ -352,12 +353,13 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                 puml(f":Succeeded;<<#palegreen>>\n")
                 if command != 'pair':
                     connected_devices = get_connected_devices()
-                    if hasattr(self.Parent, '_set_device_choice_items'):
-                        self.Parent._set_device_choice_items(connected_devices)
+                    parent_win: Any = self.Parent
+                    if hasattr(parent_win, '_set_device_choice_items'):
+                        parent_win._set_device_choice_items(connected_devices)
                     else:
-                        self.Parent.device_choice.SetItems(connected_devices)
+                        parent_win.device_choice.SetItems(connected_devices)
                     if auto_select:
-                        self.Parent._select_configured_device()
+                        parent_win._select_configured_device()
                     print(f"Please select the device: {ip}:{port}")
                 return
             else:
@@ -384,8 +386,9 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                         port = "5555"
                     device_id = f"{self.ip_ctrl.Value}:{port}"
                     set_phone_id(device_id)
-                    self.Parent.config.device = device_id
-                    self.Parent._select_configured_device()
+                    parent_win: Any = self.Parent
+                    parent_win.config.device = device_id
+                    parent_win._select_configured_device()
                 self._on_spin('stop')
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while wifi connecting")
@@ -405,7 +408,8 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
                     self.add_to_history(action='disconnect', status="Failed", note=res)
                 else:
                     self.add_to_history(action='disconnect', status="Success")
-                    self.Parent.device_choice.Popup()
+                    parent_win: Any = self.Parent
+                    parent_win.device_choice.Popup()
                 self._on_spin('stop')
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while disconnecting a wireless device")
@@ -533,9 +537,10 @@ class Wireless(wx.Dialog, listmix.ColumnSorterMixin):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        parent_win: Any = self.Parent
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            parent_win._on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            parent_win._on_spin('stop')

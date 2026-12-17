@@ -36,6 +36,7 @@
 import json
 import json5
 from datetime import datetime
+from typing import Any
 
 import wx
 import images as images
@@ -502,9 +503,10 @@ class MyToolsDialog(wx.Dialog):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        parent_win: Any = self.Parent
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            parent_win._on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            parent_win._on_spin('stop')

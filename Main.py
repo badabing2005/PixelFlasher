@@ -3154,7 +3154,7 @@ class PixelFlasher(wx.Frame):
         message += "	- `/data/adb/tricky_store/security_patch.txt`\n"
         message += "	- `/data/adb/tricky_store/tee_status`\n"
         message += _("- TEESim (if available):\n")
-        message += _("	- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n")
+        message += _("	- `/data/adb/teesim/keybox.xml` and keybox(es) configured in `/data/adb/teesim/config.json` (Not the contents, just if the certificates are revoked or not)\n")
         message += "	- `/data/adb/teesim/config.json`\n"
         message += "	- `/data/adb/teesim/overrides.json`\n"
         message += "	- `/data/adb/teesim/harvested.json`\n"
@@ -3393,31 +3393,46 @@ class PixelFlasher(wx.Frame):
                 if res != -1:
                     print(f"--------------------\n{res}\n--------------------")
 
-                # TEESIM - keybox.xml
+                # TEESIM - read config.json once so we can inspect all configured keyboxes
+                teesim_config_content = device.file_content(TEESIM_CONFIG_PATH, True, False)
+
+                # TEESIM - keybox(es)
                 print("\n==============================================================================")
                 print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking TEESimulator keybox status ...")
                 print("==============================================================================")
-                keybox_xml = '/data/adb/teesim/keybox.xml'
-                res, unused = device.check_file(keybox_xml, True, False)
-                if res == 1:
-                    keybox_file = os.path.join(tmp_dir_full, "keybox.xml")
-                    debug(f"Pulling {keybox_xml} from the phone to: {keybox_file} ...")
-                    res = device.pull_file(keybox_xml, f"\"{keybox_file}\"", with_su=True)
-                    if res != 0:
-                        print(f"Error: Failed to pull {keybox_xml} from the phone.")
-                    else:
-                        set_verbose(not redact_keybox)
-                        res = check_kb(keybox_file)
-                        print(f"Result: {res}")
-                        set_verbose(current_debug)
+                teesim_keyboxes = device.get_teesim_keybox_entries(
+                    config_content=teesim_config_content,
+                    include_default_if_empty=True,
+                )
+                used_teesim_names = set()
+                for idx, entry in enumerate(teesim_keyboxes):
+                    keybox_xml = entry['path']
+                    profiles = entry.get('profiles') or []
+                    profile_note = f" (profiles: {', '.join(profiles)})" if profiles else ""
+                    if entry.get('exists'):
+                        print(f"Checking TEESimulator keybox: {keybox_xml}{profile_note}")
+                        base_name = os.path.basename(keybox_xml) or "keybox.xml"
+                        local_name = base_name if base_name not in used_teesim_names else f"teesim_{idx}_{base_name}"
+                        used_teesim_names.add(local_name)
+                        keybox_file = os.path.join(tmp_dir_full, local_name)
+                        debug(f"Pulling {keybox_xml} from the phone to: {keybox_file} ...")
+                        res = device.pull_file(keybox_xml, f"\"{keybox_file}\"", with_su=True)
+                        if res != 0:
+                            print(f"Error: Failed to pull {keybox_xml} from the phone.")
+                        else:
+                            set_verbose(not redact_keybox)
+                            res = check_kb(keybox_file)
+                            print(f"Result: {res}")
+                            set_verbose(current_debug)
+                    elif entry.get('from_config'):
+                        print(f"⚠️ Configured TEESimulator keybox not found on device: {keybox_xml}{profile_note}")
 
                 # TEESIM - config.json
                 print("\n==============================================================================")
                 print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking TEESIM  config.json ...")
                 print("==============================================================================")
-                res = device.file_content("/data/adb/teesim/config.json", True, False)
-                if res != -1:
-                    print(f"--------------------\n{res}\n--------------------")
+                if teesim_config_content != -1:
+                    print(f"--------------------\n{teesim_config_content}\n--------------------")
 
                 # TEESIM - harvested.json
                 print("\n==============================================================================")
@@ -6519,23 +6534,42 @@ class PixelFlasher(wx.Frame):
                 return
 
             active_targets = [t for t in targets if t.get('active')]
+            unique_active_modules = list(dict.fromkeys(t['name'] for t in active_targets))
             if not active_targets:
                 print("ℹ️ No active Tricky Store or TEESimulator module detected; checking existing keybox file(s) on device.")
-            elif len(active_targets) > 1:
-                names = ", ".join(t['name'] for t in active_targets)
-                print(f"⚠️ Multiple active keybox modules detected: {names}")
+            elif len(unique_active_modules) > 1:
+                print(f"⚠️ Multiple active keybox modules detected: {', '.join(unique_active_modules)}")
+            elif len(targets) > 1:
+                print(f"ℹ️ Found {len(targets)} keyboxes configured for {unique_active_modules[0]}.")
 
             tmp_dir = os.path.join(get_config_path(), 'tmp')
             os.makedirs(tmp_dir, exist_ok=True)
 
-            for target in targets:
+            used_local_names = set()
+            for idx, target in enumerate(targets):
                 remote_path = target['path']
                 mod_id = target['id'] or 'device'
                 mod_name = target['name']
-                local_filename = 'keybox.xml' if len(targets) == 1 else f"{mod_id}_keybox.xml"
+                profiles = target.get('profiles') or []
+                profile_note = f" (profiles: {', '.join(profiles)})" if profiles else ""
+                base_name = os.path.basename(remote_path) or 'keybox.xml'
+                if base_name not in used_local_names:
+                    local_filename = base_name
+                else:
+                    candidate = f"{mod_id}_{base_name}"
+                    local_filename = candidate if candidate not in used_local_names else f"{mod_id}_{idx}_{base_name}"
+                used_local_names.add(local_filename)
                 keybox_path = os.path.join(tmp_dir, local_filename)
 
-                print(f"Active module: {mod_name}" if target.get('active') else f"Found keybox for: {mod_name}")
+                print(
+                    f"Active module: {mod_name}{profile_note}"
+                    if target.get('active')
+                    else f"Found keybox for: {mod_name}{profile_note}"
+                )
+                if target.get('exists') is False:
+                    print(f"⚠️ Keybox file not found on device: {remote_path}{profile_note}")
+                    continue
+
                 print(f"Pulling {remote_path} from the device to {keybox_path} ...")
                 if device.pull_file(remote_path, keybox_path, with_su=True) != 0:
                     print(f"Failed to pull {remote_path} from the device.")

@@ -5324,18 +5324,151 @@ add_hosts_module
         return self.get_magisk_detailed_modules(refresh=refresh, check_updates=False) or []
 
     # ----------------------------------------------------------------------------
+    #                 method parse_teesim_config_keyboxes
+    # ----------------------------------------------------------------------------
+    @staticmethod
+    def parse_teesim_config_keyboxes(config_content: str) -> list:
+        """Extract unique keybox references from TEESimulator config.json content.
+
+        Returns a list of dicts in order of appearance:
+            [{'raw': str, 'profiles': [str, ...]}, ...]
+        """
+        if not config_content or not isinstance(config_content, str):
+            return []
+        try:
+            data = json.loads(config_content)
+        except Exception:
+            return []
+        if not isinstance(data, dict):
+            return []
+
+        exact_keys = {'keybox', 'keyboxstrongbox', 'keyboxtee', 'keybox_path', 'keybox_strongbox'}
+        skip_values = {'', 'none', 'null', 'aosp', 'software', 'true', 'false'}
+        entries_by_raw = {}
+        ordered_raws = []
+
+        def _collect_from_mapping(mapping, scope_name):
+            if not isinstance(mapping, dict):
+                return
+            for key, val in mapping.items():
+                if not isinstance(key, str) or not isinstance(val, str):
+                    continue
+                raw = val.strip()
+                if not raw or raw.lower() in skip_values:
+                    continue
+                key_lower = key.lower()
+                if key_lower not in exact_keys and not (key_lower.startswith('keybox') and raw.lower().endswith('.xml')):
+                    continue
+                label = f"{scope_name} (StrongBox)" if 'strongbox' in key_lower else scope_name
+                if raw not in entries_by_raw:
+                    entries_by_raw[raw] = []
+                    ordered_raws.append(raw)
+                if label not in entries_by_raw[raw]:
+                    entries_by_raw[raw].append(label)
+
+        _collect_from_mapping(data, 'global')
+
+        profiles = data.get('profiles')
+        if isinstance(profiles, dict):
+            for profile_name, profile in profiles.items():
+                _collect_from_mapping(profile, str(profile_name))
+        elif isinstance(profiles, list):
+            for idx, profile in enumerate(profiles):
+                if isinstance(profile, dict):
+                    profile_name = profile.get('name') or f"profile_{idx}"
+                    _collect_from_mapping(profile, str(profile_name))
+
+        return [{'raw': raw, 'profiles': entries_by_raw[raw]} for raw in ordered_raws]
+
+    # ----------------------------------------------------------------------------
+    #                 method get_teesim_keybox_entries
+    # ----------------------------------------------------------------------------
+    def get_teesim_keybox_entries(self, config_content=None, include_default_if_empty=True) -> list:
+        """Resolve all TEESimulator keybox paths configured in config.json.
+
+        Each entry is a dict:
+            {'path': str, 'profiles': [str, ...], 'exists': bool, 'from_config': bool}
+
+        Relative filenames (e.g. 'takr69.xml') are resolved under /data/adb/teesim/
+        (with fallback check under /data/adb/teesim/keyboxes/).
+        If config.json does not exist or specifies no keyboxes and include_default_if_empty
+        is True, falls back to /data/adb/teesim/keybox.xml.
+        """
+        if self.true_mode != 'adb' or not self.rooted:
+            return []
+
+        if config_content is None:
+            config_content = self.file_content(TEESIM_CONFIG_PATH, True, False)
+
+        entries = []
+        entries_by_path = {}
+        if isinstance(config_content, str) and config_content.strip():
+            parsed = self.parse_teesim_config_keyboxes(config_content)
+            for item in parsed:
+                raw = item['raw']
+                profiles = list(item['profiles'])
+                if raw.startswith('/'):
+                    resolved_path = raw
+                    exists = self.check_file(resolved_path, True, False)[0] == 1
+                else:
+                    rel = raw[2:] if raw.startswith('./') else raw
+                    primary = f"{TEESIM_DIR}/{rel}"
+                    if self.check_file(primary, True, False)[0] == 1:
+                        resolved_path = primary
+                        exists = True
+                    elif not rel.startswith('keyboxes/'):
+                        alt = f"{TEESIM_DIR}/keyboxes/{rel}"
+                        if self.check_file(alt, True, False)[0] == 1:
+                            resolved_path = alt
+                            exists = True
+                        else:
+                            resolved_path = primary
+                            exists = False
+                    else:
+                        resolved_path = primary
+                        exists = False
+
+                if resolved_path in entries_by_path:
+                    existing_profiles = entries_by_path[resolved_path]['profiles']
+                    for p in profiles:
+                        if p not in existing_profiles:
+                            existing_profiles.append(p)
+                else:
+                    entry = {
+                        'path': resolved_path,
+                        'profiles': profiles,
+                        'exists': exists,
+                        'from_config': True,
+                    }
+                    entries_by_path[resolved_path] = entry
+                    entries.append(entry)
+
+        if not entries and include_default_if_empty:
+            exists = self.check_file(TEESIM_KEYBOX_PATH, True, False)[0] == 1
+            entries.append({
+                'path': TEESIM_KEYBOX_PATH,
+                'profiles': [],
+                'exists': exists,
+                'from_config': False,
+            })
+
+        return entries
+
+    # ----------------------------------------------------------------------------
     #                     method get_active_keybox_targets
     # ----------------------------------------------------------------------------
-    def get_active_keybox_targets(self, refresh=False, modules=None, fallback_to_existing=False):
+    def get_active_keybox_targets(self, refresh=False, modules=None, fallback_to_existing=False, expand_teesim_config=True):
         """Return active keybox module targets on the device.
 
         Each entry is a dict:
-            {'id': str, 'name': str, 'path': str, 'module': Magisk | None, 'active': bool}
+            {'id': str, 'name': str, 'path': str, 'module': Magisk | None, 'active': bool,
+             'profiles': [str, ...], 'from_config': bool, 'exists': bool | None}
 
         Inspects enabled root modules to determine whether Tricky Store / TEESimulator-RS
-        (/data/adb/tricky_store/keybox.xml) and/or TEESimulator (/data/adb/teesim/keybox.xml)
-        is active. If fallback_to_existing is True and no keybox module is active, falls back
-        to checking whether either keybox.xml file exists on the device.
+        (/data/adb/tricky_store/keybox.xml) and/or TEESimulator (keybox(es) configured in
+        /data/adb/teesim/config.json, defaulting to /data/adb/teesim/keybox.xml) is active.
+        If fallback_to_existing is True and no keybox module is active, falls back to
+        checking whether any configured or default keybox file exists on the device.
         """
         if self.true_mode != 'adb' or not self.rooted:
             return []
@@ -5352,41 +5485,74 @@ add_hosts_module
             mod_dirname = (getattr(module, 'dirname', '') or '').strip().lower()
             mod_name = (getattr(module, 'name', '') or '').strip()
 
-            keybox_path = None
-            default_name = ''
             effective_id = mod_id or mod_dirname
             if mod_id in TEESIM_MODULE_IDS or mod_dirname in TEESIM_MODULE_IDS:
-                keybox_path = TEESIM_KEYBOX_PATH
-                default_name = 'TEESimulator'
+                display_name = mod_name or 'TEESimulator'
+                if expand_teesim_config:
+                    teesim_entries = self.get_teesim_keybox_entries(include_default_if_empty=True)
+                else:
+                    teesim_entries = [{
+                        'path': TEESIM_KEYBOX_PATH,
+                        'profiles': [],
+                        'exists': None,
+                        'from_config': False,
+                    }]
+                for entry in teesim_entries:
+                    keybox_path = entry['path']
+                    if keybox_path not in seen_paths:
+                        seen_paths.add(keybox_path)
+                        targets.append({
+                            'id': effective_id,
+                            'name': display_name,
+                            'path': keybox_path,
+                            'module': module,
+                            'active': True,
+                            'profiles': entry.get('profiles', []),
+                            'from_config': entry.get('from_config', False),
+                            'exists': entry.get('exists'),
+                        })
             elif mod_id in TRICKY_STORE_MODULE_IDS or mod_dirname in TRICKY_STORE_MODULE_IDS:
                 keybox_path = TRICKY_STORE_KEYBOX_PATH
-                default_name = 'Tricky Store'
-
-            if keybox_path and keybox_path not in seen_paths:
-                seen_paths.add(keybox_path)
-                targets.append({
-                    'id': effective_id,
-                    'name': mod_name or default_name,
-                    'path': keybox_path,
-                    'module': module,
-                    'active': True,
-                })
+                if keybox_path not in seen_paths:
+                    seen_paths.add(keybox_path)
+                    targets.append({
+                        'id': effective_id,
+                        'name': mod_name or 'Tricky Store',
+                        'path': keybox_path,
+                        'module': module,
+                        'active': True,
+                        'profiles': [],
+                        'from_config': False,
+                        'exists': None,
+                    })
 
         if not targets and fallback_to_existing:
-            fallback_candidates = (
-                ('teesim', 'TEESimulator', TEESIM_KEYBOX_PATH),
-                ('tricky_store', 'Tricky Store', TRICKY_STORE_KEYBOX_PATH),
-            )
-            for mod_id, default_name, keybox_path in fallback_candidates:
-                res, _ = self.check_file(keybox_path, True, False)
-                if res == 1:
+            for entry in self.get_teesim_keybox_entries(include_default_if_empty=True):
+                if entry.get('exists') and entry['path'] not in seen_paths:
+                    seen_paths.add(entry['path'])
                     targets.append({
-                        'id': mod_id,
-                        'name': default_name,
-                        'path': keybox_path,
+                        'id': 'teesim',
+                        'name': 'TEESimulator',
+                        'path': entry['path'],
                         'module': None,
                         'active': False,
+                        'profiles': entry.get('profiles', []),
+                        'from_config': entry.get('from_config', False),
+                        'exists': True,
                     })
+            res, _ = self.check_file(TRICKY_STORE_KEYBOX_PATH, True, False)
+            if res == 1 and TRICKY_STORE_KEYBOX_PATH not in seen_paths:
+                seen_paths.add(TRICKY_STORE_KEYBOX_PATH)
+                targets.append({
+                    'id': 'tricky_store',
+                    'name': 'Tricky Store',
+                    'path': TRICKY_STORE_KEYBOX_PATH,
+                    'module': None,
+                    'active': False,
+                    'profiles': [],
+                    'from_config': False,
+                    'exists': True,
+                })
 
         return targets
 

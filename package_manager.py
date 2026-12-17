@@ -37,6 +37,7 @@ import json
 import math
 import time
 import os
+from typing import Any
 
 import pyperclip
 import darkdetect
@@ -816,7 +817,8 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
     # -----------------------------------------------
     def OnInstallApk(self, e):
         print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Install APK.")
-        self.Parent._on_install_apk(None)
+        parent_win: Any = self.Parent
+        parent_win._on_install_apk(None)
 
     # -----------------------------------------------
     #                  OnGetAppNames
@@ -1520,12 +1522,13 @@ class PackageManager(wx.Dialog, listmix.ColumnSorterMixin):
     # -----------------------------------------------
     def _on_spin(self, state):
         wx.YieldIfNeeded()
+        parent_win: Any = self.Parent
         if state == 'start':
             self.SetCursor(wx.Cursor(wx.CURSOR_WAIT))
-            self.Parent._on_spin('start')
+            parent_win._on_spin('start')
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
-            self.Parent._on_spin('stop')
+            parent_win._on_spin('stop')
 
     # -----------------------------------------------
     #                  OnItemActivated

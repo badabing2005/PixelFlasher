@@ -340,6 +340,8 @@ class MagiskApk():
         self.version: str | None = None
         self.versionCode: str | None = None
         self.link: str | None = None
+        self.package: str | None = None
+        self.release_notes: str | None = None
 
 
 # ============================================================================

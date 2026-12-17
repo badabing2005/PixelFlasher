@@ -37,6 +37,7 @@
 import datetime
 import threading
 import traceback
+from typing import Any
 import wx
 import wx.html
 import wx.lib.wxpTag
@@ -215,7 +216,7 @@ class AboutDlg(wx.Dialog):
 
         # success
         try:
-            frame = self.GetParent()
+            frame: Any = self.GetParent()
             if frame is not None:
                 frame._pf_restart_pending = True
                 if hasattr(frame, 'config'):

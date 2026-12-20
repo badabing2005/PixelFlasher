@@ -3472,6 +3472,14 @@ msgid ""
 "Automatically pauses during flashing, patching, and other operations."
 msgstr ""
 
+msgid "Kill ADB server on exit"
+msgstr ""
+
+msgid ""
+"Stop the ADB server (adb kill-server) when PixelFlasher exits so adb does not stay running in the background.\n"
+"Do not enable this if you use other ADB clients such as scrcpy, Android Studio, or ADB Wi-Fi, as it will disconnect them."
+msgstr ""
+
 msgid "BakaSU Package Name"
 msgstr ""
 

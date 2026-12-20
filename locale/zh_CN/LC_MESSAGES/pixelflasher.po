@@ -3771,6 +3771,16 @@ msgstr ""
 "空闲时自动监控 ADB/Fastboot 设备的连接、断开或模式切换。\n"
 "在刷写、修补及其他操作期间自动暂停。"
 
+msgid "Kill ADB server on exit"
+msgstr "退出时终止 ADB 服务"
+
+msgid ""
+"Stop the ADB server (adb kill-server) when PixelFlasher exits so adb does not stay running in the background.\n"
+"Do not enable this if you use other ADB clients such as scrcpy, Android Studio, or ADB Wi-Fi, as it will disconnect them."
+msgstr ""
+"退出 PixelFlasher 时停止 ADB 服务（adb kill-server），避免 adb 在后台持续运行。\n"
+"如果你使用 scrcpy、Android Studio 或 ADB Wi-Fi 等其他 ADB 客户端，请勿启用此选项，否则会断开它们的连接。"
+
 msgid "BakaSU Package Name"
 msgstr "BakaSU 包名"
 

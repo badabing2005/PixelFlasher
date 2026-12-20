@@ -148,6 +148,7 @@ class Config():
         self.canary_miner_channel = 'stable'  # can be 'stable' or 'main', default to 'stable'
         self.reboot_to_system_timeout = 90
         self.auto_detect_devices = True
+        self.kill_adb_on_exit = False
 
         self.toolbar = {
             'tb_position': 'top',
@@ -414,6 +415,8 @@ class Config():
                     conf.reboot_to_system_timeout = data['reboot_to_system_timeout']
                 with contextlib.suppress(KeyError):
                     conf.auto_detect_devices = data['auto_detect_devices']
+                with contextlib.suppress(KeyError):
+                    conf.kill_adb_on_exit = data['kill_adb_on_exit']
 
                 # read the toolbar section
                 with contextlib.suppress(KeyError):
@@ -628,7 +631,8 @@ class Config():
             'pif_chunk_overlap': self.pif_chunk_overlap,
             'canary_miner_channel': self.canary_miner_channel,
             'reboot_to_system_timeout': self.reboot_to_system_timeout,
-            'auto_detect_devices': self.auto_detect_devices
+            'auto_detect_devices': self.auto_detect_devices,
+            'kill_adb_on_exit': self.kill_adb_on_exit
         }
         tmp_path = f"{file_path}.{os.getpid()}.tmp"
         try:

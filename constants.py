@@ -35,7 +35,7 @@
 
 APPNAME = 'PixelFlasher'
 CONFIG_FILE_NAME = 'PixelFlasher.json'
-VERSION = '12.3.2.0'
+VERSION = '12.3.3.0'
 SDKVERSION = '33.0.3'
 MAIN_WIDTH = 1100
 MAIN_HEIGHT = 820

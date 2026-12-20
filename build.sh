@@ -32,7 +32,7 @@
 # <https://www.gnu.org/licenses/>.
 
 rm -rf build dist
-VERSION=12.3.2.0
+VERSION=12.3.3.0
 NAME="PixelFlasher"
 DIST_NAME="PixelFlasher"
 

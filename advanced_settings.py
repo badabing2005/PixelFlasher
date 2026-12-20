@@ -209,6 +209,10 @@ class AdvancedSettings(wx.Dialog):
         self.auto_detect_devices_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Auto-detect connected devices"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.auto_detect_devices_checkbox.SetToolTip(_("Automatically monitor for connected, disconnected, or mode-changed ADB/Fastboot devices while idle.\nAutomatically pauses during flashing, patching, and other operations."))
 
+        # Kill ADB server on exit
+        self.kill_adb_on_exit_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Kill ADB server on exit"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
+        self.kill_adb_on_exit_checkbox.SetToolTip(_("Stop the ADB server (adb kill-server) when PixelFlasher exits so adb does not stay running in the background.\nDo not enable this if you use other ADB clients such as scrcpy, Android Studio, or ADB Wi-Fi, as it will disconnect them."))
+
         # Force codepage
         self.force_codepage_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Force codepage to"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
         self.force_codepage_checkbox.SetToolTip(_("Uses specified code page instead of system code page"))
@@ -325,6 +329,7 @@ class AdvancedSettings(wx.Dialog):
         self.sanitize_support_files.SetValue(parent_win.config.sanitize_support_files)
         self.kb_index_cb.SetValue(parent_win.config.kb_index)
         self.auto_detect_devices_checkbox.SetValue(getattr(parent_win.config, 'auto_detect_devices', True))
+        self.kill_adb_on_exit_checkbox.SetValue(getattr(parent_win.config, 'kill_adb_on_exit', False))
         self.force_codepage_checkbox.SetValue(parent_win.config.force_codepage)
         self.reboot_to_system_timeout.SetValue(str(parent_win.config.reboot_to_system_timeout))
         self.delete_bundled_libs.SetValue(parent_win.config.delete_bundled_libs)
@@ -377,7 +382,7 @@ class AdvancedSettings(wx.Dialog):
         fgs1.Add(self.sanitize_support_files, 0, wx.EXPAND)
         fgs1.Add(self.kb_index_cb, 0, wx.EXPAND)
         fgs1.Add(self.auto_detect_devices_checkbox, 0, wx.EXPAND)
-        fgs1.Add((0, 0), 0, wx.EXPAND)
+        fgs1.Add(self.kill_adb_on_exit_checkbox, 0, wx.EXPAND)
 
         for package_key in self.rooting_app_package_controls:
             fgs1.Add(self.rooting_app_package_labels[package_key], 0, wx.ALIGN_CENTER_VERTICAL)
@@ -585,6 +590,10 @@ class AdvancedSettings(wx.Dialog):
             if self.auto_detect_devices_checkbox.GetValue() != getattr(parent_win.config, 'auto_detect_devices', True):
                 sys.stdout.write(f"Setting Auto-detect connected devices to: {self.auto_detect_devices_checkbox.GetValue()}\n")
             parent_win.config.auto_detect_devices = self.auto_detect_devices_checkbox.GetValue()
+
+            if self.kill_adb_on_exit_checkbox.GetValue() != getattr(parent_win.config, 'kill_adb_on_exit', False):
+                sys.stdout.write(f"Setting Kill ADB server on exit to: {self.kill_adb_on_exit_checkbox.GetValue()}\n")
+            parent_win.config.kill_adb_on_exit = self.kill_adb_on_exit_checkbox.GetValue()
 
             for package_key, package_control in self.rooting_app_package_controls.items():
                 package_name = package_control.GetValue().strip()

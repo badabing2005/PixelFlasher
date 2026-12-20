@@ -41,6 +41,7 @@ import math
 import ntpath
 import os
 import shutil
+import socket
 import sqlite3 as sl
 import sys
 import tempfile
@@ -1005,6 +1006,48 @@ def adb_kill_server(self):
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while killing adb server.")
         puml(":Encountered an error while killing adb server;<<#red>>\n")
         traceback.print_exc()
+
+
+# ============================================================================
+#                          Function adb_kill_server_on_exit
+# ============================================================================
+def adb_kill_server_on_exit(timeout: float = 3.0):
+    """Stop the ADB server on application exit without respawning it."""
+    try:
+        adb = get_adb()
+        if not adb:
+            return
+        env = get_env_variables() or os.environ
+        host = env.get('ANDROID_ADB_SERVER_ADDRESS') or os.environ.get('ANDROID_ADB_SERVER_ADDRESS') or '127.0.0.1'
+        raw_port = env.get('ANDROID_ADB_SERVER_PORT') or os.environ.get('ANDROID_ADB_SERVER_PORT') or '5037'
+        try:
+            port = int(str(raw_port).strip())
+            if not (1 <= port <= 65535):
+                port = 5037
+        except Exception:
+            port = 5037
+        # Skip spawning adb if no server is currently listening
+        try:
+            with socket.create_connection((host, port), timeout=0.5):
+                pass
+        except OSError:
+            return
+        print("Killing ADB server on exit ...")
+        puml(":adb kill-server (on exit);\n", True)
+        kwargs = {
+            'stdin': subprocess.DEVNULL,
+            'stdout': subprocess.PIPE,
+            'stderr': subprocess.PIPE,
+            'timeout': timeout,
+            'env': env,
+        }
+        if sys.platform == 'win32':
+            kwargs['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        subprocess.run([adb, 'kill-server'], **kwargs)
+    except subprocess.TimeoutExpired:
+        print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: adb kill-server timed out on exit.")
+    except Exception as e:
+        debug(f"Encountered an error while killing adb server on exit: {e}")
 
 
 # ============================================================================

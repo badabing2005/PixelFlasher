@@ -110,7 +110,7 @@ from magisk_modules import MagiskModules
 from pif_manager import PifManager
 from message_box_ex import MessageBoxEx
 import self_update
-from pf_modules import (adb_kill_server, auto_resize_boot_list,
+from pf_modules import (adb_kill_server, adb_kill_server_on_exit, auto_resize_boot_list,
     check_platform_tools, flash_phone, live_flash_boot_phone,
     patch_boot_img, populate_boot_list, process_file, kb_stats_ui,
     select_firmware, set_flash_button_state,
@@ -2806,6 +2806,9 @@ class PixelFlasher(wx.Frame):
                 if dip_wh is not None:
                     self.config.width, self.config.height = dip_wh
             self.config.save(get_config_file_path())
+            if getattr(self.config, 'kill_adb_on_exit', False):
+                with contextlib.suppress(Exception):
+                    adb_kill_server_on_exit()
         puml(":Exit PixelFlasher;<<#palegreen>>\nend\n@enduml\n")
         wx.Exit()
 

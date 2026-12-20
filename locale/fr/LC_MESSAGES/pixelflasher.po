@@ -3772,6 +3772,16 @@ msgstr ""
 "Surveille automatiquement les appareils ADB/Fastboot connectés, déconnectés ou changeant de mode lorsque l'application est inactive.\n"
 "Se met automatiquement en pause pendant le flash, le patch et les autres opérations."
 
+msgid "Kill ADB server on exit"
+msgstr "Arrêter le serveur ADB à la fermeture"
+
+msgid ""
+"Stop the ADB server (adb kill-server) when PixelFlasher exits so adb does not stay running in the background.\n"
+"Do not enable this if you use other ADB clients such as scrcpy, Android Studio, or ADB Wi-Fi, as it will disconnect them."
+msgstr ""
+"Arrête le serveur ADB (adb kill-server) à la fermeture de PixelFlasher afin qu'adb ne continue pas de s'exécuter en arrière-plan.\n"
+"N'activez pas cette option si vous utilisez d'autres clients ADB tels que scrcpy, Android Studio ou ADB Wi-Fi, car cela les déconnectera."
+
 msgid "BakaSU Package Name"
 msgstr "Nom du paquet BakaSU"
 

@@ -1,0 +1,131 @@
+# This file is part of PixelFlasher https://github.com/badabing2005/PixelFlasher
+#
+# Copyright (C) 2026 Badabing2005
+# SPDX-FileCopyrightText: 2026 Badabing2005
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License
+# for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+name: Update Downloads Badge
+
+on:
+  schedule:
+    # Runs once a day at 03:17 UTC (change to '17 3 * * 1' for weekly)
+    - cron: '17 3 * * *'
+  release:
+    types: [published, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-downloads-badge
+  cancel-in-progress: false
+
+jobs:
+  update-badge:
+    if: github.repository == 'badabing2005/PixelFlasher'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Calculate all-time release downloads
+        id: stats
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_OFFSET: 0
+        run: |
+          set -euo pipefail
+
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > releases.json
+          RELEASE_COUNT=$(jq -s '[.[][]] | length' releases.json)
+          API_TOTAL=$(jq -s '[.[][].assets[]?.download_count] | add // 0' releases.json)
+          TOTAL=$((API_TOTAL + BASE_OFFSET))
+
+          echo "Releases counted: ${RELEASE_COUNT}"
+          echo "API downloads total: ${API_TOTAL}"
+          echo "All-time total (with offset ${BASE_OFFSET}): ${TOTAL}"
+
+          BADGE_MESSAGE=$(python3 - "$TOTAL" <<'EOF'
+          import json, sys
+
+          total = int(sys.argv[1])
+
+          def format_metric(n: int) -> str:
+              if n >= 999_500:
+                  val = n / 1_000_000
+                  s = f"{val:.1f}".rstrip("0").rstrip(".") if val < 100 else f"{round(val)}"
+                  return f"{s}M"
+              if n >= 1_000:
+                  val = n / 1_000
+                  s = f"{val:.1f}".rstrip("0").rstrip(".") if val < 100 else f"{round(val)}"
+                  return f"{s}k"
+              return str(n)
+
+          message = f"{format_metric(total)} total"
+          payload = {
+              "schemaVersion": 1,
+              "label": "downloads",
+              "message": message,
+              "color": "brightgreen" if total > 0 else "lightgrey",
+              "cacheSeconds": 3600,
+          }
+          with open("downloads.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2)
+              f.write("\n")
+
+          print(message)
+          EOF
+          )
+
+          echo "message=${BADGE_MESSAGE}" >> "$GITHUB_OUTPUT"
+          cat downloads.json
+
+      - name: Publish downloads.json to badges branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BADGE_MESSAGE: ${{ steps.stats.outputs.message }}
+        run: |
+          set -euo pipefail
+
+          git init badges-repo
+          cd badges-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          set +e
+          git ls-remote --exit-code --heads origin badges >/dev/null 2>&1
+          status=$?
+          set -e
+
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin badges
+            git checkout -b badges FETCH_HEAD
+          elif [ "$status" -eq 2 ]; then
+            git checkout --orphan badges
+          else
+            echo "Failed to check remote badges branch (exit code: $status)" >&2
+            exit "$status"
+          fi
+
+          cp ../downloads.json downloads.json
+          git add downloads.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update total downloads badge (${BADGE_MESSAGE})"
+            git push origin badges
+          else
+            echo "Download badge unchanged (${BADGE_MESSAGE}); skipping push."
+          fi

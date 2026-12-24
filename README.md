@@ -286,6 +286,7 @@ File|Description
 [PixelFlasher_MacOS.dmg](https://github.com/badabing2005/PixelFlasher/releases/latest/download/PixelFlasher_MacOS.dmg)|Universal MacOS (11+) standalone executable (recommended for **MacOS**)
 [PixelFlasher_MacOS_legacy.dmg](https://github.com/badabing2005/PixelFlasher/releases/latest/download/PixelFlasher_MacOS_legacy.dmg)|x86_64 MacOS standalone executable (to be used on older MacOS devices)
 [PixelFlasher_Ubuntu_24_04](https://github.com/badabing2005/PixelFlasher/releases/latest/download/PixelFlasher_Ubuntu_24_04)|Built on Ubuntu 24.04 Linux standalone x64 binary (recommended for **Linux**)
+[PixelFlasher_Ubuntu_24_04_arm64](https://github.com/badabing2005/PixelFlasher/releases/latest/download/PixelFlasher_Ubuntu_24_04_arm64)|Built on Ubuntu 24.04 Linux standalone arm64 binary (for **Linux arm64 / aarch64**, e.g. Raspberry Pi)
 [PixelFlasher_Ubuntu_22_04](https://github.com/badabing2005/PixelFlasher/releases/latest/download/PixelFlasher_Ubuntu_22_04)|Built on Ubuntu 22.04 Linux standalone x64 binary
 
 ### Supported platforms  

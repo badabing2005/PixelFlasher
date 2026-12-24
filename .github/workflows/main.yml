@@ -67,6 +67,7 @@ jobs:
       build_windows_arm64: ${{ steps.check_artifacts.outputs.build_windows_arm64 }}
       build_ubuntu_22_04: ${{ steps.check_artifacts.outputs.build_ubuntu_22_04 }}
       build_ubuntu_24_04: ${{ steps.check_artifacts.outputs.build_ubuntu_24_04 }}
+      build_ubuntu_24_04_arm64: ${{ steps.check_artifacts.outputs.build_ubuntu_24_04_arm64 }}
       build_mac: ${{ steps.check_artifacts.outputs.build_mac }}
       build_appimage: ${{ steps.check_artifacts.outputs.build_appimage }}
       artifact_runs: ${{ steps.check_artifacts.outputs.artifact_runs }}
@@ -97,6 +98,7 @@ jobs:
             ["PixelFlasher-ARM64.exe Artifacts"]="build_windows_arm64"
             ["PixelFlasher_Ubuntu_22_04 Artifacts"]="build_ubuntu_22_04"
             ["PixelFlasher_Ubuntu_24_04 Artifacts"]="build_ubuntu_24_04"
+            ["PixelFlasher_Ubuntu_24_04_arm64 Artifacts"]="build_ubuntu_24_04_arm64"
             ["PixelFlasher_MacOS.dmg Artifacts"]="build_mac"
             ["PixelFlasher-x86_64.AppImage Artifacts"]="build_appimage"
           )
@@ -206,6 +208,12 @@ jobs:
     uses: ./.github/workflows/ubuntu_24_04.yml
     secrets: inherit
 
+  build_ubuntu_24_04_arm64:
+    needs: check_artifacts
+    if: ${{ needs.check_artifacts.outputs.build_ubuntu_24_04_arm64 == 'true' }}
+    uses: ./.github/workflows/ubuntu_24_04_arm64.yml
+    secrets: inherit
+
   build_mac:
     needs: check_artifacts
     if: ${{ needs.check_artifacts.outputs.build_mac == 'true' }}
@@ -220,7 +228,7 @@ jobs:
 
   deploy:
     # Make deploy conditional on the check_artifacts job and all build jobs
-    needs: [check_artifacts, build_windows, build_windows_arm64, build_ubuntu_22_04, build_ubuntu_24_04, build_mac, build_appimage]
+    needs: [check_artifacts, build_windows, build_windows_arm64, build_ubuntu_22_04, build_ubuntu_24_04, build_ubuntu_24_04_arm64, build_mac, build_appimage]
     # Run only on tag push or manual workflow run, and even if some builds are skipped
     if: always() && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
 
@@ -262,6 +270,7 @@ jobs:
             "PixelFlasher-ARM64.exe Artifacts"
             "PixelFlasher_Ubuntu_22_04 Artifacts"
             "PixelFlasher_Ubuntu_24_04 Artifacts"
+            "PixelFlasher_Ubuntu_24_04_arm64 Artifacts"
             "PixelFlasher_MacOS.dmg Artifacts"
             "PixelFlasher-x86_64.AppImage Artifacts"
           )
@@ -286,8 +295,9 @@ jobs:
           echo "Artifact runs from previous job: $ARTIFACT_RUNS"
 
           for ARTIFACT in "${ARTIFACTS[@]}"; do
-            # Check if the artifact was already downloaded
-            ARTIFACT_FILES=$(find release -type f | grep -i "$(echo $ARTIFACT | cut -d' ' -f1)" || true)
+            # Check if the artifact was already downloaded (exact filename match to avoid prefix collisions)
+            ARTIFACT_PREFIX=$(echo "$ARTIFACT" | cut -d' ' -f1)
+            ARTIFACT_FILES=$(find release -type f \( -iname "${ARTIFACT_PREFIX}" -o -iname "${ARTIFACT_PREFIX}.sha256" \) || true)
             if [[ -z "$ARTIFACT_FILES" ]]; then
               echo "Need to find $ARTIFACT in previous runs..."
 
@@ -338,7 +348,8 @@ jobs:
           # If we're missing any required artifacts, fail the deploy
           MISSING_ARTIFACTS=false
           for ARTIFACT in "${ARTIFACTS[@]}"; do
-            ARTIFACT_FILES=$(find release -type f | grep -i "$(echo $ARTIFACT | cut -d' ' -f1)" || true)
+            ARTIFACT_PREFIX=$(echo "$ARTIFACT" | cut -d' ' -f1)
+            ARTIFACT_FILES=$(find release -type f \( -iname "${ARTIFACT_PREFIX}" -o -iname "${ARTIFACT_PREFIX}.sha256" \) || true)
             if [[ -z "$ARTIFACT_FILES" ]]; then
               echo "ERROR: Failed to find artifact: $ARTIFACT"
               MISSING_ARTIFACTS=true

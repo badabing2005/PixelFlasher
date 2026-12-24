@@ -1,10 +1,29 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+import platform
 
 block_cipher = None
 
+arch = platform.machine().lower()
+if arch in ('aarch64', 'arm64'):
+    linux_binaries = [
+        ('bin/7zzs-linux-arm64', 'bin'),
+    ]
+    for optional_bin in ('bin/erofs-extract-linux-arm64', 'bin/pluck-linux-arm64'):
+        if os.path.exists(optional_bin):
+            linux_binaries.append((optional_bin, 'bin'))
+        else:
+            print(f"WARNING: {optional_bin} not found; skipping from aarch64 bundle")
+else:
+    linux_binaries = [
+        ('bin/7zzs', 'bin'),
+        ('bin/erofs-extract-linux-amd64', 'bin'),
+        ('bin/pluck-linux-amd64', 'bin'),
+    ]
+
 a = Analysis(['PixelFlasher.py'],
              pathex=['.'],
-             binaries=[('bin/7zzs', 'bin'), ('bin/erofs-extract-linux-amd64', 'bin'), ('bin/pluck-linux-amd64', 'bin')],
+             binaries=linux_binaries,
              datas=[
                 ("images/icon-64.png", "images"),
                 ("images/icon-dark-64.png", "images"),

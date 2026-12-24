@@ -111,6 +111,7 @@ class Config():
         self.use_busybox_shell = False
         self.linux_file_explorer = ''
         self.linux_shell = ''
+        self.macos_terminal = ''
         self.firmware_has_init_boot = False
         self.rom_has_init_boot = False
         self.show_recovery_patching_option = False
@@ -343,6 +344,8 @@ class Config():
                     conf.linux_file_explorer = data['linux_file_explorer']
                 with contextlib.suppress(KeyError):
                     conf.linux_shell = data['linux_shell']
+                with contextlib.suppress(KeyError):
+                    conf.macos_terminal = data['macos_terminal']
                 with contextlib.suppress(KeyError):
                     conf.firmware_has_init_boot = data['firmware_has_init_boot']
                 with contextlib.suppress(KeyError):
@@ -593,6 +596,7 @@ class Config():
             'use_busybox_shell': self.use_busybox_shell,
             'linux_file_explorer': self.linux_file_explorer,
             'linux_shell': self.linux_shell,
+            'macos_terminal': self.macos_terminal,
             'firmware_has_init_boot': self.firmware_has_init_boot,
             'rom_has_init_boot': self.rom_has_init_boot,
             'show_recovery_patching_option': self.show_recovery_patching_option,

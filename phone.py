@@ -7219,11 +7219,7 @@ add_hosts_module
                     debug(theCmd)
                     subprocess.Popen(theCmd, start_new_session=True)
                 elif sys.platform.startswith("darwin"):
-                    script_file = tempfile.NamedTemporaryFile(delete=False, suffix='.sh')
-                    script_file.write(f'#!/bin/bash\n{theCmd}\nrm "{script_file.name}"'.encode('utf-8'))
-                    script_file.close()
-                    os.chmod(script_file.name, 0o755)
-                    subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "{script_file.name}"'], start_new_session=True, env=get_env_variables())
+                    run_in_macos_terminal(theCmd, detached=True, env=get_env_variables())
                 return 0
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: The Device: {self.id} is not in adb mode.")
@@ -7266,11 +7262,7 @@ add_hosts_module
                     print(theCmd)
                     subprocess.Popen(theCmd, shell=True, start_new_session=True)
                 elif sys.platform.startswith("darwin"):
-                    script_file = tempfile.NamedTemporaryFile(delete=False, suffix='.sh')
-                    script_file.write(f'#!/bin/bash\n{theCmd}\nrm "{script_file.name}"'.encode('utf-8'))
-                    script_file.close()
-                    os.chmod(script_file.name, 0o755)
-                    subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "{script_file.name}"'], start_new_session=True, env=get_env_variables())
+                    run_in_macos_terminal(theCmd, detached=True, env=get_env_variables())
                 return 0
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: The Device: {self.id} is not in adb mode.")
@@ -7308,16 +7300,7 @@ add_hosts_module
                     debug(theCmd)
                     res = run_shell3(theCmd, detached=True)
                 elif sys.platform.startswith("darwin"):
-                    script_file = tempfile.NamedTemporaryFile(delete=False, suffix='.sh')
-                    script_file_content = f'#!/bin/bash\n{theCmd}\nrm "{script_file.name}"'
-                    debug(script_file_content)
-                    script_file.write(script_file_content.encode('utf-8'))
-                    script_file.close()
-                    os.chmod(script_file.name, 0o755)
-                    theCmd = f"osascript -e 'tell application \"Terminal\" to do script \"{script_file.name}\"'"
-                    debug(theCmd)
-                    # subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "{script_file.name}"'], start_new_session=True, env=get_env_variables())
-                    res = run_shell3(theCmd, detached=True, env=get_env_variables())
+                    run_in_macos_terminal(theCmd, detached=True, env=get_env_variables())
                 return 0
             else:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: The Device: {self.id} is not in adb mode.")

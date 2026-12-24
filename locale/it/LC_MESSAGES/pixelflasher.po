@@ -3787,6 +3787,29 @@ msgstr ""
 "Arresta il server ADB (adb kill-server) all'uscita da PixelFlasher in modo che adb non resti in esecuzione in background.\n"
 "Non abilitare questa opzione se utilizzi altri client ADB come scrcpy, Android Studio o ADB Wi-Fi, poiché li disconnetterà."
 
+msgid "macOS Terminal:"
+msgstr "Terminale macOS:"
+
+msgid ""
+"Select or enter the macOS terminal app used for adb shell, logcat, scrcpy, and opening shells.\n"
+"Default: Terminal\n"
+"Presets: Terminal, iTerm2, Ghostty, Kitty, Alacritty, WezTerm, Warp.\n"
+"You can also enter a .app path, a CLI binary path, or a custom command template using {script} (and optionally {dir})."
+msgstr ""
+"Seleziona o inserisci l'app terminale macOS utilizzata per adb shell, logcat, scrcpy e l'apertura di shell.\n"
+"Predefinito: Terminal\n"
+"Preimpostazioni: Terminal, iTerm2, Ghostty, Kitty, Alacritty, WezTerm, Warp.\n"
+"Puoi anche inserire un percorso .app, un percorso binario CLI o un modello di comando personalizzato usando {script} (e facoltativamente {dir})."
+
+msgid "Browse for a terminal application (.app) or executable"
+msgstr "Sfoglia per un'applicazione terminale (.app) o un eseguibile"
+
+msgid "Select macOS Terminal Application"
+msgstr "Seleziona applicazione terminale macOS"
+
+msgid "Applications (*.app)|*.app|All files (*)|*"
+msgstr "Applicazioni (*.app)|*.app|Tutti i file (*)|*"
+
 msgid "BakaSU Package Name"
 msgstr "Nome Pacchetto BakaSU"
 

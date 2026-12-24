@@ -3480,6 +3480,25 @@ msgid ""
 "Do not enable this if you use other ADB clients such as scrcpy, Android Studio, or ADB Wi-Fi, as it will disconnect them."
 msgstr ""
 
+msgid "macOS Terminal:"
+msgstr ""
+
+msgid ""
+"Select or enter the macOS terminal app used for adb shell, logcat, scrcpy, and opening shells.\n"
+"Default: Terminal\n"
+"Presets: Terminal, iTerm2, Ghostty, Kitty, Alacritty, WezTerm, Warp.\n"
+"You can also enter a .app path, a CLI binary path, or a custom command template using {script} (and optionally {dir})."
+msgstr ""
+
+msgid "Browse for a terminal application (.app) or executable"
+msgstr ""
+
+msgid "Select macOS Terminal Application"
+msgstr ""
+
+msgid "Applications (*.app)|*.app|All files (*)|*"
+msgstr ""
+
 msgid "BakaSU Package Name"
 msgstr ""
 

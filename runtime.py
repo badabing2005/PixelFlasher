@@ -51,6 +51,7 @@ import os
 import platform
 import queue
 import re
+import shlex
 import shutil
 import signal
 import sqlite3 as sl
@@ -129,6 +130,16 @@ _system_code_page = None
 _rooting_app_packages = {}
 # _file_explorer = ''
 _linux_shell = ''
+_macos_terminal = ''
+MACOS_TERMINAL_PRESETS = [
+    "Terminal",
+    "iTerm2",
+    "Ghostty",
+    "Kitty",
+    "Alacritty",
+    "WezTerm",
+    "Warp",
+]
 _patched_with = ''
 # _customize_font = False
 # _pf_font_face = ''
@@ -1227,6 +1238,298 @@ def set_linux_shell(value) -> None:
 
 
 # ============================================================================
+#                             Function get_macos_terminal
+# ============================================================================
+def get_macos_terminal() -> str:
+    global _macos_terminal
+    return _macos_terminal
+
+
+# ============================================================================
+#                             Function set_macos_terminal
+# ============================================================================
+def set_macos_terminal(value) -> None:
+    global _macos_terminal
+    _macos_terminal = (value or '').strip()
+
+
+# ============================================================================
+#                  Function _escape_applescript_string
+# ============================================================================
+def _escape_applescript_string(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+# ============================================================================
+#                 Function _parse_macos_terminal_setting
+# ============================================================================
+def _parse_macos_terminal_setting(terminal_setting: Optional[str]) -> tuple[str, str, bool, bool]:
+    """Classify a macOS terminal setting into (key, target, is_app_bundle, is_cli_binary)."""
+    raw = (terminal_setting or "").strip()
+    if not raw:
+        return ("terminal", "Terminal", False, False)
+
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+        raw = raw[1:-1].strip()
+    if not raw:
+        return ("terminal", "Terminal", False, False)
+
+    expanded = os.path.expanduser(raw)
+    if expanded.lower().endswith(".app/"):
+        expanded = expanded.rstrip("/")
+
+    # If the user pointed inside a GUI-only .app bundle (e.g. iTerm.app/Contents/MacOS/iTerm2),
+    # normalize back to the .app root so AppleScript / `open -a` launches it cleanly.
+    lower_expanded = expanded.lower()
+    marker = ".app/contents/macos/"
+    if marker in lower_expanded:
+        app_root = expanded[:lower_expanded.index(marker) + 4]
+        app_key = os.path.basename(app_root).lower()[:-4]
+        if app_key in ("terminal", "iterm", "iterm2", "warp"):
+            expanded = app_root
+
+    is_app_bundle = expanded.lower().endswith(".app")
+    is_cli_binary = ("/" in expanded) and not is_app_bundle
+    base_name = os.path.basename(expanded).lower()
+    key = base_name[:-4] if base_name.endswith(".app") else base_name
+    return (key, expanded, is_app_bundle, is_cli_binary)
+
+
+# ============================================================================
+#                  Function macos_terminal_uses_command_suffix
+# ============================================================================
+def macos_terminal_uses_command_suffix(terminal_setting: Optional[str]) -> bool:
+    """Return True when the macOS terminal launches scripts via `open -a <app> <script>`."""
+    raw = (terminal_setting or "").strip()
+    if "{script}" in raw:
+        return False
+    key, _target, _is_app_bundle, is_cli_binary = _parse_macos_terminal_setting(raw)
+    if key in ("terminal", "iterm", "iterm2", "ghostty", "kitty", "alacritty", "wezterm", "wezterm-gui"):
+        return False
+    if is_cli_binary:
+        return False
+    return True
+
+
+# ============================================================================
+#                 Function build_macos_terminal_script_command
+# ============================================================================
+def build_macos_terminal_script_command(terminal_setting: Optional[str], script_path: str) -> list[str]:
+    """Build argv to execute a shell script in the configured macOS terminal."""
+    raw = (terminal_setting or "").strip()
+    if "{script}" in raw:
+        tokens = shlex.split(raw)
+        if not tokens:
+            raise ValueError("Empty macOS terminal command template.")
+        argv = [token.replace("{script}", script_path) for token in tokens]
+        argv[0] = os.path.expanduser(argv[0])
+        return argv
+
+    key, target, is_app_bundle, is_cli_binary = _parse_macos_terminal_setting(raw)
+    quoted_script = shlex.quote(script_path)
+
+    if key == "terminal":
+        app_target = target if is_app_bundle else "Terminal"
+        return [
+            "osascript",
+            "-e",
+            f'tell application "{_escape_applescript_string(app_target)}" to do script "{_escape_applescript_string(quoted_script)}"',
+        ]
+
+    if key in ("iterm", "iterm2"):
+        if is_app_bundle:
+            tell_target = f'tell application "{_escape_applescript_string(target)}"'
+        else:
+            tell_target = 'tell application id "com.googlecode.iterm2"'
+        return [
+            "osascript",
+            "-e",
+            tell_target,
+            "-e",
+            "activate",
+            "-e",
+            f'create window with default profile command "{_escape_applescript_string(quoted_script)}"',
+            "-e",
+            "end tell",
+        ]
+
+    if key == "ghostty":
+        if is_cli_binary:
+            return [target, "-e", script_path]
+        app_target = target if is_app_bundle else "Ghostty"
+        return ["open", "-na", app_target, "--args", "-e", script_path]
+
+    if key == "kitty":
+        if is_cli_binary:
+            return [target, script_path]
+        app_target = target if is_app_bundle else "kitty"
+        return ["open", "-na", app_target, "--args", script_path]
+
+    if key == "alacritty":
+        if is_cli_binary:
+            return [target, "-e", script_path]
+        app_target = target if is_app_bundle else "Alacritty"
+        return ["open", "-na", app_target, "--args", "-e", script_path]
+
+    if key in ("wezterm", "wezterm-gui"):
+        if is_cli_binary:
+            return [target, "start", "--", script_path]
+        app_target = target if is_app_bundle else "WezTerm"
+        return ["open", "-na", app_target, "--args", "start", "--", script_path]
+
+    if key == "warp":
+        app_target = target if is_app_bundle else "Warp"
+        return ["open", "-a", app_target, script_path]
+
+    if is_cli_binary:
+        return [target, "-e", script_path]
+
+    return ["open", "-a", target, script_path]
+
+
+# ============================================================================
+#               Function build_macos_terminal_dir_command
+# ============================================================================
+def build_macos_terminal_dir_command(terminal_setting: Optional[str], dir_path: str) -> tuple[list[str], Optional[str]]:
+    """Build (argv, cwd) to open a directory in the configured macOS terminal."""
+    raw = (terminal_setting or "").strip()
+    if "{dir}" in raw:
+        tokens = shlex.split(raw)
+        if not tokens:
+            raise ValueError("Empty macOS terminal command template.")
+        argv = [token.replace("{dir}", dir_path) for token in tokens]
+        argv[0] = os.path.expanduser(argv[0])
+        return (argv, None)
+
+    key, target, is_app_bundle, is_cli_binary = _parse_macos_terminal_setting(raw)
+
+    if key == "terminal":
+        app_target = target if is_app_bundle else "Terminal"
+        return (["open", "-a", app_target, dir_path], None)
+
+    if key in ("iterm", "iterm2"):
+        if is_app_bundle:
+            return (["open", "-a", target, dir_path], None)
+        return (["open", "-b", "com.googlecode.iterm2", dir_path], None)
+
+    if key == "ghostty":
+        if is_cli_binary:
+            return ([target, f"--working-directory={dir_path}"], None)
+        app_target = target if is_app_bundle else "Ghostty"
+        return (["open", "-na", app_target, "--args", f"--working-directory={dir_path}"], None)
+
+    if key == "kitty":
+        if is_cli_binary:
+            return ([target, "--directory", dir_path], None)
+        app_target = target if is_app_bundle else "kitty"
+        return (["open", "-na", app_target, "--args", "--directory", dir_path], None)
+
+    if key == "alacritty":
+        if is_cli_binary:
+            return ([target, "--working-directory", dir_path], None)
+        app_target = target if is_app_bundle else "Alacritty"
+        return (["open", "-na", app_target, "--args", "--working-directory", dir_path], None)
+
+    if key in ("wezterm", "wezterm-gui"):
+        if is_cli_binary:
+            return ([target, "start", "--cwd", dir_path], None)
+        app_target = target if is_app_bundle else "WezTerm"
+        return (["open", "-na", app_target, "--args", "start", "--cwd", dir_path], None)
+
+    if key == "warp":
+        app_target = target if is_app_bundle else "Warp"
+        return (["open", "-a", app_target, dir_path], None)
+
+    if is_cli_binary:
+        return ([target], dir_path)
+
+    return (["open", "-a", target, dir_path], None)
+
+
+# ============================================================================
+#                    Function _resolve_macos_terminal
+# ============================================================================
+def _resolve_macos_terminal(terminal: Optional[str] = None) -> str:
+    if terminal is not None:
+        return terminal
+    configured = get_macos_terminal()
+    if configured:
+        return configured
+    cfg = get_config()
+    return getattr(cfg, "macos_terminal", "") if cfg else ""
+
+
+# ============================================================================
+#                    Function run_in_macos_terminal
+# ============================================================================
+def run_in_macos_terminal(
+    cmd: str,
+    detached: bool = True,
+    shell_method: Optional[str] = None,
+    env: Optional[dict] = None,
+    directory: Optional[str] = None,
+    terminal: Optional[str] = None,
+):
+    """Create a temporary launcher script and run `cmd` in the configured macOS terminal."""
+    terminal_setting = _resolve_macos_terminal(terminal)
+    proc_env = get_env_variables() if env is None else env
+    suffix = ".command" if macos_terminal_uses_command_suffix(terminal_setting) else ".sh"
+
+    script_file = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+    try:
+        lines = ["#!/bin/bash"]
+        if directory:
+            lines.append(f"cd {shlex.quote(directory)}")
+        lines.append(cmd)
+        lines.append(f"rm -f {shlex.quote(script_file.name)}")
+        script_file_content = "\n".join(lines) + "\n"
+        debug(script_file_content)
+        script_file.write(script_file_content.encode("utf-8"))
+        script_file.close()
+        os.chmod(script_file.name, 0o755)
+        argv = build_macos_terminal_script_command(terminal_setting, script_file.name)
+    except Exception:
+        with contextlib.suppress(Exception):
+            script_file.close()
+        with contextlib.suppress(Exception):
+            os.unlink(script_file.name)
+        raise
+
+    cmd_str = shlex.join(argv)
+    debug(cmd_str)
+    if shell_method in (None, "run_shell4"):
+        return subprocess.Popen(argv, start_new_session=detached, env=proc_env)
+    if shell_method == "run_shell3":
+        return run_shell3(cmd_str, detached=detached, env=proc_env)
+    if shell_method == "run_shell2":
+        return run_shell2(cmd_str, detached=detached)
+    if shell_method == "run_shell":
+        return run_shell(cmd_str)
+    return globals()[shell_method](cmd_str, detached=detached, env=proc_env)
+
+
+# ============================================================================
+#                       Function open_macos_terminal
+# ============================================================================
+def open_macos_terminal(dir_path: str, terminal: Optional[str] = None, env: Optional[dict] = None):
+    """Open `dir_path` in the configured macOS terminal."""
+    terminal_setting = _resolve_macos_terminal(terminal)
+    proc_env = get_env_variables() if env is None else env
+
+    if "{script}" in terminal_setting and "{dir}" not in terminal_setting:
+        return run_in_macos_terminal(
+            f'cd {shlex.quote(dir_path)} && exec "${{SHELL:-/bin/zsh}}" -l',
+            detached=True,
+            env=proc_env,
+            terminal=terminal_setting,
+        )
+
+    argv, cwd = build_macos_terminal_dir_command(terminal_setting, dir_path)
+    debug(shlex.join(argv))
+    return subprocess.Popen(argv, cwd=cwd, env=proc_env)
+
+
+# ============================================================================
 #                               Function get_is_ota
 # ============================================================================
 def get_ota() -> bool:
@@ -2101,12 +2404,28 @@ def update_all_devices_connection_status(connected_device_ids):
 #                        Function get_path_to_7z
 # ============================================================================
 def get_path_to_7z() -> str | None:
+    bundle_dir = get_bundle_dir()
     if sys.platform == "win32":
-        path_to_7z =  os.path.join(get_bundle_dir(),'bin', '7z.exe')
+        path_to_7z = os.path.join(bundle_dir, 'bin', '7z.exe')
     elif sys.platform == "darwin":
-        path_to_7z =  os.path.join(get_bundle_dir(),'bin', '7zz')
+        path_to_7z = os.path.join(bundle_dir, 'bin', '7zz')
     else:
-        path_to_7z =  os.path.join(get_bundle_dir(),'bin', '7zzs')
+        arch = platform.machine().lower()
+        if arch in ('aarch64', 'arm64'):
+            candidates = ('7zzs-linux-arm64', '7zz-linux-arm64')
+        else:
+            candidates = ('7zzs',)
+
+        path_to_7z = os.path.join(bundle_dir, 'bin', candidates[0])
+        for name in candidates:
+            candidate_path = os.path.join(bundle_dir, 'bin', name)
+            if os.path.exists(candidate_path):
+                return candidate_path
+
+        for sys_name in ('7zzs', '7zz', '7z'):
+            found = shutil.which(sys_name)
+            if found:
+                return found
 
     if not os.path.exists(path_to_7z):
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: {path_to_7z} is not found")
@@ -2323,7 +2642,8 @@ def open_terminal(self, path, isFile=False):
                                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: No suitable terminal found. Please set linux_shell in config.")
                                 return
             elif sys.platform.startswith("darwin"):
-                subprocess.Popen(["open", "-a", "Terminal", dir_path], env=get_env_variables())
+                configured_terminal = getattr(getattr(self, "config", None), "macos_terminal", None)
+                open_macos_terminal(dir_path, terminal=configured_terminal if configured_terminal else None, env=get_env_variables())
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while opening a terminal.")
         traceback.print_exc()
@@ -3055,10 +3375,17 @@ def get_erofs_extractor_path() -> str:
                 'erofs-extract',
             ]
     else:
-        names = [
-            'erofs-extract-linux-amd64',
-            'erofs-extract',
-        ]
+        arch = platform.machine().lower()
+        if arch in ('arm64', 'aarch64'):
+            names = [
+                'erofs-extract-linux-arm64',
+                'erofs-extract',
+            ]
+        else:
+            names = [
+                'erofs-extract-linux-amd64',
+                'erofs-extract',
+            ]
 
     for name in names:
         candidates.append(os.path.join(bundle_dir, 'bin', name))
@@ -3112,10 +3439,17 @@ def get_pluck_path() -> str:
                 'pluck',
             ]
     else:
-        names = [
-            'pluck-linux-amd64',
-            'pluck',
-        ]
+        arch = platform.machine().lower()
+        if arch in ('arm64', 'aarch64'):
+            names = [
+                'pluck-linux-arm64',
+                'pluck',
+            ]
+        else:
+            names = [
+                'pluck-linux-amd64',
+                'pluck',
+            ]
 
     for name in names:
         candidates.append(os.path.join(bundle_dir, 'bin', name))
@@ -12501,19 +12835,13 @@ def run_tool(tool_details):
                 # Dynamic function invocation
                 res = globals()[shell_method](theCmd, detached=detached)
         elif sys.platform.startswith("darwin"):
-            script_file = tempfile.NamedTemporaryFile(delete=False, suffix='.sh')
-            script_file_content = f'#!/bin/bash\n{theCmd}\nrm "{script_file.name}"'
-            debug(script_file_content)
-            script_file.write(script_file_content.encode('utf-8'))
-            script_file.close()
-            os.chmod(script_file.name, 0o755)
-            theCmd = f"osascript -e 'tell application \"Terminal\" to do script \"{script_file.name}\"'"
-            debug(theCmd)
-            if shell_method == 'run_shell4':
-                subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "{script_file.name}"'], start_new_session=detached, env=get_env_variables())
-            else:
-                # Dynamic function invocation with additional environment variables
-                res = globals()[shell_method](theCmd, detached=detached, env=get_env_variables())
+            res = run_in_macos_terminal(
+                theCmd,
+                detached=detached,
+                shell_method=shell_method,
+                env=get_env_variables(),
+                directory=directory or None,
+            )
 
         return 0
     except Exception as e:

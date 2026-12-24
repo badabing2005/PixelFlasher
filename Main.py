@@ -960,6 +960,9 @@ class PixelFlasher(wx.Frame):
             # load Linux Shell
             set_linux_shell(self.config.linux_shell)
 
+            # load macOS Terminal
+            set_macos_terminal(self.config.macos_terminal)
+
             # load firmware_has_init_boot
             set_firmware_has_init_boot(self.config.firmware_has_init_boot)
 

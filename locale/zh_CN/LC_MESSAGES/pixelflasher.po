@@ -3781,6 +3781,29 @@ msgstr ""
 "退出 PixelFlasher 时停止 ADB 服务（adb kill-server），避免 adb 在后台持续运行。\n"
 "如果你使用 scrcpy、Android Studio 或 ADB Wi-Fi 等其他 ADB 客户端，请勿启用此选项，否则会断开它们的连接。"
 
+msgid "macOS Terminal:"
+msgstr "macOS 终端："
+
+msgid ""
+"Select or enter the macOS terminal app used for adb shell, logcat, scrcpy, and opening shells.\n"
+"Default: Terminal\n"
+"Presets: Terminal, iTerm2, Ghostty, Kitty, Alacritty, WezTerm, Warp.\n"
+"You can also enter a .app path, a CLI binary path, or a custom command template using {script} (and optionally {dir})."
+msgstr ""
+"选择或输入用于 adb shell、logcat、scrcpy 和打开终端的 macOS 终端应用。\n"
+"默认：Terminal\n"
+"预设：Terminal、iTerm2、Ghostty、Kitty、Alacritty、WezTerm、Warp。\n"
+"也可以输入 .app 路径、CLI 可执行文件路径，或使用 {script}（以及可选的 {dir}）的自定义命令模板。"
+
+msgid "Browse for a terminal application (.app) or executable"
+msgstr "浏览选择终端应用（.app）或可执行文件"
+
+msgid "Select macOS Terminal Application"
+msgstr "选择 macOS 终端应用"
+
+msgid "Applications (*.app)|*.app|All files (*)|*"
+msgstr "应用程序 (*.app)|*.app|所有文件 (*)|*"
+
 msgid "BakaSU Package Name"
 msgstr "BakaSU 包名"
 

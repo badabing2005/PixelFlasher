@@ -37,7 +37,7 @@ import wx
 import images as images
 import webbrowser
 import sys
-from typing import Any
+from typing import Any, Optional
 from runtime import *
 from constants import *
 from config import DEFAULT_ROOTING_APP_PACKAGES
@@ -56,7 +56,7 @@ from ui_scaling import (
     make_text_ctrl,
     make_search_ctrl,
 )
-from custom_controls import ResizableButtonFilePickerCtrl, NoScrollChoice
+from custom_controls import ResizableButtonFilePickerCtrl, NoScrollChoice, NoScrollComboBox
 
 
 # ============================================================================
@@ -139,6 +139,32 @@ class AdvancedSettings(wx.Dialog):
             self.shell.SetToolTip(_("Set full path to Linux Shell.\nDefault: gnome-terminal"))
             shell_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
             shell_sizer.Add(self.shell, proportion=1, flag=wx.EXPAND)
+
+        # only add if we're on macOS
+        macos_terminal_label = None
+        macos_terminal_sizer = None
+        self.macos_terminal: Optional[NoScrollComboBox] = None
+        if sys.platform == "darwin":
+            macos_terminal_label = wx.StaticText(parent=scrolled_panel, label=_("macOS Terminal:"))
+            self.macos_terminal = NoScrollComboBox(
+                parent=scrolled_panel,
+                id=wx.ID_ANY,
+                choices=MACOS_TERMINAL_PRESETS,
+                size=dip_size(scrolled_panel, 260, -1),
+                style=wx.CB_DROPDOWN,
+            )
+            self.macos_terminal.SetToolTip(_(
+                "Select or enter the macOS terminal app used for adb shell, logcat, scrcpy, and opening shells.\n"
+                "Default: Terminal\n"
+                "Presets: Terminal, iTerm2, Ghostty, Kitty, Alacritty, WezTerm, Warp.\n"
+                "You can also enter a .app path, a CLI binary path, or a custom command template using {script} (and optionally {dir})."
+            ))
+            macos_terminal_browse_btn = make_button(parent=scrolled_panel, id=wx.ID_ANY, label=_("Browse"))
+            macos_terminal_browse_btn.SetToolTip(_("Browse for a terminal application (.app) or executable"))
+            macos_terminal_browse_btn.Bind(wx.EVT_BUTTON, self._on_browse_macos_terminal)
+            macos_terminal_sizer = wx.BoxSizer(orient=wx.HORIZONTAL)
+            macos_terminal_sizer.Add(self.macos_terminal, proportion=1, flag=wx.ALIGN_CENTER_VERTICAL)
+            macos_terminal_sizer.Add(macos_terminal_browse_btn, proportion=0, flag=wx.LEFT | wx.ALIGN_CENTER_VERTICAL, border=5)
 
         # Offer Patch methods
         self.patch_methods_checkbox = wx.CheckBox(parent=scrolled_panel, id=wx.ID_ANY, label=_("Offer Patch Methods"), pos=wx.DefaultPosition, size=wx.DefaultSize, style=0)
@@ -348,6 +374,8 @@ class AdvancedSettings(wx.Dialog):
         if sys.platform.startswith("linux"):
             self.file_explorer.SetValue(parent_win.config.linux_file_explorer)
             self.shell.SetValue(parent_win.config.linux_shell)
+        elif sys.platform == "darwin" and self.macos_terminal is not None:
+            self.macos_terminal.SetValue(getattr(parent_win.config, 'macos_terminal', '') or "Terminal")
 
         package_options_sizer = wx.BoxSizer(wx.HORIZONTAL)
         for checkbox in (self.patch_methods_checkbox, self.recovery_patch_checkbox, self.keep_temp_files_checkbox):
@@ -366,6 +394,14 @@ class AdvancedSettings(wx.Dialog):
             fgs1.Add(file_explorer_sizer, 1, wx.EXPAND)
             fgs1.Add(shell_label, 0, wx.EXPAND)
             fgs1.Add(shell_sizer, 1, wx.EXPAND)
+        elif (
+            sys.platform == "darwin"
+            and macos_terminal_label is not None
+            and macos_terminal_sizer is not None
+        ):
+            # only add if we're on macOS
+            fgs1.Add(macos_terminal_label, 0, wx.ALIGN_CENTER_VERTICAL)
+            fgs1.Add(macos_terminal_sizer, 1, wx.EXPAND)
 
         fgs1.Add(self.use_busybox_shell_checkbox, 0, wx.EXPAND)
         fgs1.Add(self.low_mem_checkbox, 0, wx.EXPAND)
@@ -488,6 +524,19 @@ class AdvancedSettings(wx.Dialog):
 
     def _on_use_custom_fontface(self, event):
         self.enable_disable_widgets()
+
+
+    def _on_browse_macos_terminal(self, event):
+        default_dir = "/Applications" if os.path.isdir("/Applications") else os.path.expanduser("~")
+        with wx.FileDialog(
+            self,
+            _("Select macOS Terminal Application"),
+            defaultDir=default_dir,
+            wildcard=_("Applications (*.app)|*.app|All files (*)|*"),
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
+        ) as fileDialog:
+            if fileDialog.ShowModal() == wx.ID_OK and self.macos_terminal is not None:
+                self.macos_terminal.SetValue(fileDialog.GetPath())
 
 
     def _onFontSelect(self, evt):
@@ -613,6 +662,15 @@ class AdvancedSettings(wx.Dialog):
                         sys.stdout.write(f"Setting Linux Shell to: {self.shell.GetValue()}\n")
                     set_linux_shell(self.shell.GetValue())
                     parent_win.config.linux_shell = self.shell.GetValue()
+            elif sys.platform == "darwin" and self.macos_terminal is not None:
+                with contextlib.suppress(Exception):
+                    new_terminal = self.macos_terminal.GetValue().strip()
+                    old_terminal = getattr(parent_win.config, 'macos_terminal', '') or ''
+                    if (new_terminal or "Terminal") != (old_terminal or "Terminal"):
+                        sys.stdout.write(f"Setting macOS Terminal to: {new_terminal or 'Terminal'}\n")
+                    saved_terminal = '' if new_terminal.lower() == 'terminal' else new_terminal
+                    set_macos_terminal(saved_terminal)
+                    parent_win.config.macos_terminal = saved_terminal
 
             parent_win.config.force_codepage = self.force_codepage_checkbox.GetValue()
             if self.code_page.GetValue() and self.code_page.GetValue().isnumeric():

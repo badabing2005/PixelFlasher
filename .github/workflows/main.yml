@@ -57,6 +57,11 @@ on:
       tags:
         description: 'Build tags'
 
+# Cancel superseded runs for the same branch/PR across all platforms, while keeping tag release runs intact
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   # Check each build job individually to see which artifacts already exist
   check_artifacts:

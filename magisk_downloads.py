@@ -110,7 +110,29 @@ class MagiskDownloads(wx.Dialog):
 
         list_sizer = wx.BoxSizer(wx.HORIZONTAL)
         # list control
-        self.il, [self.idx1] = create_scaled_image_list(self, [images.official_24], dip_icon_size=16)
+        self.il, [
+            self.idx_magisk,
+            self.idx_magisk_special,
+            self.idx_kernelsu,
+            self.idx_kernelsu_next,
+            self.idx_apatch,
+            self.idx_sukisu,
+            self.idx_wild_ksu,
+            self.idx_bakasu,
+        ] = create_scaled_image_list(
+            self,
+            [
+                images.magisk_48,
+                images.magisk_special_48,
+                images.kernelsu_48,
+                images.kernelsu_next_48,
+                images.apatch_48,
+                images.sukisu_48,
+                images.wild_ksu_48,
+                images.bakasu_48,
+            ],
+            dip_icon_size=16,
+        )
         self.list  = ListCtrl(self, -1, size=wx.Size(-1, max(dip(self, 160), self.GetCharHeight() * 10)), style = wx.LC_REPORT)
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
 
@@ -139,8 +161,23 @@ class MagiskDownloads(wx.Dialog):
         for apk in apks:
             index = self.list.InsertItem(i, apk.type if apk.type else '')
             if apk.type:
-                if apk.type in ('stable', 'beta', 'canary', 'debug'):
-                    self.list.SetItemColumnImage(i, 0, 0)
+                apk_type_lower = apk.type.lower()
+                if apk_type_lower.startswith('magisk special'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_magisk_special)
+                elif apk_type_lower.startswith('magisk') and 'zygote' not in apk_type_lower:
+                    self.list.SetItemColumnImage(i, 0, self.idx_magisk)
+                elif apk_type_lower.startswith('kernelsu-next'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_kernelsu_next)
+                elif apk_type_lower.startswith('kernelsu'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_kernelsu)
+                elif apk_type_lower.startswith('apatch'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_apatch)
+                elif apk_type_lower.startswith('sukisu'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_sukisu)
+                elif apk_type_lower.startswith('wild_ksu'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_wild_ksu)
+                elif apk_type_lower.startswith('bakasu'):
+                    self.list.SetItemColumnImage(i, 0, self.idx_bakasu)
                 else:
                     self.list.SetItemColumnImage(i, 0, -1)
             if apk.version:
@@ -367,6 +404,8 @@ class MagiskDownloads(wx.Dialog):
         device = get_phone(True)
         if not device:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: You must first select a valid device to be able to install.")
+            return
+        if not ensure_device_unlocked(device, parent=self, action_name=_("Install APK")):
             return
 
         if self.url and 'Namelesswonder' in self.url and not device.has_init_boot:

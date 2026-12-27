@@ -826,6 +826,10 @@ class Device():
         self._battery_details = None
         self._rooting_app_packages_info = None
         self._tmp_readable = None
+        self._user_unlocked = None
+        self._user_state = None
+        self._ce_available = None
+        self._was_bfu = False
         self._partitions: list[str] | None = None
         self.bootdevice_string: str | None = None
         self._bootloader_metadata = None
@@ -845,6 +849,9 @@ class Device():
         self._full_init_attempted = False
         self._vbmeta = None
         self._tmp_readable = None
+        self._user_unlocked = None
+        self._user_state = None
+        self._ce_available = None
         self._selinux_load_timestamp = None
         self._mount_count = None
         self._battery_details = None
@@ -877,6 +884,7 @@ class Device():
     def reset_caches_after_reboot(self):
         """Clear all cached properties and metadata when a reboot is detected."""
         self.invalidate_volatile_caches()
+        self._was_bfu = False
         self._full_props_loaded = False
         self._adb_device_info = None
         self._fastboot_device_info = None
@@ -1541,19 +1549,24 @@ class Device():
                 return
 
             # Single lightweight ADB shell probe:
-            # reads key props + boot_id + timeout-guarded root check + su --version
+            # reads key props + boot_id + BFU/AFU user unlock state + timeout-guarded root check + su --version
             probe_cmd = (
                 "printf 'BUILD=%s\\n' \"$(getprop ro.build.id 2>/dev/null)\"; "
                 "printf 'MODEL=%s\\n' \"$(getprop ro.product.model 2>/dev/null)\"; "
                 "printf 'DEVICE=%s\\n' \"$(getprop ro.product.device 2>/dev/null)\"; "
                 "printf 'HW=%s\\n' \"$(getprop ro.hardware 2>/dev/null)\"; "
                 "printf 'BOOTID=%s\\n' \"$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)\"; "
+                "printf 'CE_AVAIL=%s\\n' \"$(getprop sys.user.0.ce_available 2>/dev/null)\"; "
+                "printf 'CRYPTO_TYPE=%s\\n' \"$(getprop ro.crypto.type 2>/dev/null)\"; "
+                "printf 'CRYPTO_STATE=%s\\n' \"$(getprop ro.crypto.state 2>/dev/null)\"; "
                 "if command -v timeout >/dev/null 2>&1; then "
+                "  printf 'USER_STATE=%s\\n' \"$(timeout 2 am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r')\"; "
                 "  if timeout 2 su -c 'ls /data/adb/' >/dev/null 2>&1; then "
                 "    echo 'ROOTED=1'; "
                 "    printf 'SUVER=%s\\n' \"$(timeout 2 su --version 2>/dev/null)\"; "
                 "  else echo 'ROOTED=0'; fi; "
                 "else "
+                "  printf 'USER_STATE=%s\\n' \"$(am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r')\"; "
                 "  if su -c 'ls /data/adb/' >/dev/null 2>&1; then "
                 "    echo 'ROOTED=1'; "
                 "    printf 'SUVER=%s\\n' \"$(su --version 2>/dev/null)\"; "
@@ -1576,6 +1589,15 @@ class Device():
             if new_boot_id:
                 self._boot_id = new_boot_id
 
+            if res and res.stdout:
+                self._apply_user_unlock_state(
+                    user_state_raw=parsed.get('USER_STATE', ''),
+                    ce_available_raw=parsed.get('CE_AVAIL', ''),
+                    crypto_type=parsed.get('CRYPTO_TYPE', ''),
+                    crypto_state=parsed.get('CRYPTO_STATE', ''),
+                    invalidate_on_unlock=True,
+                )
+
             if parsed.get('BUILD'):
                 self._light_build = parsed['BUILD']
                 self.props.upsert('ro.build.id', self._light_build)
@@ -1588,6 +1610,10 @@ class Device():
             if parsed.get('HW'):
                 self._light_hardware = parsed['HW']
                 self.props.upsert('ro.hardware', self._light_hardware)
+            if parsed.get('CRYPTO_TYPE'):
+                self.props.upsert('ro.crypto.type', parsed['CRYPTO_TYPE'])
+            if parsed.get('CRYPTO_STATE'):
+                self.props.upsert('ro.crypto.state', parsed['CRYPTO_STATE'])
 
             rooted_val = parsed.get('ROOTED')
             if rooted_val == '1':
@@ -1650,10 +1676,14 @@ class Device():
         if not self._light_init_done and self._rooted is None:
             self.light_init()
 
-        need_static = (not self._full_props_loaded) or refresh_volatile
+        need_static = (not self._full_props_loaded) or refresh_volatile or self._was_bfu
         lines = [
             "echo '===PF_TMP==='",
             "ls -l /data/local/tmp/ >/dev/null 2>&1 && echo 1 || echo 0",
+            "echo '===PF_CE_AVAIL==='",
+            "getprop sys.user.0.ce_available 2>/dev/null",
+            "echo '===PF_USER_STATE==='",
+            "if command -v timeout >/dev/null 2>&1; then timeout 2 am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r'; else am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r'; fi",
             "echo '===PF_SELINUX_TS==='",
             "stat -c %y /sys/fs/selinux/load 2>/dev/null",
             "echo '===PF_MOUNTS==='",
@@ -1834,6 +1864,15 @@ class Device():
             self._adb_device_info = sections['PROPS']
             self._parse_props_into_device(sections['PROPS'], 'adb')
             self._full_props_loaded = True
+
+        if 'CE_AVAIL' in sections or 'USER_STATE' in sections:
+            self._apply_user_unlock_state(
+                user_state_raw=sections.get('USER_STATE', ''),
+                ce_available_raw=sections.get('CE_AVAIL', ''),
+                crypto_type=self.get_prop('ro.crypto.type'),
+                crypto_state=self.get_prop('ro.crypto.state'),
+                invalidate_on_unlock=False,
+            )
 
         if 'BD' in sections:
             bd = sections['BD'].strip()
@@ -5298,9 +5337,12 @@ add_hosts_module
             return "KernelSU", self.ksu_app_version, root_version
 
         # Default / Magisk
-        app_name = "Magisk"
         manager_version = self.magisk_app_version
         root_version = self.magisk_version or su_ver
+        if (self.rooted and is_special_magisk_version(root_version)) or (not self.rooted and is_special_magisk_version(manager_version)):
+            app_name = "Magisk Special"
+        else:
+            app_name = "Magisk"
         return app_name, manager_version, root_version
 
     # ----------------------------------------------------------------------------
@@ -5961,6 +6003,161 @@ add_hosts_module
                 puml(":ERROR: adb command is not found;<<#red>>\n", True)
                 return False
         return self._rooted
+
+    # ----------------------------------------------------------------------------
+    #                     Static Method _resolve_user_unlock_state
+    # ----------------------------------------------------------------------------
+    # BFU / AFU User Data Unlock Detection
+    @staticmethod
+    def _resolve_user_unlock_state(user_state_raw='', ce_available_raw='', crypto_type='', crypto_state=''):
+        """Resolve whether User 0 Credential-Encrypted (CE) storage is unlocked (AFU).
+
+        Distinguishes Before First Unlock (BFU / Direct Boot) from After First Unlock (AFU).
+        Subsequent screen locks after AFU remain RUNNING_UNLOCKED / ce_available=true and
+        are intentionally reported as unlocked (True).
+
+        Returns:
+            tuple[bool | None, str]: (is_unlocked, canonical_state)
+        """
+        user_state = (user_state_raw or '').strip()
+        u_upper = user_state.upper()
+        ce_val = (ce_available_raw or '').strip().lower()
+        c_type = (crypto_type or '').strip().lower()
+        c_state = (crypto_state or '').strip().lower()
+
+        if 'RUNNING_UNLOCKED' in u_upper:
+            return True, 'RUNNING_UNLOCKED'
+        if 'RUNNING_LOCKED' in u_upper:
+            return False, 'RUNNING_LOCKED'
+        if 'RUNNING_UNLOCKING' in u_upper:
+            return False, 'RUNNING_UNLOCKING'
+        if 'BOOTING' in u_upper or 'NOT STARTED' in u_upper:
+            return False, 'BOOTING'
+        if 'STOPPING' in u_upper or 'SHUTDOWN' in u_upper:
+            return False, 'SHUTDOWN'
+
+        if ce_val == 'true':
+            return True, 'CE_AVAILABLE'
+        if ce_val == 'false':
+            return False, 'CE_LOCKED'
+
+        if c_type == 'file':
+            return False, 'CE_LOCKED'
+        if (c_state and c_state != 'encrypted') or c_type == 'block':
+            return True, 'UNENCRYPTED_OR_FDE'
+
+        return None, ''
+
+    # ----------------------------------------------------------------------------
+    #                     Method _apply_user_unlock_state
+    # ----------------------------------------------------------------------------
+    def _apply_user_unlock_state(self, user_state_raw='', ce_available_raw='', crypto_type='', crypto_state='', invalidate_on_unlock=True):
+        """Update cached BFU/AFU unlock attributes and handle BFU -> AFU transitions."""
+        ce_val = (ce_available_raw or '').strip().lower()
+        ce_bool = True if ce_val == 'true' else (False if ce_val == 'false' else None)
+        is_unlocked, canonical_state = self._resolve_user_unlock_state(
+            user_state_raw=user_state_raw,
+            ce_available_raw=ce_available_raw,
+            crypto_type=crypto_type,
+            crypto_state=crypto_state,
+        )
+
+        transitioned_to_afu = self._was_bfu and (is_unlocked is True)
+        if transitioned_to_afu:
+            self._was_bfu = False
+            if invalidate_on_unlock:
+                # Refresh stale BFU-era caches (props, tmp_readable, apps, root state)
+                self.invalidate_volatile_caches()
+                self._full_props_loaded = False
+                self._adb_device_info = None
+                if self._rooted is False:
+                    self._rooted = None
+                    self._light_init_done = False
+        elif is_unlocked is False:
+            self._was_bfu = True
+
+        self._ce_available = ce_bool
+        self._user_state = canonical_state
+        self._user_unlocked = is_unlocked
+        return is_unlocked
+
+    # ----------------------------------------------------------------------------
+    #                     Method check_user_unlocked
+    # ----------------------------------------------------------------------------
+    def check_user_unlocked(self, refresh=True):
+        """Check whether primary user (User 0) has completed first unlock after boot (AFU).
+
+        Returns:
+            True  if CE storage is unlocked (AFU, even if screen was later re-locked),
+            False if device is still in BFU / booting / unlocking,
+            None  if not in ADB mode or state could not be determined.
+        """
+        if self.true_mode != 'adb':
+            return None
+        if not refresh and self._user_unlocked is not None:
+            return self._user_unlocked
+
+        adb_path = get_adb()
+        if not adb_path:
+            return None
+
+        probe_cmd = (
+            "printf 'CE_AVAIL=%s\\n' \"$(getprop sys.user.0.ce_available 2>/dev/null)\"; "
+            "printf 'CRYPTO_TYPE=%s\\n' \"$(getprop ro.crypto.type 2>/dev/null)\"; "
+            "printf 'CRYPTO_STATE=%s\\n' \"$(getprop ro.crypto.state 2>/dev/null)\"; "
+            "if command -v timeout >/dev/null 2>&1; then "
+            "  printf 'USER_STATE=%s\\n' \"$(timeout 2 am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r')\"; "
+            "else "
+            "  printf 'USER_STATE=%s\\n' \"$(am get-started-user-state 0 2>/dev/null | head -n 1 | tr -d '\\r')\"; "
+            "fi"
+        )
+        res = run_cmd([adb_path, '-s', self.id, 'shell', probe_cmd], timeout=5, encoding='utf-8')
+        if not (res and isinstance(res, subprocess.CompletedProcess) and res.stdout):
+            return self._user_unlocked
+
+        parsed = {}
+        for line in res.stdout.splitlines():
+            if '=' in line:
+                k, v = line.split('=', 1)
+                parsed[k.strip()] = v.strip()
+
+        return self._apply_user_unlock_state(
+            user_state_raw=parsed.get('USER_STATE', ''),
+            ce_available_raw=parsed.get('CE_AVAIL', ''),
+            crypto_type=parsed.get('CRYPTO_TYPE', '') or self.get_prop('ro.crypto.type'),
+            crypto_state=parsed.get('CRYPTO_STATE', '') or self.get_prop('ro.crypto.state'),
+            invalidate_on_unlock=True,
+        )
+
+    # ----------------------------------------------------------------------------
+    #                               property user_unlocked
+    # ----------------------------------------------------------------------------
+    @property
+    def user_unlocked(self):
+        if self.true_mode != 'adb':
+            return None
+        if self._user_unlocked is None:
+            return self.check_user_unlocked(refresh=False)
+        return self._user_unlocked
+
+    # ----------------------------------------------------------------------------
+    #                               property user_state
+    # ----------------------------------------------------------------------------
+    @property
+    def user_state(self):
+        if self.true_mode != 'adb':
+            return ''
+        if self._user_state is None:
+            self.check_user_unlocked(refresh=False)
+        return self._user_state or ''
+
+    # ----------------------------------------------------------------------------
+    #                               property is_bfu
+    # ----------------------------------------------------------------------------
+    @property
+    def is_bfu(self):
+        """Return True if the ADB device is in Before First Unlock (BFU) state."""
+        return self.true_mode == 'adb' and self.user_unlocked is False
 
     # ----------------------------------------------------------------------------
     #                               property tmp_readable
@@ -6801,6 +6998,12 @@ add_hosts_module
                     if res.returncode == 0:
                         print(f"{res.stdout}")
                         return 0
+                    err_parts = [p.strip() for p in (res.stderr, res.stdout) if p and p.strip()]
+                    err_detail = "\n".join(err_parts)
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while installing \"{app}\"")
+                    if err_detail:
+                        print(f"{err_detail}")
+                    return -1
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while installing \"{app}\"")
                 return -1
             if self.mode == 'f.b' and fastboot_included and get_fastboot():
@@ -8132,11 +8335,35 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
         scan_duration = time.time() - scan_start
         print(f"Device scan completed in {scan_duration:.2f}s")
         if device_init_times:
+            phones_by_id = {p.id: p for p in phones}
             total_init_time = sum(t[1] for t in device_init_times)
             avg_init_time = total_init_time / len(device_init_times)
             print(f"  Total device initialization: {total_init_time:.2f}s (avg: {avg_init_time:.2f}s per device)")
             for d_id, duration in device_init_times:
-                print(f"    {d_id}: {duration:.2f}s")
+                dev_obj = phones_by_id.get(d_id)
+                known_entry = known_devices.get(d_id) or {}
+                custom_label = (known_entry.get('custom_label') or '').strip()
+                if custom_label:
+                    display_label = custom_label
+                else:
+                    det_entry = detected_devices_map.get(d_id) or {}
+                    display_label = (
+                        (det_entry.get('device_name') or '').strip()
+                        or format_device_model_display(known_entry.get('model', ''), known_entry.get('hardware', ''))
+                        or (known_entry.get('device_name') or '').strip()
+                        or (getattr(dev_obj, 'display_model', '') or '').strip()
+                        or (getattr(dev_obj, 'hardware', '') or '').strip()
+                    )
+                label_suffix = f" ({display_label})" if display_label and display_label != d_id else ""
+                unlock_suffix = ""
+                if dev_obj is not None and dev_obj.true_mode == 'adb':
+                    if dev_obj._user_unlocked is True:
+                        unlock_suffix = f"  [First Unlock (AFU): Unlocked ({dev_obj._user_state or 'AFU'})]"
+                    elif dev_obj._user_unlocked is False:
+                        unlock_suffix = f"  [⚠️ First Unlock (AFU): LOCKED - Before First Unlock ({dev_obj._user_state or 'RUNNING_LOCKED'})]"
+                    else:
+                        unlock_suffix = "  [First Unlock (AFU): Unknown]"
+                print(f"    {d_id}{label_suffix}: {duration:.2f}s{unlock_suffix}")
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while getting connected devices.")
         traceback.print_exc()

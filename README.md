@@ -95,6 +95,7 @@ No more setting airplane mode and clearing storage to retain Play Integrity pass
   - BakaSU
   - Magisk zygote64_32 canary
   - Special builds that disable modules (used to recover from bootloops due to bad modules).
+    - Magisk special v31100
     - Magisk special v30600
     - Magisk special v27001
     - Magisk special v26401

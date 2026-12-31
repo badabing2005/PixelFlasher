@@ -91,6 +91,8 @@ jobs:
         run: ls dist
 
       - name: Sign Windows Executable
+        # Skip signing for pull requests as secrets aren't available
+        if: ${{ github.event_name != 'pull_request' }}
         uses: skymatic/code-sign-action@v3
         with:
           certificate: '${{ secrets.CERTIFICATE }}'
@@ -111,6 +113,8 @@ jobs:
         run: ls dist
 
       - name: Generate Artifact Attestation
+        # Skip attestation for pull requests (fork PRs cannot mint OIDC id-tokens or write attestations)
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/PixelFlasher_Win_2019.exe

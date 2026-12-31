@@ -237,6 +237,8 @@ jobs:
         run: ls ./ dist/
 
       - name: Generate Artifact Attestation
+        # Skip attestation for pull requests (fork PRs cannot mint OIDC id-tokens or write attestations)
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/PixelFlasher_MacOS.dmg

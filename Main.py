@@ -2641,6 +2641,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated App Manager")
         print("==============================================================================")
+        device = get_phone()
+        if device and not ensure_device_unlocked(device, parent=self, action_name=_("App Manager")):
+            return
         self._on_spin('start')
         dlg = None
         try:
@@ -2680,6 +2683,8 @@ class PixelFlasher(wx.Frame):
             print("ERROR: Please select a device before attempting APK Installation")
             self.toast(_("APK Install"), _("❌ ERROR: Please select a device before attempting APK Installation."))
             self.clear_device_selection()
+            return
+        if not ensure_device_unlocked(device, parent=self, action_name=_("Install APK")):
             return
 
         wildcard = "Android Applications (*.apk)|*.apk"
@@ -3003,6 +3008,8 @@ class PixelFlasher(wx.Frame):
                 self.toast(_("Dump Screen Xml"), _("❌ ERROR: No device selected"))
                 self.clear_device_selection()
                 return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Dump Screen Xml")):
+                return
             timestr = time.strftime('%Y-%m-%d_%H-%M-%S')
             with wx.FileDialog(self, _("Dump Screen Xml"), '', f"screen_dump_{timestr}.xml", wildcard="Screen Dump (*.xml)|*.xml",
                             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
@@ -3099,6 +3106,8 @@ class PixelFlasher(wx.Frame):
         try:
             device = get_phone(True)
             if device:
+                if not ensure_device_unlocked(device, parent=self, action_name=_("Open URL on Device")):
+                    return
                 # show a dialog to enter the URL
                 title = _("Open URL on Device")
                 message = _("Enter the URL to open on the device:")
@@ -3134,6 +3143,8 @@ class PixelFlasher(wx.Frame):
             print("Please select a device and try again.")
             print("Aborting ...")
             self.clear_device_selection()
+            return -1
+        if not ensure_device_unlocked(device, parent=self, action_name=_("Device Analysis Report")):
             return -1
 
         title = _("Device Analysis Report")
@@ -3880,8 +3891,19 @@ class PixelFlasher(wx.Frame):
         wx.Yield()
         if device.true_mode == 'adb':
             message += f"    Device is Rooted:                {device.rooted}\n"
+            if device.user_unlocked is True:
+                unlock_display = f"True ({device.user_state or 'AFU'})"
+            elif device.user_unlocked is False:
+                unlock_display = f"False (Before First Unlock / {device.user_state or 'RUNNING_LOCKED'})"
+            else:
+                unlock_display = "Unknown"
+            message += f"    First Unlock Completed (AFU):    {unlock_display}\n"
             message += f"    /data/local/tmp accessible:      {device.tmp_readable}\n"
-            if not device.tmp_readable:
+            if device.is_bfu:
+                print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: Device {device.id} has not completed its first unlock after reboot (Before First Unlock).")
+                print("Encrypted user data and apps are inaccessible until the screen is unlocked at least once after reboot.")
+                self.toast(_("Device Analysis"), _("⚠️ Device is locked (Before First Unlock). Please unlock the screen."))
+            elif not device.tmp_readable:
                 print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: /data/local/tmp is not accessible, this will affect some features.")
                 print("This often is caused by Apatch or KernelSU.\n You can read about it here with possible solutions: https://github.com/badabing2005/PixelFlasher/issues/275#issuecomment-2641278840")
                 self.toast(_("Device Analysis"), _("❌ ERROR: /data/local/tmp is not accessible, this will affect some features."))
@@ -3958,7 +3980,17 @@ class PixelFlasher(wx.Frame):
         launch_async_pluck = False
         launch_async_mod_updates = False
         if device.rooted:
-            message += f"    Device Rooted with:              {device.su_version}\n"
+            _is_special_magisk = (
+                is_special_magisk_version(device.su_version)
+                or is_special_magisk_version(device.root_version)
+                or (
+                    "apatch" not in (device.su_version or "").lower()
+                    and not is_ksu_su_version(device.su_version)
+                    and is_special_magisk_version(device.magisk_version)
+                )
+            )
+            _special_tag = "  [Special Magisk]" if _is_special_magisk else ""
+            message += f"    Device Rooted with:              {device.su_version}{_special_tag}\n"
             message += f"    SU Version:                      {device.root_version}\n"
             wx.Yield()
             if "apatch" in device.su_version.lower():
@@ -4339,10 +4371,20 @@ class PixelFlasher(wx.Frame):
             selected_was_removed = False
             selected_changed_mode = False
 
+            def _mode_with_unlock(dev_obj):
+                mode_text = dev_obj.true_mode
+                if mode_text == 'adb':
+                    cached_unlock = getattr(dev_obj, '_user_unlocked', None)
+                    if cached_unlock is True:
+                        return f"{mode_text}, AFU"
+                    if cached_unlock is False:
+                        return f"{mode_text}, ⚠️ BFU"
+                return mode_text
+
             log_lines = []
             for dev in removed:
                 label = dev.display_model or dev.hardware or dev.id
-                log_lines.append(f"➖ {now_ts} Device disconnected: {dev.id} - {label} ({dev.true_mode})")
+                log_lines.append(f"➖ {now_ts} Device disconnected: {dev.id} - {label} ({_mode_with_unlock(dev)})")
                 if current_selected_id and dev.id == current_selected_id:
                     selected_was_removed = True
                     self._last_disconnected_selected_id = dev.id
@@ -4352,12 +4394,12 @@ class PixelFlasher(wx.Frame):
 
             for dev in added:
                 label = dev.display_model or dev.hardware or dev.id
-                log_lines.append(f"➕ {now_ts} Device connected: {dev.id} - {label} ({dev.true_mode})")
+                log_lines.append(f"➕ {now_ts} Device connected: {dev.id} - {label} ({_mode_with_unlock(dev)})")
 
             mode_changed_ids = set()
             for old_mode, dev in mode_changed:
                 label = dev.display_model or dev.hardware or dev.id
-                log_lines.append(f"🔄 {now_ts} Device mode changed: {dev.id} - {label} ({old_mode} → {dev.true_mode})")
+                log_lines.append(f"🔄 {now_ts} Device mode changed: {dev.id} - {label} ({old_mode} → {_mode_with_unlock(dev)})")
                 mode_changed_ids.add(dev.id)
                 if current_selected_id and dev.id == current_selected_id:
                     selected_changed_mode = True
@@ -4770,6 +4812,7 @@ class PixelFlasher(wx.Frame):
                 self.temporary_root_checkBox:           ['not_custom_flash', 'boot_is_patched', 'boot_is_selected', 'partition_is_boot'],
                 self.patch_button:                      ['device_attached', 'device_mode_true_adb'],
                 self.patch_magisk_button:               ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched'],
+                self.patch_magisk_special_button:       ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched'],
                 self.patch_kernelsu_button:             ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_gki'],
                 self.patch_kernelsu_lkm_button:         ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_gki'],
                 self.patch_kernelsu_legacy_button:      ['device_attached', 'device_mode_true_adb', 'boot_is_selected', 'boot_is_not_patched', 'is_not_gki'],
@@ -5506,6 +5549,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Push to Download")
         print("==============================================================================")
+        device = get_phone()
+        if device and not ensure_device_unlocked(device, parent=self, action_name=f"{_('Push file(s) to')} /sdcard/Download"):
+            return
         self.select_file_and_push('/sdcard/Download')
 
     # -----------------------------------------------
@@ -5901,6 +5947,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Magisk Manager")
         print("==============================================================================")
+        device = get_phone()
+        if device and not ensure_device_unlocked(device, parent=self, action_name=_("Magisk")):
+            return
         self._on_spin('start')
         dlg = None
         try:
@@ -5932,6 +5981,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated PIF Manager")
         print("==============================================================================")
+        device = get_phone()
+        if device and device.true_mode == 'adb' and not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+            return
         # load xiaomi if not already loaded
         if not get_xiaomi() and os.path.exists(get_xiaomi_file_path()):
             with open(get_xiaomi_file_path(), "r", encoding='ISO-8859-1', errors="replace") as f:
@@ -5959,6 +6011,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Rooting App")
         print("==============================================================================")
+        device = get_phone()
+        if device and device.true_mode == 'adb' and not ensure_device_unlocked(device, parent=self, action_name=_("Rooting App")):
+            return
         self._on_spin('start')
         dlg = None
         try:
@@ -5989,6 +6044,9 @@ class PixelFlasher(wx.Frame):
         print("\n==============================================================================")
         print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Backup Manager")
         print("==============================================================================")
+        device = get_phone()
+        if device and not ensure_device_unlocked(device, parent=self, action_name=_("Magisk Backup Manager")):
+            return
         # device = get_phone(True)
         # device.get_magisk_backups()
         self._on_spin('start')
@@ -6025,6 +6083,8 @@ class PixelFlasher(wx.Frame):
         try:
             device = get_phone(True)
             if device:
+                if not ensure_device_unlocked(device, parent=self, action_name=_("Backup /data/adb")):
+                    return
                 timestr = time.strftime('%Y-%m-%d_%H-%M-%S')
                 with wx.FileDialog(self, _("Save /data/adb backup file"), '', f"{device.hardware}_data_adb_{timestr}.tgz", wildcard="Data adb backup (*.tgz)|*.tgz",
                                 style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
@@ -6051,6 +6111,8 @@ class PixelFlasher(wx.Frame):
         try:
             device = get_phone(True)
             if device:
+                if not ensure_device_unlocked(device, parent=self, action_name=_("Restore /data/adb")):
+                    return
                 with wx.FileDialog(self, _("Select /data/adb backup file"), '', '', wildcard="All files (*.tgz)|*.tgz", style=wx.FD_OPEN) as fileDialog:
                     if fileDialog.ShowModal() == wx.ID_CANCEL:
                         print("User cancelled file push.")
@@ -6078,6 +6140,8 @@ class PixelFlasher(wx.Frame):
         try:
             device = get_phone(True)
             if device:
+                if not ensure_device_unlocked(device, parent=self, action_name=_("Clear /data/adb/*")):
+                    return
                 title = _("Clear /data/adb/ contents")
                 message = _("WARNING!!! This will the clear contents of /data/adb\n\n")
                 message += _("Do you want to continue to clear /data/adb/ contents?\n")
@@ -6136,8 +6200,10 @@ class PixelFlasher(wx.Frame):
         try:
             device = get_phone(True)
             if device:
+                if not ensure_device_unlocked(device, parent=self, action_name=_("Start Shizuku")):
+                    return
                 _script_path = "/storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh"
-                _script_exists, _ = device.check_file(_script_path)
+                _script_exists, unused = device.check_file(_script_path)
                 if _script_exists == 1:
                     res = device.exec_cmd(f'sh {_script_path}')
                     if res:
@@ -6529,6 +6595,8 @@ class PixelFlasher(wx.Frame):
             device = get_phone()
             if not device or not device.rooted or device.true_mode != 'adb':
                 print("Cannot check device keybox: a rooted device in ADB mode is required.")
+                return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Check Device Keybox")):
                 return
 
             targets = device.get_active_keybox_targets(refresh=True, fallback_to_existing=True)
@@ -7104,6 +7172,22 @@ class PixelFlasher(wx.Frame):
         self._on_spin('stop')
 
     # -----------------------------------------------
+    #          _on_magisk_special_patch_boot
+    # -----------------------------------------------
+    def _on_magisk_special_patch_boot(self, event):
+        try:
+            print("\n==============================================================================")
+            print(f" {datetime.now():%Y-%m-%d %H:%M:%S} User initiated Special Magisk Patch boot")
+            print("==============================================================================")
+            self._on_spin('start')
+            patch_boot_img(self, 'Magisk_Special')
+            self.update_widget_states()
+        except Exception as e:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered while patching with Special Magisk")
+            traceback.print_exc()
+        self._on_spin('stop')
+
+    # -----------------------------------------------
     #                  _on_kernelsu_patch_boot
     # -----------------------------------------------
     def _on_kernelsu_patch_boot(self, event):
@@ -7417,7 +7501,12 @@ class PixelFlasher(wx.Frame):
                 self.rooted_with_image.SetToolTip(_("Rooted With: %s") % rooted_with)
 
             will_be_visible = False
-            if root_app in ("MAGISKSU", "Magisk"):
+            if root_app in ("Magisk Special", "Magisk-Special", "Magisk_Special") or (
+                root_app in ("MAGISKSU", "Magisk") and is_special_magisk_version(rooted_with)
+            ):
+                self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.magisk_special_48, 32))
+                will_be_visible = True
+            elif root_app in ("MAGISKSU", "Magisk"):
                 self.rooted_with_image.SetBitmap(make_bitmap_bundle(images.magisk_48, 32))
                 will_be_visible = True
             elif root_app == "KernelSU":
@@ -7699,6 +7788,7 @@ class PixelFlasher(wx.Frame):
         self.patch_button = DropDownButton(parent=panel, id=wx.ID_ANY, bitmap=make_bitmap_bundle(images.patch_24, 20), label=_("Patch"), pos=wx.DefaultPosition, style=0)
         self.patch_button.SetToolTip(_("Patch the selected item"))
         self.patch_magisk_button = self.patch_button.AddFunction(_("Patch with Magisk"), lambda: self._on_magisk_patch_boot(None), make_bitmap_bundle(images.magisk_48, 16))
+        self.patch_magisk_special_button = self.patch_button.AddFunction(_("Patch with Special Magisk"), lambda: self._on_magisk_special_patch_boot(None), make_bitmap_bundle(images.magisk_special_48, 16))
         self.patch_kernelsu_button = self.patch_button.AddFunction(_("Patch with KernelSU"), lambda: self._on_kernelsu_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
         self.patch_kernelsu_lkm_button = self.patch_button.AddFunction(_("Patch with KernelSU LKM"), lambda: self._on_kernelsu_lkm_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
         self.patch_kernelsu_legacy_button = self.patch_button.AddFunction(_("Patch with KernelSU Legacy"), lambda: self._on_kernelsu_legacy_patch_boot(None), make_bitmap_bundle(images.kernelsu_48, 16))
@@ -8000,6 +8090,7 @@ class PixelFlasher(wx.Frame):
             images.sukisu_48,
             images.wild_ksu_48,
             images.bakasu_48,
+            images.magisk_special_48,
         ]
         self.il, idxs = create_scaled_image_list(self.list, sources, dip_icon_size=16)
         (
@@ -8010,6 +8101,7 @@ class PixelFlasher(wx.Frame):
             self.idx_sukisu,
             self.idx_wild_ksu,
             self.idx_bakasu,
+            self.idx_magisk_special,
         ) = idxs
         self.list.SetImageList(self.il, wx.IMAGE_LIST_SMALL)
 

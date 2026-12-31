@@ -699,7 +699,11 @@ def populate_boot_list(self, sortColumn=None, sorting_direction='ASC', select_fi
                 self.list.SetItem(index, 6, boot_date)                         # boot_date
                 self.list.SetItem(index, 7, package_path)                      # package_path
                 img_index = -1
-                if patch_method in ['root', 'app', 'other']:
+                if patch_method == 'special' or (
+                    patch_method in ['root', 'app', 'other'] and is_special_magisk_version(patched_with_version)
+                ):
+                    img_index = 7  # magisk_special image index
+                elif patch_method in ['root', 'app', 'other']:
                     img_index = 0  # magisk image index
                 elif 'apatch' in patch_method:
                     img_index = 1  # apatch image index
@@ -2865,7 +2869,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
     # ==========================================
     # Sub Function       patch_script
     # ==========================================
-    def patch_magisk_script(patch_method):
+    def patch_magisk_script(patch_method, preselected_channel=None, preselected_apk=None, preselected_apk_path=None):
         assert device is not None
         print("Creating pf_patch.sh script ...")
         if self.config.use_busybox_shell and patch_method == "rooted":
@@ -2882,7 +2886,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             with_version_code = device.magisk_version_code
             perform_as_root = True
         elif patch_method == "app":
-            patch_label = "Magisk App"
+            patch_label = "Special Magisk App" if patch_flavor == "Magisk_Special" else "Magisk App"
             path_to_busybox = os.path.join(get_bundle_dir(),'bin', f"busybox_{device.architecture}")
             script_path = "/data/local/tmp/pf_patch.sh"
             if is_rooted:
@@ -2916,6 +2920,93 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 return -1
             with_version = "Other"
             with_version_code = "Other"
+        elif patch_method == "special":
+            patch_label = "Magisk Special"
+            path_to_busybox = os.path.join(get_bundle_dir(),'bin', f"busybox_{device.architecture}")
+            script_path = "/data/local/tmp/pf_patch.sh"
+            exec_cmd = f"\"{get_adb()}\" -s {device.id} shell {busybox_shell_cmd} /data/local/tmp/pf_patch.sh"
+            perform_as_root = False
+            if preselected_channel:
+                selected_channel = preselected_channel
+            else:
+                # Let the user select which Magisk Special build to download and use for patching
+                special_title = _("Select Magisk Special Build")
+                special_message = _(
+                    "**Select a Magisk Special build to use for patching.**<br/>\n\n"
+                    "Magisk Special builds disable loading modules while keeping root, "
+                    "helping recover from bootloops caused by bad or incompatible modules.<br/>\n"
+                    "PixelFlasher will download the selected APK and create a patch without installing it on the phone."
+                )
+                special_buttons = [_("Patch"), _("Cancel")]
+                clean_special_message = special_message.replace("<br/>", "")
+                print(f"\n*** Dialog ***\n{clean_special_message}\n______________\n")
+                puml(f"note right\nDialog\n====\n{clean_special_message}\nend note\n")
+                dlg = MessageBoxEx(
+                    parent=self,
+                    title=special_title,
+                    message=special_message,
+                    button_texts=special_buttons,
+                    default_button=1,
+                    disable_buttons=None,
+                    is_md=True,
+                    size=[640, 380],
+                    checkbox_labels=None,
+                    checkbox_initial_values=None,
+                    disable_checkboxes=None,
+                    vertical_checkboxes=False,
+                    checkbox_labels2=None,
+                    checkbox_initial_values2=None,
+                    disable_checkboxes2=None,
+                    radio_labels=list(MAGISK_SPECIAL_CHANNELS),
+                    radio_initial_value=0,
+                    disable_radios=None,
+                    vertical_radios=True,
+                    geometry_key="msg_select_magisk_special",
+                )
+                special_result = dlg.ShowModal()
+                special_values = get_all_dialog_values(dlg)
+                dlg.Destroy()
+                if special_result != 1:
+                    print("⚠️ User cancelled Magisk Special selection.")
+                    puml(":User Cancelled;<<#pink>>\n")
+                    return -1
+                selected_idx = special_values.get('radio')
+                if selected_idx is None or selected_idx < 0 or selected_idx >= len(MAGISK_SPECIAL_CHANNELS):
+                    selected_idx = 0
+                selected_channel = MAGISK_SPECIAL_CHANNELS[selected_idx]
+            print(f"\nSelected {selected_channel} for patch use.")
+            puml(f":Selected {selected_channel} for patch use;\n")
+            special_apk = preselected_apk if preselected_apk is not None else get_rooting_app_details(selected_channel)
+            if special_apk is None or not special_apk.link:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not resolve download details for {selected_channel}.")
+                puml(f":Failed to resolve {selected_channel};<<#red>>\n")
+                return -1
+            if preselected_apk_path and os.path.exists(preselected_apk_path) and zipfile.is_zipfile(preselected_apk_path):
+                special_apk_path = preselected_apk_path
+            else:
+                app_slug = selected_channel.replace(' ', '_')
+                special_filename = f"{app_slug}_{special_apk.version}_{special_apk.versionCode}.apk"
+                special_apk_path = os.path.join(config_path, 'tmp', special_filename)
+                if not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                    print(f"Downloading {selected_channel} version: {special_apk.version} versionCode: {special_apk.versionCode} ...")
+                    downloaded = download_file(special_apk.link, special_filename)
+                    if not downloaded or downloaded == 'ERROR' or not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                        if os.path.exists(special_apk_path) and not zipfile.is_zipfile(special_apk_path):
+                            with contextlib.suppress(OSError):
+                                os.remove(special_apk_path)
+                        print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not download valid APK for {selected_channel} from {special_apk.link}")
+                        puml(f":Failed to download {selected_channel} APK;<<#red>>\n")
+                        return -1
+            res = device.push_file(f"\"{special_apk_path}\"", f"{self.config.phone_path}/Magisk-Uploaded.apk", with_su=perform_as_root)
+            if res != 0:
+                print("Aborting ...\n")
+                puml(":Failed to transfer Magisk Special Application to the phone;<<#red>>\n")
+                return -1
+            with_version = f"{special_apk.version}:{special_apk.versionCode}" if special_apk.version else str(special_apk.versionCode or "Special")
+            if patch_flavor == 'Magisk_Special':
+                with_version_code = str(special_apk.versionCode) if special_apk.versionCode else "Special"
+            else:
+                with_version_code = f"special_{special_apk.versionCode}" if special_apk.versionCode else "Special"
         else:
             print(f"ERROR: Unsupported patch method: {patch_method}")
             puml(":Unsupported patch method;<<#red>>\n")
@@ -2933,7 +3024,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += f"MAGISK_VERSION=\"{with_version_code}\"\n"
             data += f"STOCK_SHA1={stock_sha1}\n"
             data += f"RECOVERYMODE={recovery}\n"
-            if patch_method == "other":
+            if patch_method in ["other", "special"]:
                 magisk_path = f"{self.config.phone_path}/Magisk-Uploaded.apk"
             else:
                 magisk_path = device.magisk_path
@@ -2942,7 +3033,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += f"    rm -f \"/data/local/tmp/pf_patch.log\"\n"
             data += "fi\n"
 
-            if patch_method in ["app", "other"]:
+            if patch_method in ["app", "other", "special"]:
                 data += f"ARCH={device.architecture}\n"
                 data += f"cp {magisk_path} /data/local/tmp/pf.zip\n"
                 data += "cd /data/local/tmp\n"
@@ -3020,7 +3111,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             data += f"PATCH_FILENAME={patch_name}_${{MAGISK_VERSION}}_${{STOCK_SHA1}}_${{PATCH_SHA1}}.img\n"
             data += "echo \"PATCH_FILENAME: $PATCH_FILENAME\"\n"
 
-            if patch_method in ["app", "other"]:
+            if patch_method in ["app", "other", "special"]:
                 data += f"cp -f /data/local/tmp/pf/assets/new-boot.img {self.config.phone_path}/${{PATCH_FILENAME}}\n"
                 # if we're rooted, copy the stock boot.img to /data/adb/magisk/stock_boot.img so that magisk can backup
                 if perform_as_root:
@@ -3040,7 +3131,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
                 # intentionally not including \n
                 data += "rm -f /data/local/tmp/pf_patch.sh"
 
-                if patch_method in ["app", "other"]:
+                if patch_method in ["app", "other", "special"]:
                     data += " /data/local/tmp/pf.zip /data/local/tmp/new-boot.img /data/local/tmp/busybox\n"
                     data += "rm -rf /data/local/tmp/pf\n"
                 data += "\n"
@@ -3066,7 +3157,7 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
             puml(":Failed to set the executable bit on patch script;<<#red>>\n")
             return -1
 
-        if patch_method in ["app", "other"]:
+        if patch_method in ["app", "other", "special"]:
             # Transfer busybox to the phone
             res = device.push_file(f"{path_to_busybox}", "/data/local/tmp/busybox")
             if res != 0:
@@ -3100,8 +3191,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         else:
             lines = res.split("\n")
             patched_img = lines[0] if len(lines) > 0 else ""
-            if patch_method == "other":
-                set_patched_with(lines[1]) if len(lines) > 1 else ""
+            if patch_method in ["other", "special"]:
+                if len(lines) > 1 and lines[1].strip():
+                    set_patched_with(lines[1].strip())
 
         # delete pf_patch.log from phone
         if delete_temp_files:
@@ -4026,6 +4118,28 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
     else:
         print(f"Patching on hardware: {device.hardware}")
 
+    if getattr(device, 'true_mode', None) == 'adb':
+        if not ensure_device_unlocked(device, parent=self, action_name=_("Patch")):
+            puml(":Aborted - Device locked (Before First Unlock);<<#red>>\n}\n")
+            return -1
+        # Verify /data/local/tmp is accessible before starting the patch
+        if hasattr(device, '_tmp_readable'):
+            device._tmp_readable = None
+        if getattr(device, 'tmp_readable', None) is False:
+            print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: /data/local/tmp is not accessible, patching cannot proceed.")
+            print("This often is caused by Apatch or KernelSU.\n You can read about it here with possible solutions: https://github.com/badabing2005/PixelFlasher/issues/275#issuecomment-2641278840")
+            print("Aborting ...\n")
+            puml(":ERROR: /data/local/tmp is not accessible;<<#red>>\n}\n")
+            if hasattr(self, '_on_spin'):
+                self._on_spin('stop')
+            wx.MessageBox(
+                _("/data/local/tmp is not accessible on device %s.\n\nPatching requires access to /data/local/tmp.\nThis is often caused by APatch or KernelSU.") % device.id,
+                _("Error"),
+                wx.OK | wx.ICON_ERROR,
+                parent=self,
+            )
+            return -1
+
     # If patch_flavor is KernelSU* check if the device is a Pixel device and if the kernel is KMI
     kmi = ''
     anykernel = False
@@ -4256,9 +4370,9 @@ def patch_boot_img(self, patch_flavor = 'Magisk'):
         recommendation = None
         app_name = ''
         app_version = ''
-        if patch_flavor == 'Magisk':
+        if patch_flavor in ['Magisk', 'Magisk_Special']:
             app_version = device.get_uncached_magisk_app_version()
-            app_name = "Magisk"
+            app_name = "Special Magisk" if patch_flavor == 'Magisk_Special' else "Magisk"
             if init_boot_exists:
                 recommendation = 2 # "init_boot.img"
             elif boot_exists:
@@ -4594,6 +4708,10 @@ Unless you know what you're doing, it is recommended that you choose the default
     chosen_kernel = ''
     kernelsu_version = None
     kernel_patch_version = None
+    special_patch_channel = None
+    special_patch_apk = None
+    special_patch_apk_path = None
+    post_patch_special_install = None
 
     # KernelSU
     if patch_flavor in ['KernelSU', 'KernelSU-Next', 'SukiSU', 'Wild_KSU', 'BakaSU', 'KernelSU-Legacy']:
@@ -5007,6 +5125,224 @@ Unless you know what you're doing, it is recommended that you choose the default
             puml(":Failed to transfer kpimg-android to the phone;<<#red>>\n")
             return
 
+    # Special Magisk
+    elif patch_flavor == 'Magisk_Special':
+        special_patch_channel = None
+        special_patch_apk = None
+        special_patch_apk_path = None
+        post_patch_special_install = None
+        method = 61
+        print("\nChecking to see if Special Magisk app is installed ...")
+        puml(":Checking Special Magisk Manager;\n")
+        magisk_app_version = device.get_uncached_magisk_app_version()
+        if is_special_magisk_version(magisk_app_version) and device.magisk_path:
+            print(f"Found Special Magisk ({magisk_app_version}) already installed on the phone.")
+            puml(f":Found Special Magisk;\nnote right:version {magisk_app_version}\n", True)
+        elif magisk_app_version and device.magisk_path:
+            # A regular (non-special) Magisk app is already installed
+            regular_ver = magisk_app_version
+            existing_pkg = get_rooting_app_package('magisk') or 'com.topjohnwu.magisk'
+
+            def _special_ver_label(channel_name: str) -> str:
+                parts = channel_name.split()
+                return parts[-1] if parts else channel_name
+
+            def _make_conflict_buttons(special_ver: str) -> list[str]:
+                return [
+                    _("Keep Regular Magisk App (%s) and create patch with Special Magisk (%s)") % (regular_ver, special_ver),
+                    _("Create patch with Special Magisk (%s), then uninstall Regular Magisk (%s) and install Special Magisk (%s)") % (special_ver, regular_ver, special_ver),
+                    _("Cancel"),
+                ]
+
+            def _on_conflict_radio_change(dialog, idx):
+                if 0 <= idx < len(MAGISK_SPECIAL_CHANNELS):
+                    labels = _make_conflict_buttons(_special_ver_label(MAGISK_SPECIAL_CHANNELS[idx]))
+                    for btn_idx in range(min(2, len(dialog.buttons))):
+                        dialog.buttons[btn_idx].SetLabel(labels[btn_idx])
+                    dialog.Layout()
+
+            initial_special_ver = _special_ver_label(MAGISK_SPECIAL_CHANNELS[0])
+            conflict_buttons = _make_conflict_buttons(initial_special_ver)
+            conflict_title = _("Regular Magisk App Already Installed")
+            conflict_message = _(
+                "**A regular Magisk app (`%s`, package `%s`) is already installed on the device.**<br/>\n\n"
+                "Special Magisk uses the same package name (`com.topjohnwu.magisk`) signed with a different key, "
+                "and `magiskd` enforces a strict APK signature check. If the regular Magisk daemon is currently running, "
+                "installing Special Magisk over/after uninstalling regular Magisk may be automatically removed by `magiskd` until you boot into the Special Magisk patched image.<br/>\n\n"
+                "Select the Special Magisk version below and choose how you want to proceed:<br/>\n"
+                "1. **Keep Regular Magisk App**: Creates the patch by extracting assets directly from the Special Magisk APK without modifying the installed regular Magisk app.<br/>\n"
+                "2. **Create Patch, then Replace Magisk App**: First creates the patch by extracting assets directly from the Special Magisk APK, then uninstalls the regular Magisk app and installs the Special Magisk app. "
+                "If the running Magisk daemon uninstalls Special Magisk, re-install it after booting into the Special Magisk patched setup."
+            ) % (regular_ver, existing_pkg)
+            clean_conflict_message = conflict_message.replace("<br/>", "")
+            print(f"\n*** Dialog ***\n{clean_conflict_message}\n______________\n")
+            puml(f"note right\nDialog\n====\n{clean_conflict_message}\nend note\n")
+            dlg = MessageBoxEx(
+                parent=self,
+                title=conflict_title,
+                message=conflict_message,
+                button_texts=conflict_buttons,
+                default_button=1,
+                disable_buttons=None,
+                is_md=True,
+                size=[820, 480],
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=list(MAGISK_SPECIAL_CHANNELS),
+                radio_initial_value=0,
+                disable_radios=None,
+                vertical_radios=True,
+                on_radio_change=_on_conflict_radio_change,
+                geometry_key="msg_magisk_special_conflict",
+            )
+            conflict_result = dlg.ShowModal()
+            conflict_values = get_all_dialog_values(dlg)
+            dlg.Destroy()
+            if conflict_result not in (1, 2):
+                print("⚠️ User cancelled Special Magisk patching.")
+                puml(":User Cancelled;<<#pink>>\n}\n")
+                print("Aborting ...\n")
+                return -1
+            selected_idx = conflict_values.get('radio')
+            if selected_idx is None or selected_idx < 0 or selected_idx >= len(MAGISK_SPECIAL_CHANNELS):
+                selected_idx = 0
+            selected_channel = MAGISK_SPECIAL_CHANNELS[selected_idx]
+            print(f"\nSelected {selected_channel} (option {conflict_result}).")
+            puml(f":Selected {selected_channel};\n")
+
+            special_apk = get_rooting_app_details(selected_channel)
+            if special_apk is None or not special_apk.link:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not resolve download details for {selected_channel}.")
+                puml(f":Failed to resolve {selected_channel};<<#red>>\n}}\n")
+                print("Aborting ...\n")
+                return -1
+            app_slug = selected_channel.replace(' ', '_')
+            special_filename = f"{app_slug}_{special_apk.version}_{special_apk.versionCode}.apk"
+            special_apk_path = os.path.join(tmp_path, special_filename)
+            if not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                print(f"Downloading {selected_channel} version: {special_apk.version} versionCode: {special_apk.versionCode} ...")
+                downloaded = download_file(special_apk.link, special_filename)
+                if not downloaded or downloaded == 'ERROR' or not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                    if os.path.exists(special_apk_path) and not zipfile.is_zipfile(special_apk_path):
+                        with contextlib.suppress(OSError):
+                            os.remove(special_apk_path)
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not download valid APK for {selected_channel} from {special_apk.link}")
+                    puml(f":Failed to download {selected_channel} APK;<<#red>>\n}}\n")
+                    print("Aborting ...\n")
+                    return -1
+
+            special_patch_channel = selected_channel
+            special_patch_apk = special_apk
+            special_patch_apk_path = special_apk_path
+            method = 62
+
+            if conflict_result == 2:
+                package_name = get_apk_package_name(special_apk_path)
+                if not package_name:
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not determine package name from {special_apk_path}")
+                    puml(":Failed to determine Special Magisk package name;<<#red>>\n}\n")
+                    print("Aborting ...\n")
+                    return -1
+                post_patch_special_install = {
+                    'channel': selected_channel,
+                    'apk_path': special_apk_path,
+                    'package_name': package_name,
+                    'uninstall_pkg': existing_pkg,
+                    'regular_ver': regular_ver,
+                    'warn_daemon': True,
+                }
+        else:
+            special_title = _("Select Special Magisk to Install")
+            special_message = _(
+                "**Special Magisk is not installed on the device.**<br/>\n\n"
+                "Special Magisk builds disable loading modules while keeping root, "
+                "helping recover from bootloops caused by bad or incompatible modules.<br/>\n"
+                "Select the Special Magisk version to create a patch with (extracting assets directly from the APK) and then install on the device."
+            )
+            special_buttons = [_("Create Patch and Install"), _("Cancel")]
+            clean_special_message = special_message.replace("<br/>", "")
+            print(f"\n*** Dialog ***\n{clean_special_message}\n______________\n")
+            puml(f"note right\nDialog\n====\n{clean_special_message}\nend note\n")
+            dlg = MessageBoxEx(
+                parent=self,
+                title=special_title,
+                message=special_message,
+                button_texts=special_buttons,
+                default_button=1,
+                disable_buttons=None,
+                is_md=True,
+                size=[680, 400],
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=list(MAGISK_SPECIAL_CHANNELS),
+                radio_initial_value=0,
+                disable_radios=None,
+                vertical_radios=True,
+                geometry_key="msg_install_magisk_special",
+            )
+            special_result = dlg.ShowModal()
+            special_values = get_all_dialog_values(dlg)
+            dlg.Destroy()
+            if special_result != 1:
+                print("⚠️ User cancelled Special Magisk installation.")
+                puml(":User Cancelled;<<#pink>>\n}\n")
+                print("Aborting ...\n")
+                return -1
+            selected_idx = special_values.get('radio')
+            if selected_idx is None or selected_idx < 0 or selected_idx >= len(MAGISK_SPECIAL_CHANNELS):
+                selected_idx = 0
+            selected_channel = MAGISK_SPECIAL_CHANNELS[selected_idx]
+            print(f"\nSelected {selected_channel} to patch and install.")
+            puml(f":Selected {selected_channel};\n")
+            special_apk = get_rooting_app_details(selected_channel)
+            if special_apk is None or not special_apk.link:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not resolve download details for {selected_channel}.")
+                puml(f":Failed to resolve {selected_channel};<<#red>>\n}}\n")
+                print("Aborting ...\n")
+                return -1
+            app_slug = selected_channel.replace(' ', '_')
+            special_filename = f"{app_slug}_{special_apk.version}_{special_apk.versionCode}.apk"
+            special_apk_path = os.path.join(tmp_path, special_filename)
+            if not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                print(f"Downloading {selected_channel} version: {special_apk.version} versionCode: {special_apk.versionCode} ...")
+                downloaded = download_file(special_apk.link, special_filename)
+                if not downloaded or downloaded == 'ERROR' or not os.path.exists(special_apk_path) or not zipfile.is_zipfile(special_apk_path):
+                    if os.path.exists(special_apk_path) and not zipfile.is_zipfile(special_apk_path):
+                        with contextlib.suppress(OSError):
+                            os.remove(special_apk_path)
+                    print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not download valid APK for {selected_channel} from {special_apk.link}")
+                    puml(f":Failed to download {selected_channel} APK;<<#red>>\n}}\n")
+                    print("Aborting ...\n")
+                    return -1
+            package_name = get_apk_package_name(special_apk_path)
+            if not package_name:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Could not determine package name from {special_apk_path}")
+                puml(":Failed to determine Special Magisk package name;<<#red>>\n}\n")
+                print("Aborting ...\n")
+                return -1
+            special_patch_channel = selected_channel
+            special_patch_apk = special_apk
+            special_patch_apk_path = special_apk_path
+            method = 62
+            post_patch_special_install = {
+                'channel': selected_channel,
+                'apk_path': special_apk_path,
+                'package_name': package_name,
+                'uninstall_pkg': None,
+                'regular_ver': '',
+                'warn_daemon': bool(is_rooted or device.magisk_version),
+            }
+
     # Magisk
     else:
         #------------------------------------
@@ -5079,7 +5415,7 @@ Unless you know what you're doing, it is recommended that you choose the default
         # -------------------------------
         if self.config.offer_patch_methods:
             title = _("Patching decision")
-            buttons_text = [_("Use Rooted Magisk"), _("Use Magisk Application"), _("Use UIAutomator"), _("Manual"), _("Other Magisk"), _("Cancel")]
+            buttons_text = [_("Use Rooted Magisk"), _("Use Magisk Application"), _("Use UIAutomator"), _("Manual"), _("Other Magisk"), _("Magisk Special"), _("Cancel")]
             buttons_text[method -1] += _(" (Recommended)")
             if self.config.show_recovery_patching_option:
                 checkboxes=[_("Delete temporary files"), _("Recovery")]
@@ -5107,7 +5443,10 @@ This method involves user interaction hence it is also not recommended, and it i
 
 5. PixelFlasher can create a patch from a Magisk App (apk) that you select and provide without installing the app.
 This is handy when you want to create a patch using Magisk that is different than what is currently installed.
-One common use case would be when you want to create a patch with an older version of Magisk.
+One common use case would be when you want to create a patch with an older version of Magisk.<br/>
+
+6. PixelFlasher can download and create a patch using a Magisk Special build (modules disabled while keeping root) without installing the app.
+This is handy when recovering from bootloops caused by bad or incompatible Magisk modules.
 
 Depending on the state of your phone (root, Magisk versions, Magisk hidden ...)
 PixelFlasher will offer available choices and recommend the best method to utilize for patching.
@@ -5148,7 +5487,7 @@ Unless you know what you're doing, it is recommended that you take the default s
             puml(f":User Pressed {buttons_text[result - 1]};\n")
 
             method = result
-            if method == 6:
+            if method == 7:
                 puml("}\n")
                 print("Aborting ...\n")
                 return
@@ -5198,6 +5537,22 @@ Unless you know what you're doing, it is recommended that you take the default s
         patch_method = 'other'
         set_patched_with("Other")
         patched_img = patch_magisk_script("other")
+    elif method == 6:
+        patch_method = 'special'
+        set_patched_with("Magisk Special")
+        patched_img = patch_magisk_script("special")
+    elif method == 61:
+        patch_method = 'special'
+        patched_img = patch_magisk_script("app")
+    elif method == 62:
+        patch_method = 'special'
+        set_patched_with("Magisk Special")
+        patched_img = patch_magisk_script(
+            "special",
+            preselected_channel=special_patch_channel,
+            preselected_apk=special_patch_apk,
+            preselected_apk_path=special_patch_apk_path,
+        )
     elif method == 80:
         # KernelSU
         patch_method = f'kernelsu{gki_used}'
@@ -5317,7 +5672,7 @@ Unless you know what you're doing, it is recommended that you take the default s
         print("Aborting ...\n")
         return
 
-    if patch_flavor in ['Magisk', 'Custom']:
+    if patch_flavor in ['Magisk', 'Magisk_Special', 'Custom']:
         # if rooted, get magisk's stored sha1 from it's config.
         if is_rooted:
             print("Getting SHA1 from Magisk config ...")
@@ -5495,6 +5850,8 @@ Unless you know what you're doing, it is recommended that you take the default s
     end = time.time()
     if patch_flavor == "Magisk":
         print(f"\nMagisk Version:   {get_patched_with()}")
+    elif patch_flavor == "Magisk_Special":
+        print(f"\nSpecial Magisk Version: {get_patched_with()}")
     elif patch_flavor in ["KernelSU", "KernelSU_LKM", "KernelSU-Legacy"]:
         print(f"\n{getattr(self, "_manual_root_app_name", None) or "KernelSU"} Version: {get_patched_with()}")
     elif patch_flavor in ["SukiSU", "SukiSU_LKM"]:
@@ -5517,6 +5874,82 @@ Unless you know what you're doing, it is recommended that you take the default s
     puml("}\n")
 
     populate_boot_list(self)
+
+    if post_patch_special_install:
+        inst_channel = post_patch_special_install['channel']
+        inst_apk_path = post_patch_special_install['apk_path']
+        inst_pkg = post_patch_special_install['package_name']
+        uninstall_pkg = post_patch_special_install.get('uninstall_pkg')
+        regular_ver = post_patch_special_install.get('regular_ver', '')
+        warn_daemon = post_patch_special_install.get('warn_daemon', False)
+
+        install_ok = True
+        if uninstall_pkg:
+            print(f"\nUninstalling regular Magisk app ({uninstall_pkg} {regular_ver}) ...")
+            puml(f":Uninstalling {uninstall_pkg};\n")
+            if device.perform_package_action(uninstall_pkg, 'uninstall', isSystem=False) != 0:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to uninstall existing Magisk app ({uninstall_pkg}).")
+                puml(f":Failed to uninstall {uninstall_pkg};<<#red>>\n")
+                install_ok = False
+
+        if install_ok:
+            print(f"Installing {inst_channel} ({inst_pkg}) from {inst_apk_path} ...")
+            if device.install_apk(inst_apk_path, fastboot_included=True) != 0:
+                print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Failed to install {inst_channel}.")
+                puml(f":Failed to install {inst_channel};<<#red>>\n")
+                install_ok = False
+            else:
+                self.config.rooting_app_packages['magisk'] = inst_pkg
+                set_rooting_app_packages(self.config.rooting_app_packages)
+                self.config.save(get_config_file_path())
+                installed_ver = device.get_uncached_magisk_app_version()
+                print(f"Installed Special Magisk ({inst_pkg}) version {installed_ver}")
+
+        if warn_daemon:
+            notice_title = _("Special Magisk Installed")
+            if install_ok:
+                notice_message = _(
+                    "**The Special Magisk patched image has been created and `%s` has been installed.**<br/>\n\n"
+                    "⚠️ **Important (`magiskd` signature check):**<br/>\n"
+                    "`magiskd` enforces a strict APK signature check. If your device is currently running the regular Magisk daemon, "
+                    "it may automatically uninstall the Special Magisk app.<br/>\n\n"
+                    "If the Special Magisk app gets uninstalled by the running Magisk daemon, "
+                    "flash/boot the Special Magisk patched image first and then re-install `%s` (via **Rooting App**) after booting into the Special Magisk patched setup."
+                ) % (inst_channel, inst_channel)
+            else:
+                notice_message = _(
+                    "**The Special Magisk patched image has been created, but replacing the Magisk app did not complete.**<br/>\n\n"
+                    "⚠️ **Important (`magiskd` signature check):**<br/>\n"
+                    "`magiskd` enforces a strict APK signature check while the regular Magisk daemon is running.<br/>\n"
+                    "Flash/boot the Special Magisk patched image first, then uninstall the regular Magisk app and install `%s` (via **Rooting App**) after booting into the Special Magisk patched setup."
+                ) % inst_channel
+            clean_notice = notice_message.replace("<br/>", "")
+            print(f"\n*** Dialog ***\n{clean_notice}\n______________\n")
+            puml(f"note right\nDialog\n====\n{clean_notice}\nend note\n")
+            dlg = MessageBoxEx(
+                parent=self,
+                title=notice_title,
+                message=notice_message,
+                button_texts=[_("OK")],
+                default_button=1,
+                disable_buttons=None,
+                is_md=True,
+                size=[680, 340],
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=None,
+                radio_initial_value=None,
+                disable_radios=None,
+                vertical_radios=False,
+                geometry_key="msg_magisk_special_daemon_notice",
+            )
+            dlg.ShowModal()
+            dlg.Destroy()
 
 # ============================================================================
 #                               Function live_flash_boot_phone

@@ -1370,6 +1370,8 @@ class PifManager(wx.Dialog):
             if not device or not device.rooted:
                 print("Error: Device not available or not rooted")
                 return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+                return
 
             print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Add TF Target")
 
@@ -1574,6 +1576,8 @@ class PifManager(wx.Dialog):
         device = get_phone()
         if not device or not device.rooted:
             return
+        if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+            return
         print("Cleaning up DG Cache ...")
         device.delete("/data/data/com.google.android.gms/app_dg_cache", with_su = True, dir = True)
         device.delete("/data/data/com.google.android.gms/databases/dg.db*", with_su = True, dir = False)
@@ -1612,6 +1616,8 @@ class PifManager(wx.Dialog):
             device = get_phone(True)
             if not device or not device.rooted:
                 return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+                return
             self._on_spin('start')
             force_stop_gms = self.force_stop_gms_checkbox.IsChecked()
             self.kill_gms_and_vending(device, force_stop_gms=force_stop_gms)
@@ -1634,6 +1640,8 @@ class PifManager(wx.Dialog):
         try:
             device = get_phone(True)
             if not device or not device.rooted:
+                return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
                 return
 
             self._on_spin('start')
@@ -2307,6 +2315,8 @@ class PifManager(wx.Dialog):
             if not device:
                 return
             if not device.rooted:
+                return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
                 return
             if wx.GetKeyState(wx.WXK_CONTROL):
                 print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Play Integrity API Checker with clear option.")
@@ -3654,6 +3664,8 @@ class PifManager(wx.Dialog):
                 return
             if not device.rooted:
                 return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+                return
             self._on_spin('start')
             dirname = getattr(self.current_pif_module, 'dirname', '') if self.current_pif_module else ''
             res = device.magisk_run_module_action(dirname)
@@ -3719,6 +3731,8 @@ class PifManager(wx.Dialog):
             device = get_phone(True)
             if not device or not device.rooted:
                 return
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
+                return
             self._on_spin('start')
             config_path = get_config_path()
             # get the file portion from full path
@@ -3773,6 +3787,8 @@ class PifManager(wx.Dialog):
             device = get_phone()
             if not device or not device.rooted or device.true_mode != 'adb':
                 print("Cannot push keybox.xml: a rooted device in ADB mode is required.")
+                return -1
+            if not ensure_device_unlocked(device, parent=self, action_name=_("Pif Manager")):
                 return -1
 
             targets = device.get_active_keybox_targets(refresh=True)

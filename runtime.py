@@ -182,6 +182,22 @@ ROOTING_APP_PACKAGE_FALLBACKS = {
 }
 KSU_SU_MARKERS = ('kernelsu', 'ksu-next', 'sukisu', 'wild_ksu', 'wildksu', 'bakasu')
 RKP_PROVISIONING_INFO_OID = "1.3.6.1.4.1.11129.2.1.30"
+MAGISK_SPECIAL_CHANNELS = [
+    "Magisk special 31100",
+    "Magisk special 30600",
+    "Magisk special 27001",
+    "Magisk special 26401",
+    "Magisk special 25203",
+]
+
+MAGISK_SPECIAL_KNOWN_VERSIONS = {
+    ("f9e82c9e", "25203"),
+    ("76aef836", "26401"),
+    ("79fd3e40", "27001"),
+    ("0d63870f", "30600"),
+    ("81c9719", "31100"),
+    ("81c9719b", "31100"),
+}
 
 
 # ============================================================================
@@ -11044,17 +11060,20 @@ def check_kb(filename, force_fresh=False):
 
                         # Verify leaf cert is signed by next cert in chain
                         if next_cert is None or current_cert is None:
-                            print(f"  ❌ ERROR: Missing certificate in chain validation for {algorithm}")
                             results.append('invalid_chain')
                         else:
                             public_key = next_cert.public_key()
-                            if isinstance(public_key, rsa.RSAPublicKey):
+                            sig_hash_algo = current_cert.signature_hash_algorithm
+                            if sig_hash_algo is None:
+                                print(f"  ❌ ERROR: Missing signature hash algorithm for {algorithm}")
+                                results.append('invalid_chain')
+                            elif isinstance(public_key, rsa.RSAPublicKey):
                                 try:
                                     public_key.verify(
                                         current_cert.signature,
                                         current_cert.tbs_certificate_bytes,
                                         padding.PKCS1v15(),
-                                        current_cert.signature_hash_algorithm
+                                        sig_hash_algo
                                     )
                                 except Exception as e:
                                     print(f"  ❌ ERROR: RSA Certificate chain validation failed for {algorithm}: {e}")
@@ -11064,7 +11083,7 @@ def check_kb(filename, force_fresh=False):
                                     public_key.verify(
                                         current_cert.signature,
                                         current_cert.tbs_certificate_bytes,
-                                        ec.ECDSA(current_cert.signature_hash_algorithm)
+                                        ec.ECDSA(sig_hash_algo)
                                     )
                                 except Exception as e:
                                     print(f"  ❌ ERROR: ECDSA Certificate chain validation failed for {algorithm}: {e}")
@@ -13159,6 +13178,28 @@ def insert_package_boot_record(package_id, boot_id) -> int | None:
 
 
 # ============================================================================
+#                    Function is_special_magisk_version
+# ============================================================================
+def is_special_magisk_version(app_version: str | None) -> bool:
+    if not app_version:
+        return False
+    ver_str = str(app_version).strip()
+    if not ver_str:
+        return False
+    if "special" in ver_str.lower():
+        return True
+    if ":" not in ver_str:
+        return False
+    ver_name, ver_code = [part.strip() for part in ver_str.split(":", 1)]
+    ver_name_lower = ver_name.lower()
+    if (ver_name_lower, ver_code) in MAGISK_SPECIAL_KNOWN_VERSIONS:
+        return True
+    if ver_code.upper() == "MAGISKSU":
+        return any(ver_name_lower == known_hash for known_hash, _ in MAGISK_SPECIAL_KNOWN_VERSIONS)
+    return False
+
+
+# ============================================================================
 #                               Function magisk_apks
 # ============================================================================
 def get_rooting_app_apks() -> list | None:
@@ -13181,10 +13222,7 @@ def get_rooting_app_apks() -> list | None:
                 "Wild_KSU",
                 "BakaSU",
                 "Magisk zygote64_32 canary",
-                "Magisk special 30600",
-                "Magisk special 27001",
-                "Magisk special 26401",
-                'Magisk special 25203'
+                *MAGISK_SPECIAL_CHANNELS,
             ]
             for i in mlist:
                 wx.Yield()
@@ -13611,7 +13649,7 @@ If your are bootlooping due to bad modules, and if you load stock boot image, it
 ## 2023.11.12 Special Magisk v26.4 Build\n\n
 This is a special Magisk build\n\n
 - Based on build versionCode: 26401 versionName: 76aef836\n
-- Modified to disable loading modules while keep root.\n
+- Modified to disable loading modules while keeping root.\n
 - Made to recover from bootloops due to bad / incompatible Modules.\n\n
 ### Steps to follow [here](https://github.com/badabing2005/Magisk)\n
         """
@@ -13628,7 +13666,7 @@ This is a special Magisk build\n\n
 ## 2024.02.12 Special Magisk v27.0 Build\n\n
 This is a special Magisk build\n\n
 - Based on build versionCode: 27001 versionName: 79fd3e40\n
-- Modified to disable loading modules while keep root.\n
+- Modified to disable loading modules while keeping root.\n
 - Made to recover from bootloops due to bad / incompatible Modules.\n\n
 ### Steps to follow [here](https://github.com/badabing2005/Magisk)\n
         """
@@ -13645,7 +13683,24 @@ This is a special Magisk build\n\n
 ## 2025.12.05 Special Magisk v30.6 Build\n\n
 This is a special Magisk build\n\n
 - Based on build versionCode: 30600 versionName: 0d63870f\n
-- Modified to disable loading modules while keep root.\n
+- Modified to disable loading modules while keeping root.\n
+- Made to recover from bootloops due to bad / incompatible Modules.\n\n
+### Steps to follow [here](https://github.com/badabing2005/Magisk)\n
+        """
+        setattr(ma, 'release_notes', release_notes)
+        return ma
+    elif channel == 'Magisk special 31100':
+        url = ""
+        setattr(ma, 'version', "81c9719")
+        setattr(ma, 'versionCode', "31100")
+        setattr(ma, 'link', "https://github.com/badabing2005/Magisk/releases/download/versionCode_31100/app-release.apk")
+        setattr(ma, 'note_link', "note_link")
+        setattr(ma, 'package', get_rooting_app_package('magisk'))
+        release_notes = """
+## 2026.12.26 Special Magisk v31.1 Build\n\n
+This is a special Magisk build\n\n
+- Based on build versionCode: 31100 versionName: 81c9719\n
+- Modified to disable loading modules while keeping root.\n
 - Made to recover from bootloops due to bad / incompatible Modules.\n\n
 ### Steps to follow [here](https://github.com/badabing2005/Magisk)\n
         """
@@ -14120,6 +14175,264 @@ def run_cmd(argv, timeout=None, encoding: str = 'ISO-8859-1', input_data=None, b
 
 
 # ============================================================================
+#                               Function format_hma_oss_json
+# ============================================================================
+def format_hma_oss_json(raw_json: str, summarize_keys: tuple = (), sort_cache_lists: bool = False) -> str:
+    """Parse and pretty-print an HMA-OSS JSON file for legible report output.
+
+    Each element of non-empty arrays is placed on its own line (indent=2).
+    Keys listed in summarize_keys that map to non-empty lists are replaced
+    with a concise count summary string.
+    """
+    if not raw_json or not raw_json.strip():
+        return ''
+    try:
+        data = json.loads(raw_json)
+    except Exception:
+        return raw_json.strip()
+
+    if isinstance(data, dict):
+        if sort_cache_lists and isinstance(data.get('cache'), dict):
+            sorted_cache = {}
+            for k, v in data['cache'].items():
+                if isinstance(v, list) and all(isinstance(item, str) for item in v):
+                    sorted_cache[k] = sorted(v, key=str.lower)
+                else:
+                    sorted_cache[k] = v
+            data['cache'] = sorted_cache
+
+        for key in summarize_keys:
+            val = data.get(key)
+            if isinstance(val, list) and len(val) > 0:
+                data[key] = f"<{len(val)} packages omitted>"
+
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+# ============================================================================
+#                               Function print_hma_oss_analysis
+# ============================================================================
+def print_hma_oss_analysis(device):
+    """Inspect HMA-OSS module status and output formatted JSON files for PI Analysis Report."""
+    res, _unused = device.check_file(HMA_OSS_MODULE_PATH, True, False)
+    if res != 1:
+        print(f"HMA-OSS module ({HMA_OSS_MODULE_PATH}) is not installed.")
+        return
+
+    is_removed, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/remove", True, False)
+    is_disabled, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/disable", True, False)
+    if is_removed == 1:
+        module_status = "Marked for removal"
+    elif is_disabled == 1:
+        module_status = "Disabled"
+    else:
+        module_status = "Enabled"
+
+    print(f"Module Path: {HMA_OSS_MODULE_PATH}")
+    print(f"Module Status: {module_status}")
+
+    raw_dirs = device.exec_cmd(f"ls -d {HMA_OSS_DATA_GLOB} 2>/dev/null", True)
+    hma_dirs = sorted([
+        line.strip().rstrip('/')
+        for line in (raw_dirs or '').splitlines()
+        if line.strip() and '*' not in line and line.strip().startswith('/data/misc/hide_my_applist_')
+    ])
+
+    if not hma_dirs:
+        print(f"No HMA-OSS data directory found matching {HMA_OSS_DATA_GLOB}")
+        return
+
+    for idx, hma_dir in enumerate(hma_dirs):
+        if idx > 0:
+            print()
+        print(f"Data Directory: {hma_dir}")
+
+        # status.json
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS status.json ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/status.json", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            try:
+                status_data = json.loads(res)
+                if isinstance(status_data, dict) and 'workMode' in status_data:
+                    work_mode = status_data['workMode']
+                    mode_label = HMA_OSS_WORK_MODES.get(work_mode, '❓ Unknown')
+                    print(f"Work Mode: {work_mode} ({mode_label})")
+            except Exception:
+                pass
+            formatted = format_hma_oss_json(res)
+            print(f"--------------------\n{formatted}\n--------------------")
+        else:
+            print("status.json not found.")
+
+        # preset_cache*.json (version suffix may change, e.g. preset_cache_v2.json)
+        raw_presets = device.exec_cmd(f"ls -1 {hma_dir}/preset_cache*.json 2>/dev/null", True)
+        preset_files = sorted([
+            line.strip() if line.strip().startswith('/') else f"{hma_dir}/{line.strip()}"
+            for line in (raw_presets or '').splitlines()
+            if line.strip() and '*' not in line and line.strip().endswith('.json')
+        ])
+        if not preset_files:
+            print("\n==============================================================================")
+            print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS preset_cache*.json ...")
+            print("==============================================================================")
+            print("preset_cache*.json not found.")
+        else:
+            for preset_path in preset_files:
+                preset_name = preset_path.rsplit('/', 1)[-1]
+                print("\n==============================================================================")
+                print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS {preset_name} ...")
+                print("==============================================================================")
+                res = device.file_content(preset_path, True, False)
+                if res != -1 and isinstance(res, str) and res.strip():
+                    formatted = format_hma_oss_json(
+                        res,
+                        summarize_keys=('riskyPackageCache', 'allAppsList'),
+                        sort_cache_lists=True,
+                    )
+                    print(f"--------------------\n{formatted}\n--------------------")
+                else:
+                    print(f"{preset_name} not found or empty.")
+
+        # config.json
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS config.json ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/config.json", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            formatted = format_hma_oss_json(res)
+            print(f"--------------------\n{formatted}\n--------------------")
+        else:
+            print("config.json not found.")
+
+        # log/runtime.log (last 50 lines if more than 50 lines)
+        print("\n==============================================================================")
+        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS log/runtime.log ...")
+        print("==============================================================================")
+        res = device.file_content(f"{hma_dir}/log/runtime.log", True, False)
+        if res != -1 and isinstance(res, str) and res.strip():
+            lines = res.splitlines()
+            if len(lines) > 50:
+                print(f"(Showing last 50 of {len(lines)} lines)")
+                log_output = '\n'.join(lines[-50:])
+            else:
+                log_output = '\n'.join(lines)
+            print(f"--------------------\n{log_output}\n--------------------")
+        else:
+            print("log/runtime.log not found.")
+
+
+# ============================================================================
+#                          Function ensure_device_unlocked
+# ============================================================================
+def ensure_device_unlocked(device, parent=None, action_name=''):
+    """Verify an ADB device has completed its first unlock after reboot (AFU).
+
+    If the device is in Before First Unlock (BFU / Direct Boot) state, encrypted
+    user data (/storage/emulated/0, /data/user/0) and user apps are inaccessible.
+    Displays a Retry / Cancel dialog asking the user to unlock their screen so
+    they can unlock and immediately continue.
+
+    Subsequent screen locks after AFU remain unlocked (RUNNING_UNLOCKED /
+    sys.user.0.ce_available=true) and pass through without prompting.
+
+    Returns:
+        bool: True if unlocked (or non-ADB / indeterminate), False if user cancelled.
+    """
+    if device is None or getattr(device, 'true_mode', None) != 'adb' or not hasattr(device, 'check_user_unlocked'):
+        return True
+
+    was_bfu_before = bool(getattr(device, '_was_bfu', False) or (getattr(device, '_user_unlocked', None) is False))
+
+    while True:
+        unlocked = device.check_user_unlocked(refresh=True)
+        if unlocked is not False:
+            if unlocked is True and was_bfu_before:
+                print(f"\n✅ {datetime.now():%Y-%m-%d %H:%M:%S} Device {device.id} is now unlocked (AFU). Refreshing device state ...")
+                puml(":Device unlocked (AFU);<<#lightgreen>>\n", True)
+                with contextlib.suppress(Exception):
+                    device.collect_selection_bundle(refresh_volatile=True)
+            return True
+
+        was_bfu_before = True
+        state_str = getattr(device, 'user_state', '') or 'RUNNING_LOCKED'
+        if action_name:
+            print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: Device {device.id} is locked (Before First Unlock / {state_str}).")
+            print(f"Cannot proceed with {action_name} until the phone screen is unlocked at least once after reboot.")
+        else:
+            print(f"\n⚠️ {datetime.now():%Y-%m-%d %H:%M:%S} WARNING: Device {device.id} is locked (Before First Unlock / {state_str}).")
+            print("User data and apps are inaccessible until the phone screen is unlocked at least once after reboot.")
+        puml(f":Device Locked (Before First Unlock / {state_str});<<#orange>>\n", True)
+
+        title = _("Device Locked (Before First Unlock)")
+        button_texts = [_("Retry"), _("Cancel")]
+        if action_name:
+            message = _(
+                "**Device %s has not been unlocked after reboot.**<br/>\n\n"
+                "Encrypted user data and apps are inaccessible until you unlock the screen at least once after a reboot (Before First Unlock).<br/>\n\n"
+                "**Action paused:** %s<br/>\n\n"
+                "Please unlock your phone screen, wait a moment for the home screen to load, and then click **Retry** to continue — or click **Cancel** to abort."
+            ) % (device.id, action_name)
+        else:
+            message = _(
+                "**Device %s has not been unlocked after reboot.**<br/>\n\n"
+                "Encrypted user data and apps are inaccessible until you unlock the screen at least once after a reboot (Before First Unlock).<br/>\n\n"
+                "Please unlock your phone screen, wait a moment for the home screen to load, and then click **Retry** to continue — or click **Cancel** to abort."
+            ) % device.id
+
+        # Pause parent busy spinner while waiting for the user to unlock their device
+        spin_fn = getattr(parent, '_on_spin', None)
+        parent_had_spin = False
+        if callable(spin_fn) and is_operation_busy():
+            parent_had_spin = True
+            with contextlib.suppress(Exception):
+                spin_fn('stop')
+
+        result = 0
+        try:
+            from message_box_ex import MessageBoxEx
+            dlg = MessageBoxEx(
+                parent=parent,
+                title=title,
+                message=message,
+                button_texts=button_texts,
+                default_button=1,
+                disable_buttons=None,
+                is_md=True,
+                size=(640, 340),
+                checkbox_labels=None,
+                checkbox_initial_values=None,
+                disable_checkboxes=None,
+                vertical_checkboxes=False,
+                checkbox_labels2=None,
+                checkbox_initial_values2=None,
+                disable_checkboxes2=None,
+                radio_labels=None,
+                radio_initial_value=None,
+                disable_radios=None,
+                vertical_radios=False,
+                geometry_key="msg_device_bfu_locked",
+            )
+            result = dlg.ShowModal()
+            dlg.Destroy()
+        finally:
+            if parent_had_spin and result == 1 and callable(spin_fn):
+                with contextlib.suppress(Exception):
+                    spin_fn('start')
+
+        if result == 1:
+            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Retry. Re-checking device unlock status ...")
+            puml(":User Pressed Retry;\n")
+            continue
+
+        print(f"{datetime.now():%Y-%m-%d %H:%M:%S} User Pressed Cancel.")
+        puml(":User Pressed Cancel;<<#pink>>\n")
+        print("Aborting ...\n")
+        return False
+
+
+# ============================================================================
 #                   Function _terminate_process_tree
 # ============================================================================
 def _terminate_process_tree(proc):
@@ -14346,170 +14659,4 @@ def run_shell3(cmd, timeout=None, detached=False, directory=None, encoding='ISO-
         raise e
         # return subprocess.CompletedProcess(args=cmd, returncode=-2, stdout='', stderr='')
 
-
-# ============================================================================
-#                               Function format_hma_oss_json
-# ============================================================================
-def format_hma_oss_json(raw_json: str, summarize_keys: tuple = (), sort_cache_lists: bool = False) -> str:
-    """Parse and pretty-print an HMA-OSS JSON file for legible report output.
-
-    Each element of non-empty arrays is placed on its own line (indent=2).
-    Keys listed in summarize_keys that map to non-empty lists are replaced
-    with a concise count summary string.
-    """
-    if not raw_json or not raw_json.strip():
-        return ''
-    try:
-        data = json.loads(raw_json)
-    except Exception:
-        return raw_json.strip()
-
-    if isinstance(data, dict):
-        if sort_cache_lists and isinstance(data.get('cache'), dict):
-            sorted_cache = {}
-            for k, v in data['cache'].items():
-                if isinstance(v, list) and all(isinstance(item, str) for item in v):
-                    sorted_cache[k] = sorted(v, key=str.lower)
-                else:
-                    sorted_cache[k] = v
-            data['cache'] = sorted_cache
-
-        for key in summarize_keys:
-            val = data.get(key)
-            if isinstance(val, list) and len(val) > 0:
-                data[key] = f"<{len(val)} packages omitted>"
-
-    return json.dumps(data, indent=2, ensure_ascii=False)
-
-
-# ============================================================================
-#                               Function print_hma_oss_analysis
-# ============================================================================
-def print_hma_oss_analysis(device):
-    """Inspect HMA-OSS module status and output formatted JSON files for PI Analysis Report."""
-    res, _unused = device.check_file(HMA_OSS_MODULE_PATH, True, False)
-    if res != 1:
-        print(f"HMA-OSS module ({HMA_OSS_MODULE_PATH}) is not installed.")
-        return
-
-    is_removed, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/remove", True, False)
-    is_disabled, _unused = device.check_file(f"{HMA_OSS_MODULE_PATH}/disable", True, False)
-    if is_removed == 1:
-        module_status = "Marked for removal"
-    elif is_disabled == 1:
-        module_status = "Disabled"
-    else:
-        module_status = "Enabled"
-
-    print(f"Module Path: {HMA_OSS_MODULE_PATH}")
-    print(f"Module Status: {module_status}")
-
-    raw_dirs = device.exec_cmd(f"ls -d {HMA_OSS_DATA_GLOB} 2>/dev/null", True)
-    hma_dirs = sorted([
-        line.strip().rstrip('/')
-        for line in (raw_dirs or '').splitlines()
-        if line.strip() and '*' not in line and line.strip().startswith('/data/misc/hide_my_applist_')
-    ])
-
-    if not hma_dirs:
-        print(f"No HMA-OSS data directory found matching {HMA_OSS_DATA_GLOB}")
-        return
-
-    for idx, hma_dir in enumerate(hma_dirs):
-        if idx > 0:
-            print()
-        print(f"Data Directory: {hma_dir}")
-
-        # status.json
-        print("\n==============================================================================")
-        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS status.json ...")
-        print("==============================================================================")
-        res = device.file_content(f"{hma_dir}/status.json", True, False)
-        if res != -1 and isinstance(res, str) and res.strip():
-            try:
-                status_data = json.loads(res)
-                if isinstance(status_data, dict) and 'workMode' in status_data:
-                    work_mode = status_data['workMode']
-                    mode_label = HMA_OSS_WORK_MODES.get(work_mode, '❓ Unknown')
-                    print(f"Work Mode: {work_mode} ({mode_label})")
-            except Exception:
-                pass
-            formatted = format_hma_oss_json(res)
-            print(f"--------------------\n{formatted}\n--------------------")
-        else:
-            print("status.json not found.")
-
-        # preset_cache*.json (version suffix may change, e.g. preset_cache_v2.json)
-        raw_presets = device.exec_cmd(f"ls -1 {hma_dir}/preset_cache*.json 2>/dev/null", True)
-        preset_files = sorted([
-            line.strip() if line.strip().startswith('/') else f"{hma_dir}/{line.strip()}"
-            for line in (raw_presets or '').splitlines()
-            if line.strip() and '*' not in line and line.strip().endswith('.json')
-        ])
-        if not preset_files:
-            print("\n==============================================================================")
-            print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS preset_cache*.json ...")
-            print("==============================================================================")
-            print("preset_cache*.json not found.")
-        else:
-            for preset_path in preset_files:
-                preset_name = preset_path.rsplit('/', 1)[-1]
-                print("\n==============================================================================")
-                print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS {preset_name} ...")
-                print("==============================================================================")
-                res = device.file_content(preset_path, True, False)
-                if res != -1 and isinstance(res, str) and res.strip():
-                    formatted = format_hma_oss_json(
-                        res,
-                        summarize_keys=('riskyPackageCache', 'allAppsList'),
-                        sort_cache_lists=True,
-                    )
-                    print(f"--------------------\n{formatted}\n--------------------")
-                else:
-                    print(f"{preset_name} not found or empty.")
-
-        # config.json
-        print("\n==============================================================================")
-        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS config.json ...")
-        print("==============================================================================")
-        res = device.file_content(f"{hma_dir}/config.json", True, False)
-        if res != -1 and isinstance(res, str) and res.strip():
-            formatted = format_hma_oss_json(res)
-            print(f"--------------------\n{formatted}\n--------------------")
-        else:
-            print("config.json not found.")
-
-        # log/runtime.log (last 50 lines if more than 50 lines)
-        print("\n==============================================================================")
-        print(f" 🔍 {datetime.now():%Y-%m-%d %H:%M:%S} Checking HMA-OSS log/runtime.log ...")
-        print("==============================================================================")
-        res = device.file_content(f"{hma_dir}/log/runtime.log", True, False)
-        if res != -1 and isinstance(res, str) and res.strip():
-            lines = res.splitlines()
-            if len(lines) > 50:
-                print(f"(Showing last 50 of {len(lines)} lines)")
-                log_output = '\n'.join(lines[-50:])
-            else:
-                log_output = '\n'.join(lines)
-            print(f"--------------------\n{log_output}\n--------------------")
-        else:
-            print("log/runtime.log not found.")
-
-
-# def run_shell(*args, **kwargs):
-#     pr = cProfile.Profile()
-#     pr.enable()
-#     result = run_shell1(*args, **kwargs)  # Call your function here
-#     pr.disable()
-#     s = io.StringIO()
-#     ps = pstats.Stats(pr, stream=s).sort_stats('tottime')
-#     ps.print_stats()
-
-#     # Get the calling function and line number
-#     stack = traceback.extract_stack()
-#     filename, lineno, function_name, unused = stack[-3]  # -3 because -1 is current function, -2 is the function that called this function
-#     print(f"Called from {function_name} at {filename}:{lineno}")
-
-#     print(s.getvalue())
-#     return result
 

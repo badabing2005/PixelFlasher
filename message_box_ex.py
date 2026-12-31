@@ -71,6 +71,7 @@ class MessageBoxEx(wx.Dialog):
             vertical_radios=False,
             radio_default_none=False,
             enable_buttons_on_radio=None,
+            on_radio_change=None,
             geometry_key=None,
             **kwargs
         ):
@@ -91,6 +92,7 @@ class MessageBoxEx(wx.Dialog):
         self.radio_initial_value = radio_initial_value
         self.radio_default_none = radio_default_none
         self.enable_buttons_on_radio = enable_buttons_on_radio
+        self.on_radio_change = on_radio_change
         self.auto_dismissed = False
         self.auto_dismiss_data = None
         if checkbox_initial_values is not None:
@@ -313,6 +315,11 @@ class MessageBoxEx(wx.Dialog):
             for btn_idx in self.enable_buttons_on_radio:
                 if btn_idx - 1 < len(self.buttons):
                     self.buttons[btn_idx - 1].Enable(True)
+        if self.on_radio_change is not None:
+            for i, radio_button in enumerate(self.radio_buttons):
+                if radio_button.GetValue():
+                    self.on_radio_change(self, i)
+                    break
         event.Skip()
 
     def _emit_modal_result(self, button_value):

@@ -192,9 +192,6 @@ msgstr "解碼二進位 XML"
 msgid "AVB - Get Image Info"
 msgstr "AVB - 取得映像資訊"
 
-msgid "AVB - Prepare Downgrade Patch"
-msgstr "AVB - 準備降級補丁"
-
 # -------------------------------------
 # My Tools menu items
 # -------------------------------------
@@ -439,9 +436,6 @@ msgstr "解鎖 Bootloader (將清除資料)"
 
 msgid "Get Android Verified Boot Image Info"
 msgstr "取得 Android 驗證啟動映像資訊"
-
-msgid "Create Downgrade Patch"
-msgstr "建立降級補丁"
 
 # Toast messages
 #
@@ -734,49 +728,6 @@ msgid ""
 msgstr ""
 "警告！\n"
 "%s"
-
-msgid "❌ ERROR: You must first select a boot image"
-msgstr "❌ 錯誤：您必須先選擇一個 boot 映像"
-
-msgid ""
-"❌ ERROR: Downgrade patch file not found\n"
-"You must first create a downgrade patch to enable this option."
-msgstr ""
-"❌ 錯誤：未找到降級補丁檔案\n"
-"您必須先建立降級補丁才能啟用此選項。"
-
-msgid ""
-"❌ ERROR: Wipe All Data is selected\n"
-"You must first select another mode to enable this option."
-msgstr ""
-"❌ 錯誤：已選擇清除所有資料\n"
-"您必須先選擇其他模式才能啟用此選項。"
-
-msgid "No Wipe Downgrade"
-msgstr "不清除降級"
-
-msgid ""
-"                 WARNING!!! WARNING!!! WARNING!!!\n"
-"\n"
-msgstr ""
-"                 警告！！！警告！！！警告！！！\n"
-"\n"
-
-msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n"
-msgstr "這是一個實驗性功能，無法保證它會正常工作\n"
-
-msgid "Do NOT enable this option if you are not downgrading!!!\n"
-msgstr "如果您不進行降級，請勿啟用此選項！！！\n"
-
-msgid ""
-"Proceed only if you know what you're doing.\n"
-"\n"
-msgstr ""
-"僅在您知道自己在做什麼的情況下繼續。\n"
-"\n"
-
-msgid "Do you want to continue to select the No Wipe Downgrade option?\n"
-msgstr "您是否要繼續選擇不清除降級選項？\n"
 
 msgid "       Press OK to continue or CANCEL to abort.\n"
 msgstr "       按下 OK 繼續或按下 CANCEL 取消。\n"
@@ -1227,13 +1178,6 @@ msgstr ""
 "這將在自訂刷寫結束時觸發資料清除操作。\n"
 "一個使用案例是在第一次停用驗證時。"
 
-msgid ""
-"WARNING!!! This is a highly experimental feature.\n"
-"This will attempt to downgrade the device without needing a data wipe.\n"
-msgstr ""
-"警告！！！這是一個高度實驗性的功能。\n"
-"這將嘗試降級裝置，而無需清除資料。\n"
-
 msgid "Flash Device"
 msgstr "刷寫裝置"
 
@@ -1332,8 +1276,8 @@ msgstr "- TrickyStore（如果可用）：\n"
 msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
 msgstr "\t- `/data/adb/tricky_store/keybox.xml`（不是內容，只是證書是否被撤銷）\n"
 
-msgid "\t- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
-msgstr "\t- `/data/adb/teesim/keybox.xml`（不是內容，只是證書是否被撤銷）\n"
+msgid "\t- `/data/adb/teesim/keybox.xml` and keybox(es) configured in `/data/adb/teesim/config.json` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/teesim/keybox.xml` 及 `/data/adb/teesim/config.json` 中設定的 keybox（不是內容，只是證書是否被撤銷）\n"
 
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork（如果可用）：\n"
@@ -1722,13 +1666,6 @@ msgstr "⚠️ 從 %s 中沒有東西可提取"
 msgid "✅ Process %s time: %s seconds"
 msgstr "✅ 處理 %s 時間: %s 秒"
 
-msgid ""
-"WARNING: The target boot.img is not a downgrade.\n"
-"Are you sure want to continue?"
-msgstr ""
-"警告：目標 boot.img 不是降級。\n"
-"您確定要繼續嗎？"
-
 msgid "Confirm"
 msgstr "確認"
 
@@ -1929,14 +1866,11 @@ msgstr "❌ 未選擇 boot。"
 msgid "You can only sideload OTA that is equal or higher than the currently installed version.\n"
 msgstr "您只能 sideload 與當前安裝版本相等或更高的 OTA。\n"
 
-msgid "Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n"
-msgstr "或者，您可以刷寫完整的韌體映像（並清除數據）以降級，或修補目前的啟動映像以允許在不清除的情況下降級。\n"
-
 msgid ""
-"See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n"
+"Alternatively, you can flash the full firmware image (with wipe data) to downgrade.\n"
 "\n"
 msgstr ""
-"請參閱菜單項目：開發工具 | AVB 準備降級補丁以取得更多詳細訊息。\n"
+"或者，您可以刷寫完整的韌體映像（並清除數據）以降級。\n"
 "\n"
 
 msgid "If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n"
@@ -2041,12 +1975,6 @@ msgstr "或單擊取消以中止並更改選項。"
 
 msgid "✅ Anti rollback warning acknowledged and bypassed."
 msgstr "✅ 反回滾警告已確認並繞過。"
-
-msgid "❌ downgrade_boot.img is not found."
-msgstr "❌ 找不到 downgrade_boot.img。"
-
-msgid "❌ Unable to replace boot.img in image.zip."
-msgstr "❌ 無法替換 image.zip 中的 boot.img。"
 
 msgid "⚠️ Live booting Pixel 7 or newer devices is not supported."
 msgstr "⚠️ 不支援即時啟動 Pixel 7 或更新版本的裝置。"
@@ -3226,9 +3154,6 @@ msgstr "額外選項"
 msgid "Select Option"
 msgstr "選擇選項"
 
-msgid "⚠️ WARNING: With Option 3, fingerprint can't be patched."
-msgstr "⚠️ 警告：使用選項 3 時，指紋無法進行修補。"
-
 msgid " (Recommended)"
 msgstr "（建議）"
 
@@ -4356,39 +4281,6 @@ msgstr ""
 
 msgid ""
 "\n"
-"#                   WARNING! WARNING! WARNING! WARNING!\n"
-"**This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>\n"
-"\n"
-"**PixelFlasher** can create a downgrade patch by utilizing AVBTool to patch SPL value of `boot.img` from the downgrade firmware and match the current SPL value.\n"
-"This would allow a downgrade, however even if downgrade is successful, the phone might not operate optimally or at all.<br/>\n"
-"\n"
-"### How to get the Current SPL value\n"
-"  - **Option 1:** If the device is already rooted, and root access is granted to adb, PixelFlasher can extract it from the device.\n"
-"  - **Option 2:** Extract and select the `boot.img` file of the currently running firmware so that PixelFlasher can read the SPL value.\n"
-"  - **Option 3:** Manually specify the SPL value. (Format: YYYY-MM-DD) Example: 2024-12-05.\n"
-"\n"
-"### How to get the target `boot.img`\n"
-"  - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.\n"
-"\n"
-msgstr ""
-"\n"
-"#                   警告！警告！警告！警告！\n"
-"**這是實驗性功能，除非您清楚了解自己在做什麼，否則請勿繼續。**<br/>\n"
-"\n"
-"**PixelFlasher** 可以使用 AVBTool 修補降級韌體中 `boot.img` 的 SPL 值，使其符合目前的 SPL 值，藉此建立降級修補檔。\n"
-"這樣可以允許降級，但即使降級成功，手機仍可能無法正常運作甚至完全無法運作。<br/>\n"
-"\n"
-"### 如何取得目前的 SPL 值\n"
-"  - **選項 1：**如果裝置已取得 root 權限並已授予 adb root 存取權，PixelFlasher 可以直接從裝置提取。\n"
-"  - **選項 2：**提取並選擇目前正在執行之韌體的 `boot.img` 檔案，讓 PixelFlasher 讀取其 SPL 值。\n"
-"  - **選項 3：**手動指定 SPL 值。（格式：YYYY-MM-DD）範例：2024-12-05。\n"
-"\n"
-"### 如何取得目標 `boot.img`\n"
-"  - 目標 `boot.img` 將會自動從 PixelFlasher 目前已處理並選取的韌體映像檔中選取。\n"
-"\n"
-
-msgid ""
-"\n"
 "# Available kernel flavors<br/>\n"
 "  - **KernelSU:** Sourced from `tiann/KernelSU` repository and recommended for use with `KernelSU`.\n"
 "  - **KernelSU-Next:** Sourced from `KernelSU-Next/KernelSU-Next` repository and recommended for use with `KernelSU-Next`.\n"
@@ -4610,17 +4502,8 @@ msgstr "您仍要繼續嗎？\n"
 msgid "Do you want to continue to flash with the above options?\n"
 msgstr "您要使用以上選項繼續刷寫嗎？\n"
 
-msgid "Downgrade Patch Creation"
-msgstr "建立降級修補檔"
-
 msgid "Dynamic"
 msgstr "動態（Dynamic）"
-
-msgid "Enter SPL value"
-msgstr "輸入 SPL 值"
-
-msgid "Enter the SPL value (YYYY-MM-DD):"
-msgstr "輸入 SPL 值（YYYY-MM-DD）："
 
 msgid "Flash Boot - Confirm Flash"
 msgstr "刷寫 Boot - 確認刷寫"
@@ -4681,26 +4564,11 @@ msgstr "手動，讓我自行提供 APK"
 msgid "Non-Pixel Device Detected"
 msgstr "偵測到非 Pixel 裝置"
 
-msgid "Option 1"
-msgstr "選項 1"
-
-msgid "Option 2"
-msgstr "選項 2"
-
-msgid "Option 3"
-msgstr "選項 3"
-
 msgid "Other Magisk"
 msgstr "其他 Magisk"
 
 msgid "Otherwise select one of the available release variants below or provide an APK manually.<br/>\n"
 msgstr "否則請從下方選擇其中一個可用的發行版本，或手動提供 APK。<br/>\n"
-
-msgid "Patch com.android.build.boot.fingerprint"
-msgstr "修補 com.android.build.boot.fingerprint"
-
-msgid "Patch com.android.build.boot.security_patch"
-msgstr "修補 com.android.build.boot.security_patch"
 
 msgid "Patching decision"
 msgstr "修補方式選擇"
@@ -5476,3 +5344,78 @@ msgstr ""
 "\n"
 "修補需要存取 /data/local/tmp。\n"
 "這通常是由 APatch 或 KernelSU 引起的。"
+
+msgid "Check KB"
+msgstr "檢查 KB"
+
+msgid "Flash Device (Keep Data)"
+msgstr "刷寫裝置（保留資料）"
+
+msgid "Flash Device (WIPE All Data)"
+msgstr "刷寫裝置（清除所有資料）"
+
+msgid "Custom Flash Device (WIPE)"
+msgstr "客製化刷寫裝置（清除資料）"
+
+msgid "Flash Device (Dry Run)"
+msgstr "刷寫裝置（模擬執行）"
+
+msgid "- HMA-OSS (if available):\n"
+msgstr "- HMA-OSS（如果可用）：\n"
+
+msgid "\t- `/data/misc/hide_my_applist_*/log/runtime.log` (last 50 lines)\n"
+msgstr "\t- `/data/misc/hide_my_applist_*/log/runtime.log`（最後 50 行）\n"
+
+msgid "Select Keybox Destination"
+msgstr "選擇 Keybox 目標路徑"
+
+msgid ""
+"Multiple active keybox modules were detected on the device.\n"
+"Where would you like to push keybox.xml?"
+msgstr ""
+"在裝置上偵測到多個已啟用的 keybox 模組。\n"
+"您想要將 keybox.xml 推送到哪裡？"
+
+msgid "All active modules"
+msgstr "所有已啟用的模組"
+
+msgid ""
+"Multiple keybox paths are configured on the device.\n"
+"Where would you like to push the selected keybox?"
+msgstr ""
+"裝置上設定了多個 keybox 路徑。\n"
+"您想要將所選的 keybox 推送到哪裡？"
+
+msgid "All configured keybox paths"
+msgstr "所有已設定的 keybox 路徑"
+
+msgid "Kill GMS / Play Store"
+msgstr "結束 GMS / Play 商店"
+
+msgid ""
+"Kills com.google.android.gms.unstable and com.android.vending processes.\n"
+"Note: This is automatically performed when creating, updating, or pushing a print."
+msgstr ""
+"結束 com.google.android.gms.unstable 和 com.android.vending 處理程序。\n"
+"注意：在建立、更新或推送指紋時會自動執行此操作。"
+
+msgid "Force stop com.google.android.gms"
+msgstr "強制停止 com.google.android.gms"
+
+msgid ""
+"Applies only to the 'Kill GMS / Play Store' button.\n"
+"Also runs 'am force-stop com.google.android.gms'.\n"
+"WARNING: This is aggressive, can cause problems with Google Play Services and apps, and should be used with caution."
+msgstr ""
+"僅適用於「結束 GMS / Play 商店」按鈕。\n"
+"同時執行 'am force-stop com.google.android.gms'。\n"
+"警告：此操作較為激進，可能會導致 Google Play 服務和應用程式出現問題，請謹慎使用。"
+
+msgid "Installing Play Integrity Fix module ..."
+msgstr "正在安裝 Play Integrity Fix 模組..."
+
+msgid "Installing Zygisk module ..."
+msgstr "正在安裝 Zygisk 模組..."
+
+msgid "osm0sis's Play Integrity Fork (PIFork)"
+msgstr "osm0sis 的 Play Integrity Fork (PIFork)"

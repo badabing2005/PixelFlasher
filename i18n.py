@@ -40,11 +40,14 @@ It uses a simple catalog-based approach that works with f-strings.
 """
 
 import os
+import sys
 import gettext
 import locale
 import logging
 import builtins
 import json
+import re
+import warnings
 import polib  # For compiling PO files to MO files
 
 # Set up logging
@@ -170,16 +173,121 @@ def get_text_in_language(text, lang_code):
     return translation.gettext(text)
 
 # ============================================================================
+#                         Function _normalize_locale_code
+# ============================================================================
+def _normalize_locale_code(raw_locale):
+    """Normalize a locale identifier (e.g., 'pt-BR.UTF-8', 'zh-Hans-CN') to 'lang' or 'lang_REGION'."""
+    if not raw_locale:
+        return ''
+
+    cleaned = str(raw_locale).strip()
+    # Strip encoding (.UTF-8) and modifier (@euro, @latin)
+    cleaned = cleaned.split('.', 1)[0].split('@', 1)[0].strip()
+    if not cleaned or cleaned.upper() in ('C', 'POSIX'):
+        return ''
+
+    parts = [p for p in re.split(r'[-_]', cleaned) if p]
+    if not parts:
+        return ''
+
+    lang = parts[0].lower()
+    if not re.fullmatch(r'[a-z]{2,3}', lang):
+        return ''
+
+    if len(parts) == 1:
+        return lang
+
+    # Handle script-tagged Chinese locales (e.g. zh-Hans, zh-Hant, zh-Hans-CN, zh-Hant-TW)
+    if lang == 'zh':
+        rest_lower = [p.lower() for p in parts[1:]]
+        if 'cn' in rest_lower or 'sg' in rest_lower:
+            return 'zh_CN'
+        if 'tw' in rest_lower or 'hk' in rest_lower or 'mo' in rest_lower:
+            return 'zh_TW'
+        if 'hans' in rest_lower:
+            return 'zh_CN'
+        if 'hant' in rest_lower:
+            return 'zh_TW'
+
+    # Find region subtag (2-letter ISO 3166-1 alpha-2, skipping optional 4-letter script subtag)
+    for subtag in parts[1:]:
+        if re.fullmatch(r'[a-zA-Z]{2}', subtag):
+            return f"{lang}_{subtag.upper()}"
+
+    return lang
+
+
+# ============================================================================
+#                     Function resolve_available_language
+# ============================================================================
+def resolve_available_language(lang_code, available_languages, fallback=None):
+    """
+    Resolve a locale code against available translation codes.
+
+    Tries exact match first (case-insensitive, e.g., 'pt_BR' -> 'pt_BR'),
+    then falls back to the base language (e.g., 'fr_CA' -> 'fr'), and finally
+    returns `fallback` (defaults to module `fallback_language`).
+    """
+    default_lang = fallback_language if fallback is None else fallback
+    normalized = _normalize_locale_code(lang_code)
+    if not normalized:
+        return default_lang
+
+    available_map = {code.lower(): code for code in available_languages}
+    if normalized.lower() in available_map:
+        return available_map[normalized.lower()]
+
+    if '_' in normalized:
+        base_lang = normalized.split('_', 1)[0]
+        if base_lang.lower() in available_map:
+            return available_map[base_lang.lower()]
+
+    return default_lang
+
+
+# ============================================================================
 #                               Function get_system_language
 # ============================================================================
 def get_system_language():
-    """Get the system language code."""
+    """Get the normalized system language code (preserving region when available, e.g., 'pt_BR')."""
     try:
-        # Get the user's preferred language
-        lang, _ = locale.getdefaultlocale()
-        if lang:
-            # Strip encoding if present and convert to lowercase
-            return lang.split('.')[0].split('_')[0]
+        candidates = []
+
+        if sys.platform == 'win32':
+            try:
+                import ctypes
+                buf = ctypes.create_unicode_buffer(85)
+                if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, len(buf)):
+                    candidates.append(buf.value)
+            except Exception:
+                pass
+
+        for env_var in ('LC_ALL', 'LC_MESSAGES', 'LANG'):
+            val = os.environ.get(env_var)
+            if val:
+                candidates.append(val)
+
+        try:
+            loc, _ = locale.getlocale()
+            if loc:
+                candidates.append(loc)
+        except Exception:
+            pass
+
+        if hasattr(locale, 'getdefaultlocale'):
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', DeprecationWarning)
+                    loc, _ = locale.getdefaultlocale()
+                if loc:
+                    candidates.append(loc)
+            except Exception:
+                pass
+
+        for candidate in candidates:
+            normalized = _normalize_locale_code(candidate)
+            if normalized:
+                return normalized
     except Exception as e:
         logging.warning(f"Could not determine system language: {e}")
 
@@ -269,16 +377,19 @@ def setup_i18n():
             translations[fallback_language] = gettext.NullTranslations()
             logging.info(f"Using NullTranslations for {fallback_language}")
 
-        # Try to get the system language, but fall back if necessary
+        # Try to get the system language, matching exact region first (e.g., pt_BR, zh_CN)
+        # before falling back to the base language (e.g., fr_CA -> fr) and then English
         system_lang = get_system_language()
 
         # if current language is not already set, Set current language to system language if available, otherwise fallback
         if current_language is None or current_language == '' or current_language not in translations:
-            if system_lang in translations:
-                current_language = system_lang
-            else:
-                current_language = fallback_language
-                logging.info(f"System language {system_lang} not available, using {fallback_language}")
+            resolved_lang = resolve_available_language(system_lang, translations, fallback=fallback_language)
+            current_language = resolved_lang
+            if resolved_lang != system_lang:
+                if resolved_lang == fallback_language and system_lang != fallback_language:
+                    logging.info(f"System language {system_lang} not available, using {fallback_language}")
+                else:
+                    logging.info(f"System language {system_lang} matched base language {resolved_lang}")
 
         # Install the translate function
         builtins.__dict__['_'] = translate_text

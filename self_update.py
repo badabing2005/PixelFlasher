@@ -43,7 +43,7 @@ from packaging.version import parse
 
 from constants import VERSION
 from i18n import _
-from runtime import debug, get_config_path, get_gh_release_object, gh_asset_utility, request_with_fallback
+from runtime import debug, get_config_path, get_gh_release_object, gh_asset_utility, request_with_fallback, sanitize_subprocess_env
 
 REPO_OWNER = 'badabing2005'
 REPO_NAME = 'PixelFlasher'
@@ -351,9 +351,10 @@ def _build_clean_env():
     """
     Return a copy of os.environ stripped of PyInstaller's internal variables
     and _MEIPASS references so neither the update helper nor the relaunched
-    PixelFlasher.exe inherits the old bootloader's _MEI directory.
+    PixelFlasher executable inherits the old bootloader's _MEI directory or
+    polluted Linux LD_LIBRARY_PATH.
     """
-    env = os.environ.copy()
+    env = sanitize_subprocess_env(os.environ)
     meipass = getattr(sys, '_MEIPASS', None)
     meipass_norm = os.path.normcase(os.path.abspath(meipass)) if meipass else None
 

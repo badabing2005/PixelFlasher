@@ -192,9 +192,6 @@ msgstr "Décoder XML binaire"
 msgid "AVB - Get Image Info"
 msgstr "AVB - Obtenir infos d'image"
 
-msgid "AVB - Prepare Downgrade Patch"
-msgstr "AVB - Préparer patch de downgrade"
-
 # -------------------------------------
 # My Tools menu items
 # -------------------------------------
@@ -440,9 +437,6 @@ msgstr "Déverrouiller le Bootloader (Effacera les données)"
 
 msgid "Get Android Verified Boot Image Info"
 msgstr "Obtenir les infos d'image de démarrage vérifié Android"
-
-msgid "Create Downgrade Patch"
-msgstr "Créer un patch de downgrade"
 
 # toast messages
 #
@@ -733,49 +727,6 @@ msgid ""
 "Warning!\n"
 "%s"
 msgstr "Avertissement%s"
-
-msgid "❌ ERROR: You must first select a boot image"
-msgstr "❌ ERREUR: vous devez d'abord sélectionner une image de démarrage"
-
-msgid ""
-"❌ ERROR: Downgrade patch file not found\n"
-"You must first create a downgrade patch to enable this option."
-msgstr ""
-"❌ ERREUR: Fichier de correctif de rétrogradation introuvable\n"
-"Vous devez d'abord créer un correctif de rétrogradation pour activer cette option."
-
-msgid ""
-"❌ ERROR: Wipe All Data is selected\n"
-"You must first select another mode to enable this option."
-msgstr ""
-"❌ ERREUR: Effacer toutes les données est sélectionné\n"
-"Vous devez d'abord sélectionner un autre mode pour activer cette option."
-
-msgid "No Wipe Downgrade"
-msgstr "Pas de rétrogradation de l'effacement"
-
-msgid ""
-"                 WARNING!!! WARNING!!! WARNING!!!\n"
-"\n"
-msgstr ""
-"AVERTISSEMENT!!! AVERTISSEMENT!!! AVERTISSEMENT!!!\n"
-"\n"
-
-msgid "THIS IS AN EXPERIMENTAL FEATURE, NO ASSURANCES THAT IT WOULD WORK\n"
-msgstr "CECI EST UNE FONCTIONNALITÉ EXPÉRIMENTALE, PAS D'ASSURANCE QUE CELA FONCTIONNERAIT\n"
-
-msgid "Do NOT enable this option if you are not downgrading!!!\n"
-msgstr "N'activez PAS cette option si vous ne rétrogradez pas!!!\n"
-
-msgid ""
-"Proceed only if you know what you're doing.\n"
-"\n"
-msgstr ""
-"Ne continuez que si vous savez ce que vous faites.\n"
-"\n"
-
-msgid "Do you want to continue to select the No Wipe Downgrade option?\n"
-msgstr "Souhaitez-vous continuer à sélectionner l'option No Wipe Downgrade?\n"
 
 msgid "       Press OK to continue or CANCEL to abort.\n"
 msgstr "Appuyer sur OK pour continuer ou sur Annuler pour arrêter le scan.\n"
@@ -1229,13 +1180,6 @@ msgstr ""
 "Cela appellera l'opération d'effacement des données à la fin du clignotement personnalisé.\n"
 "Un cas d'utilisation serait lors de la désactivation de la vérification pour la première fois."
 
-msgid ""
-"WARNING!!! This is a highly experimental feature.\n"
-"This will attempt to downgrade the device without needing a data wipe.\n"
-msgstr ""
-"Attention!!! Il s'agit d'une fonctionnalité très expérimentale.\n"
-"Cela tentera de rétrograder l'appareil sans avoir besoin d'effacer les données.\n"
-
 msgid "Flash Device"
 msgstr "Flasher l'appareil"
 
@@ -1333,8 +1277,8 @@ msgstr "- TrickyStore (si disponible) :\n"
 msgid "\t- `/data/adb/tricky_store/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
 msgstr "\t- `/data/adb/tricky_store/keybox.xml` (Pas le contenu, juste si les certificats sont révoqués ou non)\n"
 
-msgid "\t- `/data/adb/teesim/keybox.xml` (Not the contents, just if the certificates are revoked or not)\n"
-msgstr "\t- `/data/adb/teesim/keybox.xml` (Pas le contenu, juste si les certificats sont révoqués ou non)\n"
+msgid "\t- `/data/adb/teesim/keybox.xml` and keybox(es) configured in `/data/adb/teesim/config.json` (Not the contents, just if the certificates are revoked or not)\n"
+msgstr "\t- `/data/adb/teesim/keybox.xml` et les keybox configurés dans `/data/adb/teesim/config.json` (Pas le contenu, juste si les certificats sont révoqués ou non)\n"
 
 msgid "- PlayIntegrity Fork (if available):\n"
 msgstr "- PlayIntegrity Fork (si disponible) :\n"
@@ -1727,13 +1671,6 @@ msgstr "⚠️ Rien à extraire de %s"
 msgid "✅ Process %s time: %s seconds"
 msgstr "✅ Temps de traitement %s : %s secondes"
 
-msgid ""
-"WARNING: The target boot.img is not a downgrade.\n"
-"Are you sure want to continue?"
-msgstr ""
-"ATTENTION : Le boot.img cible n'est pas une rétrogradation.\n"
-"Êtes-vous sûr de vouloir continuer ?"
-
 msgid "Confirm"
 msgstr "Confirmer"
 
@@ -1934,14 +1871,11 @@ msgstr "❌ boot n'est pas sélectionné."
 msgid "You can only sideload OTA that is equal or higher than the currently installed version.\n"
 msgstr "Vous ne pouvez sideloader que des OTA égales ou supérieures à la version actuellement installée.\n"
 
-msgid "Alternatively, you can flash the full firmware image (with wipe data) to downgrade or patch the current boot image to allow a downgrade without wipe.\n"
-msgstr "Alternativement, vous pouvez flasher l'image firmware complète (avec effacement des données) pour rétrograder ou patcher l'image de démarrage actuelle pour permettre une rétrogradation sans effacement.\n"
-
 msgid ""
-"See Menu item: Dev Tools | AVB Prepare Downgrade Patch for further details.\n"
+"Alternatively, you can flash the full firmware image (with wipe data) to downgrade.\n"
 "\n"
 msgstr ""
-"Voir l'élément de menu : Outils de développement | AVB Préparer un patch de rétrogradation pour plus de détails.\n"
+"Alternativement, vous pouvez flasher l'image firmware complète (avec effacement des données) pour rétrograder.\n"
 "\n"
 
 msgid "If you still want to proceed, Click YES to accept and continue. or NO to Abort.\n"
@@ -2046,12 +1980,6 @@ msgstr "ou appuyez sur ANNULER pour abandonner et changer les options."
 
 msgid "✅ Anti rollback warning acknowledged and bypassed."
 msgstr "✅ Avertissement anti-retour en arrière reconnu et contourné."
-
-msgid "❌ downgrade_boot.img is not found."
-msgstr "❌ downgrade_boot.img n'est pas trouvé."
-
-msgid "❌ Unable to replace boot.img in image.zip."
-msgstr "❌ Impossible de remplacer boot.img dans image.zip."
 
 msgid "⚠️ Live booting Pixel 7 or newer devices is not supported."
 msgstr "⚠️ Le démarrage en direct des appareils Pixel 7 ou plus récents n'est pas pris en charge."
@@ -3230,9 +3158,6 @@ msgstr "Options supplémentaires"
 msgid "Select Option"
 msgstr "Sélectionner l'option"
 
-msgid "⚠️ WARNING: With Option 3, fingerprint can't be patched."
-msgstr "⚠️ AVERTISSEMENT : Avec l'option 3, l'empreinte digitale ne peut pas être patchée."
-
 msgid " (Recommended)"
 msgstr " (Recommandé)"
 
@@ -4360,39 +4285,6 @@ msgstr ""
 
 msgid ""
 "\n"
-"#                   WARNING! WARNING! WARNING! WARNING!\n"
-"**This is an experimental feature, do NOT proceed unless you understand what you're doing.**<br/>\n"
-"\n"
-"**PixelFlasher** can create a downgrade patch by utilizing AVBTool to patch SPL value of `boot.img` from the downgrade firmware and match the current SPL value.\n"
-"This would allow a downgrade, however even if downgrade is successful, the phone might not operate optimally or at all.<br/>\n"
-"\n"
-"### How to get the Current SPL value\n"
-"  - **Option 1:** If the device is already rooted, and root access is granted to adb, PixelFlasher can extract it from the device.\n"
-"  - **Option 2:** Extract and select the `boot.img` file of the currently running firmware so that PixelFlasher can read the SPL value.\n"
-"  - **Option 3:** Manually specify the SPL value. (Format: YYYY-MM-DD) Example: 2024-12-05.\n"
-"\n"
-"### How to get the target `boot.img`\n"
-"  - The target `boot.img` will be automatically selected from the currently processed and selected firmware image in PixelFlasher.\n"
-"\n"
-msgstr ""
-"\n"
-"#                   ATTENTION ! ATTENTION ! ATTENTION ! ATTENTION !\n"
-"**Ceci est une fonctionnalité expérimentale, ne poursuivez PAS à moins de comprendre ce que vous faites.**<br/>\n"
-"\n"
-"**PixelFlasher** peut créer un patch de downgrade en utilisant AVBTool pour patcher la valeur SPL du fichier `boot.img` du firmware de downgrade afin qu'elle corresponde à la valeur SPL actuelle.\n"
-"Cela permet un downgrade ; cependant, même si le downgrade réussit, le téléphone peut ne pas fonctionner de manière optimale, voire pas du tout.<br/>\n"
-"\n"
-"### Comment obtenir la valeur SPL actuelle\n"
-"  - **Option 1 :** Si l'appareil est déjà rooté et que l'accès root est accordé à adb, PixelFlasher peut l'extraire depuis l'appareil.\n"
-"  - **Option 2 :** Extrayez et sélectionnez le fichier `boot.img` du firmware actuellement exécuté afin que PixelFlasher puisse lire la valeur SPL.\n"
-"  - **Option 3 :** Spécifiez manuellement la valeur SPL. (Format : AAAA-MM-JJ) Exemple : 2024-12-05.\n"
-"\n"
-"### Comment obtenir le fichier `boot.img` cible\n"
-"  - Le fichier `boot.img` cible sera automatiquement sélectionné à partir de l'image firmware actuellement traitée et sélectionnée dans PixelFlasher.\n"
-"\n"
-
-msgid ""
-"\n"
 "# Available kernel flavors<br/>\n"
 "  - **KernelSU:** Sourced from `tiann/KernelSU` repository and recommended for use with `KernelSU`.\n"
 "  - **KernelSU-Next:** Sourced from `KernelSU-Next/KernelSU-Next` repository and recommended for use with `KernelSU-Next`.\n"
@@ -4614,17 +4506,8 @@ msgstr "Voulez-vous quand même continuer ?\n"
 msgid "Do you want to continue to flash with the above options?\n"
 msgstr "Voulez-vous continuer le flash avec les options ci-dessus ?\n"
 
-msgid "Downgrade Patch Creation"
-msgstr "Création d'un patch de downgrade"
-
 msgid "Dynamic"
 msgstr "Dynamique"
-
-msgid "Enter SPL value"
-msgstr "Saisir la valeur SPL"
-
-msgid "Enter the SPL value (YYYY-MM-DD):"
-msgstr "Saisissez la valeur SPL (AAAA-MM-JJ) :"
 
 msgid "Flash Boot - Confirm Flash"
 msgstr "Flash Boot - Confirmer le flash"
@@ -4685,26 +4568,11 @@ msgstr "Manuel, me laisser fournir mon propre APK"
 msgid "Non-Pixel Device Detected"
 msgstr "Appareil non-Pixel détecté"
 
-msgid "Option 1"
-msgstr "Option 1"
-
-msgid "Option 2"
-msgstr "Option 2"
-
-msgid "Option 3"
-msgstr "Option 3"
-
 msgid "Other Magisk"
 msgstr "Autre Magisk"
 
 msgid "Otherwise select one of the available release variants below or provide an APK manually.<br/>\n"
 msgstr "Sinon, sélectionnez l'une des variantes de version disponibles ci-dessous ou fournissez un APK manuellement.<br/>\n"
-
-msgid "Patch com.android.build.boot.fingerprint"
-msgstr "Patcher com.android.build.boot.fingerprint"
-
-msgid "Patch com.android.build.boot.security_patch"
-msgstr "Patcher com.android.build.boot.security_patch"
 
 msgid "Patching decision"
 msgstr "Décision de patch"
@@ -5480,3 +5348,78 @@ msgstr ""
 "\n"
 "Le patch nécessite l'accès à /data/local/tmp.\n"
 "Cela est souvent causé par APatch ou KernelSU."
+
+msgid "Check KB"
+msgstr "Vérifier KB"
+
+msgid "Flash Device (Keep Data)"
+msgstr "Flasher l'appareil (Conserver les données)"
+
+msgid "Flash Device (WIPE All Data)"
+msgstr "Flasher l'appareil (EFFACER toutes les données)"
+
+msgid "Custom Flash Device (WIPE)"
+msgstr "Flash personnalisé de l'appareil (EFFACER)"
+
+msgid "Flash Device (Dry Run)"
+msgstr "Flasher l'appareil (Essai à vide)"
+
+msgid "- HMA-OSS (if available):\n"
+msgstr "- HMA-OSS (si disponible) :\n"
+
+msgid "\t- `/data/misc/hide_my_applist_*/log/runtime.log` (last 50 lines)\n"
+msgstr "\t- `/data/misc/hide_my_applist_*/log/runtime.log` (50 dernières lignes)\n"
+
+msgid "Select Keybox Destination"
+msgstr "Sélectionner la destination du Keybox"
+
+msgid ""
+"Multiple active keybox modules were detected on the device.\n"
+"Where would you like to push keybox.xml?"
+msgstr ""
+"Plusieurs modules keybox actifs ont été détectés sur l'appareil.\n"
+"Où souhaitez-vous envoyer keybox.xml ?"
+
+msgid "All active modules"
+msgstr "Tous les modules actifs"
+
+msgid ""
+"Multiple keybox paths are configured on the device.\n"
+"Where would you like to push the selected keybox?"
+msgstr ""
+"Plusieurs chemins de keybox sont configurés sur l'appareil.\n"
+"Où souhaitez-vous envoyer le keybox sélectionné ?"
+
+msgid "All configured keybox paths"
+msgstr "Tous les chemins de keybox configurés"
+
+msgid "Kill GMS / Play Store"
+msgstr "Arrêter GMS / Play Store"
+
+msgid ""
+"Kills com.google.android.gms.unstable and com.android.vending processes.\n"
+"Note: This is automatically performed when creating, updating, or pushing a print."
+msgstr ""
+"Arrête les processus com.google.android.gms.unstable et com.android.vending.\n"
+"Remarque : Ceci est effectué automatiquement lors de la création, de la mise à jour ou de l'envoi d'une empreinte."
+
+msgid "Force stop com.google.android.gms"
+msgstr "Forcer l'arrêt de com.google.android.gms"
+
+msgid ""
+"Applies only to the 'Kill GMS / Play Store' button.\n"
+"Also runs 'am force-stop com.google.android.gms'.\n"
+"WARNING: This is aggressive, can cause problems with Google Play Services and apps, and should be used with caution."
+msgstr ""
+"S'applique uniquement au bouton 'Arrêter GMS / Play Store'.\n"
+"Exécute également 'am force-stop com.google.android.gms'.\n"
+"AVERTISSEMENT : Cette action est agressive, peut causer des problèmes avec les services Google Play et les applications, et doit être utilisée avec prudence."
+
+msgid "Installing Play Integrity Fix module ..."
+msgstr "Installation du module Play Integrity Fix..."
+
+msgid "Installing Zygisk module ..."
+msgstr "Installation du module Zygisk..."
+
+msgid "osm0sis's Play Integrity Fork (PIFork)"
+msgstr "Play Integrity Fork (PIFork) d'osm0sis"

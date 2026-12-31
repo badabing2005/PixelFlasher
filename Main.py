@@ -2586,8 +2586,9 @@ class PixelFlasher(wx.Frame):
             dlg.ShowModal()
             dlg.Destroy()
 
-            # Refresh the Devices menu to reflect any changes
+            # Refresh the Devices menu and connected devices dropdown to reflect any changes
             self._build_devices_menu()
+            self._refresh_device_choice_labels()
         except Exception as e:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error opening Manage Devices dialog")
             traceback.print_exc()
@@ -3797,9 +3798,11 @@ class PixelFlasher(wx.Frame):
         self.device_choice.Clear()
         phones = get_phones() or []
         if phones:
+            known_devices = load_devices_json() or {}
             for dev in phones:
                 if dev:
-                    self.device_choice.Append(dev.get_device_details(), dev.id)
+                    known_data = get_device_entry(dev.id, devices=known_devices) or {}
+                    self.device_choice.Append(dev.get_device_details(known_device_data=known_data), dev.id)
         elif device_strings:
             for item in device_strings:
                 d_id = None
@@ -3807,6 +3810,34 @@ class PixelFlasher(wx.Frame):
                 if len(parts) >= 3:
                     d_id = parts[2]
                 self.device_choice.Append(item, d_id)
+
+    # -----------------------------------------------
+    #            _refresh_device_choice_labels
+    # -----------------------------------------------
+    def _refresh_device_choice_labels(self):
+        """Refresh displayed labels in device_choice (e.g. after custom label edits) while preserving selection."""
+        with contextlib.suppress(Exception):
+            phones = get_phones() or []
+            if not phones or self.device_choice.GetCount() == 0:
+                return
+            known_devices = load_devices_json() or {}
+            phones_by_id = {dev.id: dev for dev in phones if dev and getattr(dev, 'id', None)}
+            sel_idx = self.device_choice.GetSelection()
+            new_device_list = []
+            for idx in range(self.device_choice.GetCount()):
+                dev_id = self.device_choice.GetClientData(idx)
+                dev = phones_by_id.get(dev_id)
+                if dev:
+                    known_data = get_device_entry(dev.id, devices=known_devices) or {}
+                    updated_label = dev.get_device_details(known_device_data=known_data)
+                    new_device_list.append(updated_label)
+                    if updated_label and updated_label != self.device_choice.GetString(idx):
+                        self.device_choice.SetString(idx, updated_label)
+                else:
+                    new_device_list.append(self.device_choice.GetString(idx))
+            if sel_idx != wx.NOT_FOUND:
+                self.device_choice.Select(sel_idx)
+            set_device_list(new_device_list)
 
     # -----------------------------------------------
     #                  _get_selected_device_id

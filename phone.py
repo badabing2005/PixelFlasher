@@ -632,14 +632,14 @@ class DeviceMonitor:
             for d_id, new_mode, new_true_mode, entry in to_add:
                 if self._stop_event.is_set() or is_operation_busy():
                     return None
-                dev = self._build_and_light_init(d_id, new_mode, new_true_mode, entry, known_devices.get(d_id))
+                dev = self._build_and_light_init(d_id, new_mode, new_true_mode, entry, get_device_entry(d_id, devices=known_devices))
                 added_devices.append(dev)
 
             for old_dev, new_mode, new_true_mode, entry in to_mode_change:
                 if self._stop_event.is_set() or is_operation_busy():
                     return None
                 old_true_mode = old_dev.true_mode
-                new_dev = self._build_and_light_init(old_dev.id, new_mode, new_true_mode, entry, known_devices.get(old_dev.id))
+                new_dev = self._build_and_light_init(old_dev.id, new_mode, new_true_mode, entry, get_device_entry(old_dev.id, devices=known_devices))
                 mode_changed_devices.append((old_true_mode, new_dev))
 
             # Re-check busy state right before committing global state
@@ -664,7 +664,10 @@ class DeviceMonitor:
                 if dev.id not in existing_new_ids:
                     new_phones.append(dev)
 
-            new_device_list = [d.get_device_details() for d in new_phones]
+            new_device_list = [
+                d.get_device_details(known_device_data=get_device_entry(d.id, devices=known_devices) or {})
+                for d in new_phones
+            ]
             set_phones(new_phones)
             set_device_list(new_device_list)
 
@@ -6274,7 +6277,7 @@ add_hosts_module
     # ----------------------------------------------------------------------------
     #                               Method get_details
     # ----------------------------------------------------------------------------
-    def get_device_details(self):
+    def get_device_details(self, known_device_data=None):
         try:
             if self.true_mode != self.mode:
                 mode = self.true_mode[:3]
@@ -6283,8 +6286,14 @@ add_hosts_module
             if mode is not None:
                 if self._full_props_loaded:
                     self.get_bl_status()
-                model_text = self.display_model or self.hardware
-                return f"{self.root_symbol:<3}({mode:<3})   {self.id:<25} {model_text:<32} {self.build:<25}"
+                model_text = self.display_model or self.hardware or ''
+                build_text = self.build or ''
+                if known_device_data is not None:
+                    custom_label = (known_device_data.get('custom_label') or '').strip()
+                else:
+                    custom_label = get_device_custom_label(self.id)
+                label_suffix = f"   [{custom_label}]" if custom_label else ""
+                return f"{self.root_symbol:<3}({mode:<3})   {self.id:<25} {model_text:<32} {build_text:<25}{label_suffix}"
             else:
                 return "ERROR"
         except Exception as e:
@@ -7420,7 +7429,7 @@ add_hosts_module
                 elif sys.platform.startswith("linux") and config.linux_shell:
                     theCmd = f"{get_linux_shell()} -- /bin/bash -c {theCmd}"
                     debug(theCmd)
-                    subprocess.Popen(theCmd, start_new_session=True)
+                    subprocess.Popen(theCmd, start_new_session=True, env=get_env_variables())
                 elif sys.platform.startswith("darwin"):
                     run_in_macos_terminal(theCmd, detached=True, env=get_env_variables())
                 return 0
@@ -7463,7 +7472,7 @@ add_hosts_module
                 elif sys.platform.startswith("linux") and config.linux_shell:
                     theCmd = f"{get_linux_shell()} -- /bin/bash -c '{theCmd}'"
                     print(theCmd)
-                    subprocess.Popen(theCmd, shell=True, start_new_session=True)
+                    subprocess.Popen(theCmd, shell=True, start_new_session=True, env=get_env_variables())
                 elif sys.platform.startswith("darwin"):
                     run_in_macos_terminal(theCmd, detached=True, env=get_env_variables())
                 return 0
@@ -8077,9 +8086,10 @@ def update_phones(device_id, mode=None):
         else:
             device = Device(device_id, state)
         known_devices = load_devices_json() or {}
+        known_data = get_device_entry(device_id, devices=known_devices)
         if state:
-            device.light_init(known_device_data=known_devices.get(device_id))
-        device_details = device.get_device_details()
+            device.light_init(known_device_data=known_data)
+        device_details = device.get_device_details(known_device_data=known_data or {})
         print(f"Device: {device_details}")
 
         # If the device is not in the list, but is found, append it
@@ -8159,7 +8169,7 @@ def _init_device_parallel(device_info):
                 )
 
         device.light_init(known_device_data=known_data)
-        device_details = device.get_device_details()
+        device_details = device.get_device_details(known_device_data=known_data or {})
         dev_init_duration = time.time() - dev_init_start
 
         hardware = getattr(device, 'hardware', '') or ''
@@ -8251,7 +8261,7 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
                             'adb',
                             entry,
                             existing_by_id.get(d_id),
-                            known_devices.get(d_id),
+                            get_device_entry(d_id, devices=known_devices),
                         ))
                     for unknown_line in unknown_lines:
                         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Unknown device state: {unknown_line}\n")
@@ -8288,7 +8298,7 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
                             'fastboot',
                             entry,
                             existing_by_id.get(d_id),
-                            known_devices.get(d_id),
+                            get_device_entry(d_id, devices=known_devices),
                         ))
         else:
             print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Encountered an error while getting fastboot devices.")
@@ -8341,7 +8351,7 @@ def get_connected_devices(respect_device_filter=True, scan_all=False):
             print(f"  Total device initialization: {total_init_time:.2f}s (avg: {avg_init_time:.2f}s per device)")
             for d_id, duration in device_init_times:
                 dev_obj = phones_by_id.get(d_id)
-                known_entry = known_devices.get(d_id) or {}
+                known_entry = get_device_entry(d_id, devices=known_devices) or {}
                 custom_label = (known_entry.get('custom_label') or '').strip()
                 if custom_label:
                     display_label = custom_label

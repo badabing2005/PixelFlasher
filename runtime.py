@@ -42,6 +42,7 @@ import fnmatch
 import hashlib
 import html
 import io
+import ipaddress
 import json
 import json5
 import logging
@@ -49,6 +50,7 @@ import math
 import ntpath
 import os
 import platform
+import posixpath
 import queue
 import re
 import shlex
@@ -158,7 +160,7 @@ _dlg_checkbox_values = None
 _config_path = ''
 _android_versions = {}
 _android_devices = {}
-_env_variables = os.environ.copy()
+_env_variables: dict | None = None
 _is_ota = False
 _sdk_is_ok = False
 _low_memory = False
@@ -383,6 +385,61 @@ class DownloadState:
         self.download_error = False
         self.fingerprint: Optional[str] = None
         self.security_patch: Optional[str] = None
+
+
+# ============================================================================
+#                               Function _is_posix_subpath
+# ============================================================================
+def _is_posix_subpath(path: str, base_dir: str) -> bool:
+    """Return True if POSIX `path` equals `base_dir` or is nested inside it."""
+    if not path or not base_dir:
+        return False
+    norm_base = posixpath.normpath(base_dir)
+    if norm_base in ('', '/', '.'):
+        return False
+    norm_path = posixpath.normpath(path)
+    return norm_path == norm_base or norm_path.startswith(norm_base + '/')
+
+
+# ============================================================================
+#                               Function sanitize_subprocess_env
+# ============================================================================
+def sanitize_subprocess_env(env=None, *, platform=None, frozen=None, meipass=None) -> dict:
+    """
+    Return a copy of `env` safe for spawning external child processes.
+
+    On frozen Linux builds (PyInstaller / AppImage), PyInstaller prepends its
+    `_MEIPASS` extraction directory to `LD_LIBRARY_PATH` and saves the original
+    value in `LD_LIBRARY_PATH_ORIG`. Restoring `LD_LIBRARY_PATH_ORIG` and
+    stripping `_MEIPASS` / `APPDIR` prevents bundled shared libraries (e.g.,
+    `libreadline`, `libtinfo`, `libgdk`) from shadowing host libraries in
+    `/bin/sh`, `adb`, `fastboot`, `xdg-open`, and terminal emulators.
+    """
+    clean_env = dict(os.environ if env is None else env)
+    target_platform = sys.platform if platform is None else platform
+    is_frozen = getattr(sys, 'frozen', False) if frozen is None else frozen
+
+    if not (target_platform.startswith('linux') and is_frozen):
+        return clean_env
+
+    bundle_dir = getattr(sys, '_MEIPASS', None) if meipass is None else meipass
+    strip_dirs = [d for d in (bundle_dir, clean_env.get('APPDIR')) if d]
+
+    if 'LD_LIBRARY_PATH_ORIG' in clean_env:
+        raw_ld = clean_env.pop('LD_LIBRARY_PATH_ORIG')
+    else:
+        raw_ld = clean_env.get('LD_LIBRARY_PATH', '')
+
+    filtered_paths = [
+        entry for entry in raw_ld.split(':')
+        if entry and not any(_is_posix_subpath(entry, d) for d in strip_dirs)
+    ]
+    if filtered_paths:
+        clean_env['LD_LIBRARY_PATH'] = ':'.join(filtered_paths)
+    else:
+        clean_env.pop('LD_LIBRARY_PATH', None)
+
+    return clean_env
 
 
 # ============================================================================
@@ -856,6 +913,8 @@ def set_android_devices(value) -> None:
 # ============================================================================
 def get_env_variables() -> dict:
     global _env_variables
+    if _env_variables is None:
+        _env_variables = sanitize_subprocess_env(os.environ)
     return _env_variables
 
 
@@ -864,7 +923,7 @@ def get_env_variables() -> dict:
 # ============================================================================
 def set_env_variables(value) -> None:
     global _env_variables
-    _env_variables = value
+    _env_variables = sanitize_subprocess_env(value) if isinstance(value, dict) else value
 
 
 # ============================================================================
@@ -2115,6 +2174,206 @@ _devices_json_cache_mtime = 0
 _devices_json_cache_path = None
 
 # ============================================================================
+#                       Function normalize_device_id
+# ============================================================================
+def normalize_device_id(device_id: str) -> str:
+    """Normalize a device ID for persistent storage in devices.json.
+
+    For network/wireless ADB devices identified by IP:port (IPv4 or bracketed IPv6),
+    strip the ephemeral port so the same IP is always tracked as a single device
+    across port changes. Non-IP device IDs (USB serials, emulators, mDNS names, etc.)
+    are returned unchanged.
+    """
+    if not isinstance(device_id, str):
+        return device_id
+    raw = device_id.strip()
+    if not raw or ':' not in raw:
+        return raw
+
+    # Already a bare valid IP address (e.g. IPv6 without port)
+    try:
+        ipaddress.ip_address(raw)
+        return raw
+    except ValueError:
+        pass
+
+    # Bracketed IPv6 with port: [2001:db8::1]:34519 or [fe80::1%eth0]:5555
+    if raw.startswith('['):
+        bracket_end = raw.find(']')
+        if bracket_end > 1 and bracket_end + 1 < len(raw) and raw[bracket_end + 1] == ':':
+            host = raw[1:bracket_end]
+            port_str = raw[bracket_end + 2:]
+            if port_str.isdigit() and 1 <= int(port_str) <= 65535:
+                try:
+                    ipaddress.ip_address(host)
+                    return host
+                except ValueError:
+                    pass
+        return raw
+
+    # IPv4 with port: 10.1.1.18:34519
+    if raw.count(':') == 1:
+        host, port_str = raw.split(':', 1)
+        if port_str.isdigit() and 1 <= int(port_str) <= 65535:
+            try:
+                ipaddress.IPv4Address(host)
+                return host
+            except ValueError:
+                pass
+
+    return raw
+
+
+# ============================================================================
+#             Function _consolidate_devices_by_normalized_id
+# ============================================================================
+def _consolidate_devices_by_normalized_id(devices: dict) -> tuple[dict, bool]:
+    """Consolidate legacy IP:port entries in devices.json under their normalized IP key.
+
+    Returns (consolidated_dict, changed). Preserves custom_label, earliest first_detected,
+    latest last_seen, and richest model/hardware/device_name metadata across merged ports.
+    """
+    if not isinstance(devices, dict):
+        return {}, False
+
+    needs_migration = any(normalize_device_id(k) != k for k in devices)
+    if not needs_migration:
+        return devices, False
+
+    grouped: dict[str, list[tuple[str, dict]]] = {}
+    for raw_id, entry in devices.items():
+        norm_id = normalize_device_id(raw_id)
+        if not norm_id:
+            continue
+        grouped.setdefault(norm_id, []).append((raw_id, entry if isinstance(entry, dict) else {}))
+
+    consolidated: dict[str, dict] = {}
+    for norm_id, group in grouped.items():
+        if len(group) == 1:
+            consolidated[norm_id] = dict(group[0][1])
+            continue
+
+        # Sort oldest -> newest by last_seen; exact normalized key wins ties
+        group_sorted = sorted(
+            group,
+            key=lambda item: ((item[1].get('last_seen') or ''), item[0] == norm_id)
+        )
+        newest_entry = group_sorted[-1][1]
+        merged = dict(newest_entry)
+
+        # Enabled: prefer exact normalized entry if present, else False if any port entry was disabled
+        exact_entries = [e for raw_id, e in group if raw_id == norm_id]
+        if exact_entries:
+            merged['enabled'] = bool(exact_entries[0].get('enabled', True))
+        else:
+            merged['enabled'] = all(bool(e.get('enabled', True)) for _, e in group)
+
+        merged['connected'] = any(bool(e.get('connected', False)) for _, e in group)
+
+        first_detected_vals = [
+            (e.get('first_detected') or '').strip()
+            for _, e in group
+            if (e.get('first_detected') or '').strip()
+        ]
+        last_seen_vals = [
+            (e.get('last_seen') or '').strip()
+            for _, e in group
+            if (e.get('last_seen') or '').strip()
+        ]
+        if first_detected_vals:
+            merged['first_detected'] = min(first_detected_vals)
+        elif last_seen_vals:
+            merged['first_detected'] = min(last_seen_vals)
+        if last_seen_vals:
+            merged['last_seen'] = max(last_seen_vals)
+
+        # Prefer non-empty custom_label (exact normalized key first if set, else newest non-empty)
+        custom_label = ''
+        if exact_entries and (exact_entries[0].get('custom_label') or '').strip():
+            custom_label = (exact_entries[0].get('custom_label') or '').strip()
+        else:
+            for _, e in reversed(group_sorted):
+                lbl = (e.get('custom_label') or '').strip()
+                if lbl:
+                    custom_label = lbl
+                    break
+        merged['custom_label'] = custom_label
+
+        # Prefer newest non-empty model, hardware, device_name
+        for field in ('model', 'hardware', 'device_name'):
+            val = ''
+            for _, e in reversed(group_sorted):
+                candidate = (e.get(field) or '').strip()
+                if candidate:
+                    val = candidate
+                    break
+            merged[field] = val
+
+        if not merged.get('device_name'):
+            merged['device_name'] = format_device_model_display(
+                merged.get('model', ''), merged.get('hardware', '')
+            ) or merged.get('hardware', '')
+
+        consolidated[norm_id] = merged
+
+    return consolidated, True
+
+
+# ============================================================================
+#                      Function _resolve_device_key
+# ============================================================================
+def _resolve_device_key(device_id, devices: dict):
+    """Return the matching key in `devices` for `device_id` (preferring normalized ID)."""
+    if not device_id or not isinstance(devices, dict):
+        return None
+    norm_id = normalize_device_id(device_id)
+    if norm_id in devices:
+        return norm_id
+    if device_id in devices:
+        return device_id
+    return None
+
+
+# ============================================================================
+#                       Function get_device_entry
+# ============================================================================
+def get_device_entry(device_id, devices=None):
+    """Look up a device's entry in devices.json, normalizing IP:port to IP."""
+    try:
+        if not device_id:
+            return None
+        if devices is None:
+            devices = load_devices_json()
+        key = _resolve_device_key(device_id, devices)
+        if key is not None:
+            return devices[key]
+        return None
+    except Exception:
+        return None
+
+
+# ============================================================================
+#                    Function get_device_custom_label
+# ============================================================================
+def get_device_custom_label(device_id, devices=None) -> str:
+    """Return the user-defined custom label for a device (empty string if none)."""
+    entry = get_device_entry(device_id, devices=devices)
+    if isinstance(entry, dict):
+        return (entry.get('custom_label') or '').strip()
+    return ''
+
+
+# ============================================================================
+#                    Function _clone_devices_dict
+# ============================================================================
+def _clone_devices_dict(devices: dict) -> dict:
+    """Return a defensive copy of a devices.json dict so callers cannot alias the cache."""
+    if not isinstance(devices, dict):
+        return {}
+    return {k: (dict(v) if isinstance(v, dict) else v) for k, v in devices.items()}
+
+
+# ============================================================================
 #                           Function load_devices_json
 # Cache for devices.json to avoid repeated file I/O
 # ============================================================================
@@ -2134,7 +2393,7 @@ def load_devices_json() -> dict:
 
             current_mtime = os.path.getmtime(file_path)
             if current_mtime == _devices_json_cache_mtime:
-                return _devices_json_cache
+                return _clone_devices_dict(_devices_json_cache)
 
         # Load from disk
         if os.path.exists(file_path):
@@ -2143,12 +2402,20 @@ def load_devices_json() -> dict:
                 data = json.load(f)
                 devices = data.get('devices', {})
 
-                # Update cache
-                _devices_json_cache = devices
-                _devices_json_cache_mtime = os.path.getmtime(file_path)
-                _devices_json_cache_path = file_path
+            if isinstance(devices, dict):
+                devices, migrated = _consolidate_devices_by_normalized_id(devices)
+                if migrated:
+                    debug("Consolidated IP:port device entries in devices.json")
+                    save_devices_json(devices)
+            else:
+                devices = {}
 
-                return devices
+            # Update cache
+            _devices_json_cache = _clone_devices_dict(devices)
+            _devices_json_cache_mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0
+            _devices_json_cache_path = file_path
+
+            return _clone_devices_dict(_devices_json_cache)
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error loading devices.json: {e}")
     return {}
@@ -2207,10 +2474,11 @@ def add_or_update_device(device_id, device_name='', hardware='', connected=True,
     try:
         devices = load_devices_json()
         now = datetime.now().isoformat()
+        norm_id = normalize_device_id(device_id)
 
-        if device_id not in devices:
+        if norm_id not in devices:
             # New device - add with enabled=True by default
-            devices[device_id] = {
+            devices[norm_id] = {
                 'enabled': True,
                 'device_name': device_name or format_device_model_display(model, hardware) or hardware,
                 'hardware': hardware,
@@ -2221,17 +2489,17 @@ def add_or_update_device(device_id, device_name='', hardware='', connected=True,
                 'connected': connected
             }
             label_info = format_device_model_display(model, hardware) or device_name
-            print(f"New device detected and added to devices.json: {device_id} ({label_info})")
+            print(f"New device detected and added to devices.json: {norm_id} ({label_info})")
         else:
             # Update existing device
-            devices[device_id]['last_seen'] = now
-            devices[device_id]['connected'] = connected
+            devices[norm_id]['last_seen'] = now
+            devices[norm_id]['connected'] = connected
             if device_name:
-                devices[device_id]['device_name'] = device_name
+                devices[norm_id]['device_name'] = device_name
             if hardware:
-                devices[device_id]['hardware'] = hardware
+                devices[norm_id]['hardware'] = hardware
             if model:
-                devices[device_id]['model'] = model
+                devices[norm_id]['model'] = model
 
         save_devices_json(devices)
         return True
@@ -2257,13 +2525,39 @@ def sync_scanned_devices(detected_devices: dict) -> list:
     try:
         devices = dict(load_devices_json() or {})
         now = datetime.now().isoformat()
-        detected_ids = set(detected_devices.keys())
 
-        for device_id, info in detected_devices.items():
+        # Normalize and coalesce detected devices by canonical ID (e.g. IP:port -> IP)
+        normalized_detected: dict[str, dict] = {}
+        for raw_id, info in detected_devices.items():
+            norm_id = normalize_device_id(raw_id)
+            if not norm_id:
+                continue
             info = info or {}
             hardware = (info.get('hardware') or '').strip()
             model = (info.get('model') or '').strip()
             device_name = (info.get('device_name') or '').strip() or format_device_model_display(model, hardware) or hardware
+
+            existing_det = normalized_detected.get(norm_id)
+            if existing_det is None:
+                normalized_detected[norm_id] = {
+                    'hardware': hardware,
+                    'model': model,
+                    'device_name': device_name,
+                }
+            else:
+                if hardware:
+                    existing_det['hardware'] = hardware
+                if model:
+                    existing_det['model'] = model
+                if device_name:
+                    existing_det['device_name'] = device_name
+
+        detected_ids = set(normalized_detected.keys())
+
+        for device_id, info in normalized_detected.items():
+            hardware = info['hardware']
+            model = info['model']
+            device_name = info['device_name']
 
             if device_id not in devices:
                 devices[device_id] = {
@@ -2307,8 +2601,9 @@ def is_device_enabled(device_id, devices=None):
     try:
         if devices is None:
             devices = load_devices_json()
-        if device_id in devices:
-            return devices[device_id].get('enabled', True)
+        entry = get_device_entry(device_id, devices=devices)
+        if entry is not None:
+            return entry.get('enabled', True)
         # If device not in file, it's considered enabled (will be added as enabled)
         return True
     except Exception as e:
@@ -2322,11 +2617,12 @@ def is_device_enabled(device_id, devices=None):
 def toggle_device_enabled(device_id):
     try:
         devices = load_devices_json()
-        if device_id in devices:
-            current_state = devices[device_id].get('enabled', True)
-            devices[device_id]['enabled'] = not current_state
+        key = _resolve_device_key(device_id, devices)
+        if key is not None:
+            current_state = devices[key].get('enabled', True)
+            devices[key]['enabled'] = not current_state
             save_devices_json(devices)
-            return devices[device_id]['enabled']
+            return devices[key]['enabled']
         return None
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error toggling device {device_id}: {e}")
@@ -2342,8 +2638,8 @@ def get_device_display_name(device_id, device_info=None, devices=None):
     try:
         if devices is None:
             devices = load_devices_json()
-        if device_id in devices:
-            entry = devices[device_id]
+        entry = get_device_entry(device_id, devices=devices)
+        if entry is not None:
             # Priority 1: custom_label (user-defined)
             custom_label = entry.get('custom_label', '')
             if custom_label:
@@ -2377,8 +2673,9 @@ def get_device_display_name(device_id, device_info=None, devices=None):
 def update_device_custom_label(device_id, custom_label):
     try:
         devices = load_devices_json()
-        if device_id in devices:
-            devices[device_id]['custom_label'] = custom_label.strip()
+        key = _resolve_device_key(device_id, devices)
+        if key is not None:
+            devices[key]['custom_label'] = custom_label.strip()
             save_devices_json(devices)
             return True
         return False
@@ -2393,8 +2690,9 @@ def update_device_custom_label(device_id, custom_label):
 def delete_device(device_id):
     try:
         devices = load_devices_json()
-        if device_id in devices:
-            del devices[device_id]
+        key = _resolve_device_key(device_id, devices)
+        if key is not None:
+            del devices[key]
             save_devices_json(devices)
             return True
         return False
@@ -2409,8 +2707,9 @@ def delete_device(device_id):
 def update_all_devices_connection_status(connected_device_ids):
     try:
         devices = load_devices_json()
+        connected_keys = {normalize_device_id(d) for d in connected_device_ids}
         for device_id in devices:
-            devices[device_id]['connected'] = device_id in connected_device_ids
+            devices[device_id]['connected'] = normalize_device_id(device_id) in connected_keys
         save_devices_json(devices)
     except Exception as e:
         print(f"\n❌ {datetime.now():%Y-%m-%d %H:%M:%S} ERROR: Error updating device connection status: {e}")
@@ -2672,7 +2971,7 @@ def get_compression_method(zip_path, file_to_replace):
     try:
         path_to_7z = get_path_to_7z()
         theCmd = f"\"{path_to_7z}\" l -slt \"{zip_path}\""
-        result = subprocess.run(theCmd, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = subprocess.run(theCmd, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=get_env_variables())
         output = result.stdout.decode()
 
         # Parse the output to find the compression method
@@ -3765,7 +4064,7 @@ def check_erofs_contains_file(img_file_path, file_to_check) -> str:
             debug(f"EROFS extractor not found for {img_file_path}")
             return ''
 
-        result = subprocess.run([erofs_extract, 'l', img_file_path, file_to_check], capture_output=True, text=True)
+        result = subprocess.run([erofs_extract, 'l', img_file_path, file_to_check], capture_output=True, text=True, env=get_env_variables())
         output = (result.stdout or '') + (result.stderr or '')
         if not output:
             return ''
@@ -3812,7 +4111,7 @@ def extract_file_from_archive(archive_path, file_to_extract, output_dir=None) ->
             if not erofs_extract:
                 debug(f"EROFS extractor not found for {archive_path}")
                 return False
-            result = subprocess.run([erofs_extract, 'x', archive_path, file_to_extract], cwd=output_dir, capture_output=True, text=True)
+            result = subprocess.run([erofs_extract, 'x', archive_path, file_to_extract], cwd=output_dir, capture_output=True, text=True, env=get_env_variables())
             if result.returncode != 0:
                 debug(f"erofs-extract failed for {archive_path}: {result.stderr or result.stdout}")
                 return False
@@ -3822,7 +4121,7 @@ def extract_file_from_archive(archive_path, file_to_extract, output_dir=None) ->
         if not path_to_7z:
             return False
 
-        result = subprocess.run([path_to_7z, 'x', '-bd', '-y', f'-o{output_dir}', archive_path, file_to_extract], capture_output=True, text=True)
+        result = subprocess.run([path_to_7z, 'x', '-bd', '-y', f'-o{output_dir}', archive_path, file_to_extract], capture_output=True, text=True, env=get_env_variables())
         if result.returncode != 0:
             debug(f"7z failed for {archive_path}: {result.stderr or result.stdout}")
             return False
@@ -3844,7 +4143,7 @@ def check_img_contains_file(img_file_path, file_to_check) -> str:
         path_to_7z = get_path_to_7z()
         if not path_to_7z:
             return ''
-        result = subprocess.run([path_to_7z, 'l', img_file_path], capture_output=True, text=True)
+        result = subprocess.run([path_to_7z, 'l', img_file_path], capture_output=True, text=True, env=get_env_variables())
 
         if "Unexpected end of archive" in result.stderr:
             print(f"⚠️ Warning: Unexpected end of archive in {img_file_path}")
@@ -7504,7 +7803,7 @@ def pluck_fp_sp_from_factory(source) -> tuple[str | None, str | None]:
             return None, None
 
         try:
-            result = subprocess.run([pluck, 'passthrough-factory', source, 'vbmeta_system.img', 'list-avb-props'], capture_output=True, text=True)
+            result = subprocess.run([pluck, 'passthrough-factory', source, 'vbmeta_system.img', 'list-avb-props'], capture_output=True, text=True, env=get_env_variables())
         except OSError as os_error:
             msg = str(os_error)
             if 'virus' in msg.lower() or 'potentially unwanted software' in msg.lower() or 'winerror 225' in msg.lower():
@@ -12849,7 +13148,7 @@ def run_tool(tool_details):
             theCmd = f"{get_linux_shell()} -- /bin/bash -c {theCmd}"
             debug(theCmd)
             if shell_method == 'run_shell4':
-                subprocess.Popen(theCmd, start_new_session=detached)
+                subprocess.Popen(theCmd, start_new_session=detached, env=get_env_variables())
             else:
                 # Dynamic function invocation
                 res = globals()[shell_method](theCmd, detached=detached)
@@ -14499,7 +14798,7 @@ def run_shell2(cmd, timeout=None, detached=False, directory=None, encoding='utf-
     try:
         flush_output()
 
-        env = get_env_variables()
+        env = get_env_variables().copy()
         env["PYTHONIOENCODING"] = encoding
         if extra_env:
             env.update(extra_env)
@@ -14616,8 +14915,7 @@ def run_shell3(cmd, timeout=None, detached=False, directory=None, encoding='ISO-
             "errors": "replace",
             "start_new_session": detached,
         }
-        if env is not None:
-            proc_args["env"] = env
+        proc_args["env"] = env if env is not None else get_env_variables()
         if creationflags is not None:
             proc_args["creationflags"] = creationflags
         if directory is not None:
@@ -14658,5 +14956,4 @@ def run_shell3(cmd, timeout=None, detached=False, directory=None, encoding='ISO-
         puml(f"note right\n{e}\nend note\n")
         raise e
         # return subprocess.CompletedProcess(args=cmd, returncode=-2, stdout='', stderr='')
-
 

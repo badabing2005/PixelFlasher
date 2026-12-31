@@ -327,7 +327,7 @@ class ManageDevicesDialog(wx.Dialog):
         if result == wx.YES:
             if delete_device(device_id):
                 # Remove from local data
-                del self.devices[device_id]
+                self.devices.pop(device_id, None)
                 self.refresh_list()
 
                 # Clear selection

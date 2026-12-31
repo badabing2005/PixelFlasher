@@ -520,7 +520,7 @@ Your help improving translations is greatly appreciated!
 - Traditional Chinese `zh-rTW`, thanks to [EdwardWu](https://github.com/bluehomewu)
 - Simplified Chinese `zh_CN`, thanks to [LittlenineEnnea](https://github.com/LittlenineEnnea)
 - Italian `it`, thanks to [bandrea83](https://github.com/bandrea83)
-- Brazilian Portuguese `pt_BR`
+- Brazilian Portuguese `pt_BR`, thanks to [AstralunaProject](https://github.com/AstralunaProject)
 
 ## Credits
 

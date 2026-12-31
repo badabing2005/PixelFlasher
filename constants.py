@@ -127,6 +127,7 @@ LANGUAGE_NAMES = {
     'nl': 'Nederlands (Dutch)',
     'pl': 'Polski (Polish)',
     'pt': 'Português (Portuguese)',
+    'pt_BR': 'Português do Brasil (Brazilian Portuguese)',
     'ro': 'Română (Romanian)',
     'ru': 'Русский (Russian)',
     'sv': 'Svenska (Swedish)',

@@ -66,6 +66,12 @@ a = Analysis(['PixelFlasher.py'],
              cipher=block_cipher,
              noarchive=False)
 
+_host_lib_prefixes = ('libreadline.so', 'libtinfo.so', 'libncursesw.so', 'libncurses.so')
+a.binaries = [
+    entry for entry in a.binaries
+    if not os.path.basename(entry[0]).startswith(_host_lib_prefixes)
+]
+
 pyz = PYZ(a.pure, a.zipped_data,
              cipher=block_cipher)
 exe = EXE(pyz,
